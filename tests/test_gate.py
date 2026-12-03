@@ -130,12 +130,23 @@ async def test_reviewer_cannot_validate(
     token = await make_token()
     await add_staff(STAFF, ["reviewer"])
     staff = h(token, STAFF)
-    pid = (await client.post("/v1/cases", json={"kind": "moderation"}, headers=staff)).json()[
+    pid = (await client.post("/v1/cases", json={"kind": "fact_check"}, headers=staff)).json()[
         "public_id"
     ]
     await client.post(f"/v1/cases/{pid}/transitions", json={"to": "in_review"}, headers=staff)
     r = await client.post(f"/v1/cases/{pid}/transitions", json={"to": "validated"}, headers=staff)
     assert r.status_code == 403 and r.json()["error"]["code"] == "TWR-AUTH-005"
+
+
+async def test_moderation_cases_can_no_longer_be_created(
+    client: httpx.AsyncClient,
+    make_token: TokenFactory,
+    add_staff: Callable[..., Coroutine[Any, Any, None]],
+) -> None:
+    token = await make_token()
+    await add_staff(STAFF, ["reviewer"])
+    r = await client.post("/v1/cases", json={"kind": "moderation"}, headers=h(token, STAFF))
+    assert r.status_code == 422 and r.json()["error"]["code"] == "TWR-DOS-009"
 
 
 async def test_validation_error_format(client: httpx.AsyncClient, make_token: TokenFactory) -> None:

@@ -13,12 +13,11 @@ from sqlalchemy import text
 
 from tower.core.adapters.fake_llm import FakeEmbedder
 from tower.core.db.database import Database
-from tower.core.domain.errors import InvalidInput, NotFound, PermissionDenied
+from tower.core.domain.errors import InvalidInput, PermissionDenied
 from tower.core.domain.ingestion import AuthorInput, ItemInput
 from tower.core.domain.security import Actor, ActorKind
 from tower.core.events.outbox import EventRecord
 from tower.core.factcheck import names, runtime
-from tower.core.factcheck.profiles import invalidate_profile_cache
 from tower.core.jobs.queue import JobRecord, RetryLater
 from tower.core.llm.admin import run_seed
 from tower.core.llm.embeddings import EmbeddingService
@@ -28,11 +27,8 @@ from tower.core.usecases import ingestion as ing
 from tower.core.usecases import watchlist as watch_uc
 from tower.core.usecases.routing import (
     RoutingRow,
-    activate_router_model,
-    create_router_model,
     record_routing,
 )
-from tower.services.factcheck import routing as routing_service
 from tower.services.factcheck.routing import (
     embed_batch,
     embedding_partitions,
@@ -53,11 +49,8 @@ MODEL = "fake-embedding-512"
 @pytest.fixture(autouse=True)
 def _reset(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     runtime.clear_overrides()
-    invalidate_profile_cache()
-    monkeypatch.setattr(routing_service, "_model_cache", None)
     yield
     runtime.clear_overrides()
-    invalidate_profile_cache()
 
 
 @pytest.fixture
@@ -153,25 +146,6 @@ class Constant:
         return self.value
 
 
-async def activate_model(db: Database, *, model: str = MODEL, recall: float = 0.95) -> int:
-    """A router model scoring high for texts close to ``POSITIVE``, activated."""
-    (v,) = await FakeEmbedder().embed([POSITIVE], dimensions=512)
-    async with db.transaction() as s:
-        row = await create_router_model(
-            s,
-            SYSTEM,
-            embedding_model=model,
-            weights=[20.0 * x for x in v],
-            bias=-10.0,
-            metrics={"recall": recall},
-            sample_size=300,
-        )
-        await activate_router_model(
-            s, SYSTEM, version=row.version, expected_model=model, force=True, reason="test"
-        )
-        return row.version
-
-
 # ------------------------------------------------------------------- subscription
 
 
@@ -258,44 +232,6 @@ async def test_second_run_is_idempotent(db: Database, seeded: FakeEmbedder) -> N
     assert await scalar(db, "SELECT count(*) FROM llm_calls") == calls
 
 
-async def test_active_model_scores_discards_and_samples(
-    db: Database, seeded: FakeEmbedder, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    version = await activate_model(db)
-    ids = await make_contents(db, [("120", POSITIVE, OTHER, "fr"), ("121", UNRELATED, OTHER, "fr")])
-    monkeypatch.setattr(routing_service, "_rng", Constant(0.0))  # always sampled
-    await embed_batch(ctx(db, make_settings(llm_fake=True)))
-    got = {
-        r[0]: r
-        for r in await rows(
-            db, "SELECT content_id, score, level, sampled, router_version FROM content_embeddings"
-        )
-    }
-    assert got[ids["120"]][1] > 0.9 and got[ids["120"]][2:] == ("N1", False, version)
-    assert got[ids["121"]][1] < 0.15 and got[ids["121"]][2:] == ("N0", True, version)
-
-
-async def test_discarded_content_is_not_sampled_when_the_draw_is_high(
-    db: Database, seeded: FakeEmbedder, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    await activate_model(db)
-    ids = await make_contents(db, [("130", UNRELATED, OTHER, "fr")])
-    monkeypatch.setattr(routing_service, "_rng", Constant(0.99))
-    await embed_batch(ctx(db, make_settings(llm_fake=True)))
-    row = (await rows(db, "SELECT level, sampled FROM content_embeddings"))[0]
-    assert tuple(row) == ("N0", False) and ids
-
-
-async def test_model_of_another_embedding_model_is_ignored(
-    db: Database, seeded: FakeEmbedder
-) -> None:
-    await activate_model(db, model="other-model")
-    await make_contents(db, [("140", UNRELATED, OTHER, "fr")])
-    await embed_batch(ctx(db, make_settings(llm_fake=True)))
-    row = (await rows(db, "SELECT score, level, router_version FROM content_embeddings"))[0]
-    assert tuple(row) == (None, "N1", None)
-
-
 async def test_continuation_job_when_contents_remain(db: Database, seeded: FakeEmbedder) -> None:
     await make_contents(
         db, [(str(200 + i), f"Post number {i} about taxes", OTHER, "fr") for i in range(105)]
@@ -365,80 +301,6 @@ async def test_record_routing_checks_permission_input_and_duplicates(
     assert await scalar(db, "SELECT count(*) FROM events WHERE topic LIKE 'content_emb%'") == 0
 
 
-async def test_router_model_versions_and_activation_rules(db: Database) -> None:
-    weights = [0.1] * 512
-    async with db.transaction() as s:
-        a = await create_router_model(
-            s,
-            SYSTEM,
-            embedding_model=MODEL,
-            weights=weights,
-            bias=0.0,
-            metrics={"recall": 0.95, "distillation": {"meets_criterion": True}},
-            sample_size=10,
-        )
-        b = await create_router_model(
-            s,
-            SYSTEM,
-            embedding_model=MODEL,
-            weights=weights,
-            bias=0.0,
-            metrics={"recall": 0.5},
-            sample_size=10,
-        )
-        assert (a.version, b.version, a.active, b.active) == (1, 2, False, False)
-        with pytest.raises(InvalidInput):
-            await create_router_model(
-                s,
-                SYSTEM,
-                embedding_model=MODEL,
-                weights=[0.1] * 3,
-                bias=0.0,
-                metrics={},
-                sample_size=1,
-            )
-        with pytest.raises(InvalidInput):
-            await create_router_model(
-                s,
-                SYSTEM,
-                embedding_model=MODEL,
-                weights=[float("nan")] * 512,
-                bias=0.0,
-                metrics={},
-                sample_size=1,
-            )
-        with pytest.raises(PermissionDenied):
-            await create_router_model(
-                s,
-                Actor(ActorKind.ANONYMOUS),
-                embedding_model=MODEL,
-                weights=weights,
-                bias=0.0,
-                metrics={},
-                sample_size=1,
-            )
-    async with db.transaction() as s:
-        await activate_router_model(s, SYSTEM, version=1, expected_model=MODEL, reason="ok")
-    async with db.transaction() as s:
-        with pytest.raises(InvalidInput):  # distillation not measured, recall 0.5 < 0.90
-            await activate_router_model(s, SYSTEM, version=2, expected_model=MODEL, reason="x")
-    async with db.transaction() as s:
-        with pytest.raises(InvalidInput):  # model mismatch, even with force
-            await activate_router_model(
-                s, SYSTEM, version=2, expected_model="other", force=True, reason="x"
-            )
-    async with db.transaction() as s:
-        with pytest.raises(NotFound):
-            await activate_router_model(s, SYSTEM, version=9, expected_model=MODEL, reason="x")
-    assert await scalar(db, "SELECT version FROM router_models WHERE active") == 1
-    async with db.transaction() as s:
-        await activate_router_model(
-            s, SYSTEM, version=2, expected_model=MODEL, force=True, reason="x"
-        )
-    actives = await rows(db, "SELECT version, activated_by FROM router_models WHERE active")
-    assert [tuple(r) for r in actives] == [(2, "system:test")]
-
-
 # ------------------------------------------------------------------- partitions
 
 
@@ -483,23 +345,3 @@ async def test_partitions_are_created_and_expired(db: Database) -> None:
     assert changed >= 3
     async with db.transaction() as s:
         assert await embedding_partitions(s, settings) == 0
-
-
-async def test_activation_requires_the_distillation_criterion(db: Database) -> None:
-    async with db.transaction() as s:
-        for met in (False, True):
-            await create_router_model(
-                s,
-                SYSTEM,
-                embedding_model=MODEL,
-                weights=[0.1] * 512,
-                bias=0.0,
-                metrics={"recall": 0.99, "distillation": {"meets_criterion": met}},
-                sample_size=300,
-            )
-    async with db.transaction() as s:
-        with pytest.raises(InvalidInput, match="Distillation criterion"):
-            await activate_router_model(s, SYSTEM, version=1, expected_model=MODEL, reason="x")
-    async with db.transaction() as s:
-        await activate_router_model(s, SYSTEM, version=2, expected_model=MODEL, reason="ok")
-    assert await scalar(db, "SELECT version FROM router_models WHERE active") == 2

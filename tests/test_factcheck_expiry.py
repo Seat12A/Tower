@@ -159,7 +159,7 @@ async def test_periodic_task_runs_both(db: Database, settings: Settings) -> None
 # --- revalidation job ---------------------------------------------------------------
 
 
-async def test_revalidate_opens_an_investigation_once(db: Database, settings: Settings) -> None:
+async def test_revalidate_never_opens_an_investigation(db: Database, settings: Settings) -> None:
     built = await expired_group(db, "1850000000000000211")
     await revalidation.revalidate(ctx(db, settings, built.verdict_id))
     await revalidation.revalidate(ctx(db, settings, built.verdict_id))  # replay: no-op
@@ -171,9 +171,7 @@ async def test_revalidate_opens_an_investigation_once(db: Database, settings: Se
                 )
             ).all()
         )
-    fresh = [i for i in invs if i.flags.get("revalidation")]
-    assert len(fresh) == 1 and fresh[0].level == "N3" and fresh[0].stage == "framing"
-    assert fresh[0].flags["previous_verdict_id"] == built.verdict_id
+    assert not [i for i in invs if i.flags.get("revalidation")]  # no automatic investigation
 
 
 async def test_revalidate_dormant_group_waits_for_a_new_post(
@@ -275,7 +273,7 @@ async def test_revalidate_inherits_through_the_band_of_a_newer_fact(
     assert not [i for i in invs if i.flags.get("revalidation")]  # no new investigation
 
 
-async def test_revalidate_without_band_investigates_on_the_newer_fact(
+async def test_revalidate_without_band_relinks_to_the_newer_fact(
     db: Database, settings: Settings
 ) -> None:
     built = await active_draft(db, "1850000000000000222")
@@ -293,7 +291,7 @@ async def test_revalidate_without_band_investigates_on_the_newer_fact(
         fresh = [
             i for i in (await s.scalars(select(Investigation))).all() if i.flags.get("revalidation")
         ]
-    assert len(fresh) == 1
+    assert fresh == []  # relinked to the newer fact, but no automatic investigation
 
 
 async def test_revalidate_n4_never_inherits(db: Database, settings: Settings) -> None:
@@ -312,5 +310,5 @@ async def test_revalidate_n4_never_inherits(db: Database, settings: Settings) ->
             i for i in (await s.scalars(select(Investigation))).all() if i.flags.get("revalidation")
         ]
         group = await s.get(ClaimGroup, built.group_id)
-    assert len(fresh) == 1 and fresh[0].level == "N4"
+    assert fresh == []
     assert group is not None and group.active_verdict_id is None

@@ -22,10 +22,9 @@ from tower.core.logging import get_logger
 from tower.intercom.commands import Context
 from tower.intercom.commands.factcheck import text_input
 from tower.intercom.gate_client import GateClient, GateError
-from tower.intercom.handlers import Reply, card, error_reply, forum
+from tower.intercom.handlers import Reply, error_reply, forum
 from tower.intercom.handlers import cases as dos
 from tower.intercom.handlers import factcheck as fc
-from tower.intercom.handlers import narratives as nar
 from tower.intercom.i18n import t
 from tower.intercom.ui import render
 from tower.intercom.ui.base import BaseModal, guarded_callback, interaction_locale, run_handler
@@ -274,16 +273,6 @@ def _kit(ctx: Context) -> Any:
         elif action == "group":
             group_id = str((draft.get("group") or {}).get("id") or "")
             await run_handler(interaction, lambda loc, uid: fc.group_show(gate, uid, loc, group_id))
-        elif action == "narrative":
-            narrative_id = str((draft.get("narrative") or {}).get("id") or "")
-            if not narrative_id:
-                await render.send(
-                    interaction, card(t(locale, "forum.no_narrative"), accent="neutral")
-                )
-                return
-            await run_handler(
-                interaction, lambda loc, uid: nar.narrative_show(gate, uid, loc, narrative_id)
-            )
         elif action == "notes":
             await render.send(interaction, forum.info_reply(draft, "notes", locale))
         elif action == "publish":

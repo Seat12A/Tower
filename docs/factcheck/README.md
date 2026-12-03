@@ -3,6 +3,13 @@
 > **Refonte du 2026-12-03** : la stratégie a changé (l'humain juge, plus de vagues,
 > système simplifié, MCP). Voir [../strategie.md](../strategie.md). Cette page décrit le plan ou le
 > système **existant**, qui sera simplifié.
+>
+> **État après la session 1 (code supprimé)** : plus de niveaux ni profils réglables, de
+> forçages, de récits, de vagues, de signaux de coordination, d'ordonnanceur, de
+> vérification légère, de classifieur E1 ni de recalibrage appris. Aucune enquête
+> automatique : seule la demande explicite de l'équipe en lance une. Détail :
+> [../fact-check.md](../fact-check.md). Les pages `niveaux.md` et `vagues.md` sont
+> historiques.
 
 Plan concret d'intégration du fact-checker dans 12A Tower, rédigé le 2026-11-10. Il part
 du plan de Fable (cascade E0 à E8, affirmations plutôt que posts, verdict aveugle,

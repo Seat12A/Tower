@@ -1,11 +1,9 @@
 # Cases
 
-Un case porte sur un contenu X. Deux types partagent le même socle :
-
-| `kind` | Usage |
-|---|---|
-| `fact_check` | Vérification d'affirmations (pipeline de fact-check à venir) |
-| `moderation` | Modération de contenus X (service à venir) |
+Un case porte sur un contenu X. Seul le type `fact_check` (vérification d'affirmations)
+peut être créé. Le type `moderation` n'existe plus que pour les lignes déjà en base :
+elles restent lisibles, mais `POST /v1/cases` le refuse (`422` `TWR-DOS-009`, aucune
+création de case de modération, ni par l'API ni par le bot).
 
 ## Cycle de vie
 
@@ -23,8 +21,7 @@ received ──▶ in_review ──▶ validated ──▶ published
 | `rejected` | rejeté | `cases:decide` |
 | `published` | publié | `cases:publish` + lien de la publication X |
 
-Le graphe est défini **par type** dans `core/domain/cases.py` (`WORKFLOWS`). Pour
-spécialiser la modération, il suffit de modifier son entrée.
+Le graphe est défini **par type** dans `core/domain/cases.py` (`WORKFLOWS`).
 
 ## Règles
 

@@ -28,7 +28,7 @@ from tower.intercom.handlers import (
     short,
 )
 from tower.intercom.handlers import factcheck as fc
-from tower.intercom.i18n import has, t
+from tower.intercom.i18n import t
 from tower.intercom.ui import emojis
 
 __all__ = [
@@ -53,7 +53,7 @@ MAX_TAGS = 5
 
 STATUSES = ("to_review", "endorsed", "validated", "published", "rejected", "superseded")
 LEVELS = ("N1", "N2", "N3", "N4")
-SIGNALS = ("attention", "wave", "post_deleted")
+SIGNALS = ("attention", "post_deleted")
 
 TAGS: tuple[str, ...] = (
     *(f"status.{s}" for s in STATUSES),
@@ -61,7 +61,7 @@ TAGS: tuple[str, ...] = (
     *(f"level.{lv}" for lv in LEVELS),
     *(f"signal.{s}" for s in SIGNALS),
 )
-"""Tag keys of the forum (18 of the 20 Discord allows); labels: ``forum.tag.<key>``."""
+"""Tag keys of the forum (17 of the 20 Discord allows); labels: ``forum.tag.<key>``."""
 
 _FINAL_STATUSES = frozenset({"published", "rejected", "superseded"})
 """A post in one of these statuses is archived (still writable)."""
@@ -108,7 +108,7 @@ MORE_ACTIONS = ("samegroup", "split", "fact", "band")
 """Options of the "More actions" menu (``t12a:fc:more:<draft id>``)."""
 _DECIDED_ACTIONS = ("fact", "band")
 """Menu options kept once the draft is validated (fact and band need a verdict)."""
-LEGACY_MENU_VALUES = ("group", "narrative")
+LEGACY_MENU_VALUES = ("group",)
 """Options of menus posted before the info buttons existed: still answered."""
 
 INFO_KINDS = ("quotes", "context", "notes")
@@ -170,19 +170,10 @@ def _tags(status: str, veracity: object, level: object, signals: list[str]) -> t
     return tuple(tags[:MAX_TAGS])
 
 
-TOPIC_WORDS = 3
-"""Words of the narrative title kept in a post title."""
-
-
-def _name(case_id: str, topic: object = None) -> str:
-    """Post title: the case id, plus a few words of the narrative title when the
-    narrative has one (already generated: no extra model call). Never the claim itself:
-    it is quoted in the starter message."""
-    name = _t("forum.post.name", id=case_id)
-    words = str(topic or "").split()[:TOPIC_WORDS]
-    if words:
-        name = f"{name} · {' '.join(words)}"
-    return name[:NAME_MAX]
+def _name(case_id: str) -> str:
+    """Post title: the case id only. Never the claim itself: it is quoted in the starter
+    message."""
+    return _t("forum.post.name", id=case_id)[:NAME_MAX]
 
 
 # --- starter message -------------------------------------------------------------------
@@ -296,14 +287,11 @@ def draft_post(view: dict[str, Any], case_status: object = None) -> Post:
     note = _note(view)
     attention = _attention_line(view)
     url = (view.get("content") or {}).get("url")
-    narrative = view.get("narrative") or {}
     group = view.get("group") or {}
     ids = [_t("forum.footer.case", id=case_short(case, "id"))] if case else []
     ids.append(_t("forum.footer.draft", id=short(draft_id)))
     if group.get("id"):
         ids.append(_t("forum.footer.group", id=short(group["id"])))
-    if narrative.get("id"):
-        ids.append(_t("forum.footer.narrative", id=short(narrative["id"])))
     notes = ("notes",) if len(view.get("notes") or {}) > 1 else ()
     menu: Select | None
     if view.get("status") == "draft" and status not in _FINAL_STATUSES:
@@ -340,8 +328,6 @@ def draft_post(view: dict[str, Any], case_status: object = None) -> Post:
     signals: list[str] = []
     if _needs_attention(view) and status not in _FINAL_STATUSES:
         signals.append("attention")
-    if narrative.get("state") in ("surge", "alert"):
-        signals.append("wave")
     if (view.get("flags") or {}).get("post_deleted"):
         signals.append("post_deleted")
     starter = Reply(
@@ -356,7 +342,7 @@ def draft_post(view: dict[str, Any], case_status: object = None) -> Post:
         ephemeral=False,
     )
     return Post(
-        name=_name(case_short(case, "id"), narrative.get("title")),
+        name=_name(case_short(case, "id")),
         tags=_tags(status, view.get("veracity"), view.get("level"), signals[:2]),
         starter=starter,
         archived=status in _FINAL_STATUSES,
@@ -364,7 +350,7 @@ def draft_post(view: dict[str, Any], case_status: object = None) -> Post:
 
 
 def case_post(case: dict[str, Any]) -> Post:
-    """The post of a case without a draft (manual case, moderation): title,
+    """The post of a case without a draft (manual case): title,
     platform, status. Its actions stay in ``/case``."""
     status = status_of(case.get("status"))
     title, icon = _status_title(status)
@@ -479,13 +465,7 @@ def _context(view: dict[str, Any]) -> tuple[str, tuple[str, ...]] | None:
     """Context card: one short line per available item and the info buttons to open
     the details (``(body, info kinds)``). External fact-checks are short: shown here."""
     lines: list[str] = []
-    details = bool(
-        view.get("group")
-        or view.get("narrative")
-        or view.get("coordination")
-        or view.get("reference_fact")
-        or view.get("band")
-    )
+    details = bool(view.get("group") or view.get("reference_fact") or view.get("band"))
     group = view.get("group")
     if group:
         lines.append(
@@ -497,22 +477,6 @@ def _context(view: dict[str, Any]) -> tuple[str, tuple[str, ...]] | None:
                 others=len(view.get("other_posts") or []),
             )
         )
-    narrative = view.get("narrative")
-    signals = len(view.get("coordination") or [])
-    if narrative or signals:
-        if narrative:
-            state_key = f"narrative.state.{narrative.get('state')}"
-            lines.append(
-                _t(
-                    "forum.context.narrative",
-                    title=fc._clip(narrative.get("title") or _t("narrative.untitled"), 80),
-                    state=_t(state_key)
-                    if has(PUBLIC_LOCALE, state_key)
-                    else narrative.get("state", "?"),
-                )
-            )
-        if signals:
-            lines.append(_t("forum.context.signals", count=signals))
     if view.get("reference_fact") or view.get("band"):
         key = "forum.context.fact_outdated" if view.get("outdated") else "forum.context.fact"
         lines.append(_t(key))
@@ -584,8 +548,6 @@ def info_reply(view: dict[str, Any], kind: str, locale: str) -> Reply:
     elif kind == "context":
         blocks = [
             fc._group_block(view, locale),
-            fc._narrative_block(view, locale),
-            fc._coordination_block(view, locale),
             fc._fact_block(view, locale),
         ]
     else:

@@ -18,14 +18,12 @@ def cand(
     axis: int | None = None,
     *,
     tokens: int = 10,
-    narrative: int | None = None,
     solo: bool = False,
 ) -> b.BatchCandidate:
     return b.BatchCandidate(
         content_id=cid,
         tokens=tokens,
         vector=vec(axis if axis is not None else cid % 16),
-        narrative_id=narrative,
         solo=solo,
     )
 
@@ -71,11 +69,6 @@ def test_similar_posts_are_never_together() -> None:
     assert compose(cands) == [[1, 3], [2], [4]]
 
 
-def test_same_narrative_never_together() -> None:
-    cands = [cand(1, 0, narrative=7), cand(2, 1, narrative=7), cand(3, 2, narrative=8)]
-    assert compose(cands) == [[1, 3], [2]]
-
-
 def test_size_and_hard_cap() -> None:
     cands = [cand(i, i) for i in range(14)]
     assert compose(cands, size=5) == [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9], [10, 11, 12, 13]]
@@ -104,7 +97,7 @@ def test_missing_vector_goes_alone_and_order_is_kept() -> None:
 
 
 def test_composition_is_deterministic() -> None:
-    cands = [cand(i, i % 4, narrative=i % 3) for i in range(30)]
+    cands = [cand(i, i % 4) for i in range(30)]
     assert compose(cands) == compose(list(cands))
     flat = [i for batch in compose(cands) for i in batch]
     assert sorted(flat) == list(range(30))

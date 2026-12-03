@@ -29,7 +29,7 @@ Les anciens chemins `/v1/dossiers…` répondent encore à l'identique (cachés 
 | Méthode | Chemin | Permission | Description |
 |---|---|---|---|
 | GET | `/v1/cases` | public / `cases:read` | Liste (public : publiés seulement, vue réduite). Filtres `status`, `kind`, `limit` (≤ 200), `before_id` |
-| POST | `/v1/cases` | `cases:create` | Ouvre un case `{kind, x_post_id?, title?, priority?, reason?}` |
+| POST | `/v1/cases` | `cases:create` | Ouvre un case `{kind, x_post_id?, title?, priority?, reason?}` ; seul `fact_check` est accepté (`moderation` : `422` `TWR-DOS-009`) |
 | GET | `/v1/cases/{case_id}` | public / `cases:read` | Détail (public : publiés seulement). Vue interne : `discord_thread_id` (post du forum, chaîne) et `draft_id` (dernier brouillon de fact-check du case, seulement sur ce détail) |
 | PUT | `/v1/cases/{case_id}/discord-thread` | `cases:read` (`204`) | Enregistre le post du forum Discord du case `{thread_id}` (chaîne de chiffres). Marqueur opérationnel : ni audit ni événement. Erreurs : `TWR-DOS-007` (id invalide), `TWR-DOS-001` |
 | GET | `/v1/cases/{case_id}/history` | `cases:read` | Journal des transitions |
@@ -67,7 +67,7 @@ répétées d'un même filtre sont combinées en OU) :
 | Paramètre | Description |
 |---|---|
 | `q` | Texte (≤ 200 caractères) cherché dans le titre et l'affirmation : plein texte français (`websearch_to_tsquery`, guillemets et `-mot` acceptés), plein texte du texte original, et sous-chaîne (`chôm`) |
-| `kind` | `fact_check`, `moderation` |
+| `kind` | `fact_check` (les cases `moderation` existants restent lisibles, plus aucun n'est créé) |
 | `status` | Équipe seulement (le public ne voit que `published`) |
 | `veracity` | Répétable : `true`, `mostly_true`, `misleading`, `false`, `unverifiable` |
 | `claim_type` | Répétable : types d'affirmation (`statistic`, `quote`…) |
@@ -222,7 +222,7 @@ brouillon est l'identifiant public du verdict.
 
 ### Fact-check V1 (lot 4)
 
-Voir [fact-check.md](fact-check.md#lot-4--v1--embeddings-groupes-réutilisation-profils).
+Voir [fact-check.md](fact-check.md#lot-4--v1--embeddings-groupes-réutilisation).
 Le brouillon (`GET /v1/drafts/{id}`) gagne `group` (`id`, `level`, `members`),
 `other_posts` (10 autres posts du groupe), `platforms`, `reusable_verdict` (verdict du
 groupe proche suggéré), `reference_fact`, `band` (`band`, `side`, `label`), `outdated`,
@@ -244,40 +244,6 @@ groupe proche suggéré), `reference_fact`, `band` (`band`, `side`, `label`), `o
 | POST | `/v1/verdict-bands` | `reference_facts:validate` (`201`) ; `{fact_id, band, side, veracity, context_need, context_types, source_verdict_id}` ; `TWR-FCK-027`, `028` |
 | POST | `/v1/verdict-bands/from-verdict` | `reference_facts:validate` (`201`) ; `{verdict_id}` : bande et issue du verdict |
 | POST | `/v1/verdict-bands/{id}/revoke` | `reference_facts:validate` ; `{reason}` |
-| GET | `/v1/profiles` | `profiles:read` ; versions (dont la version 0 par défaut) |
-| GET | `/v1/profiles/active` | `profiles:read` ; version et réglages complets |
-| POST | `/v1/profiles` | `profiles:manage` (`201`) ; `{settings?\|changes?, reason, activate}` (`changes` : chemins plats, ex. `levels.N1.e1_threshold`) ; `TWR-FCK-030` hors bornes |
-| POST | `/v1/profiles/{version}/activate`, `/v1/profiles/rollback` | `profiles:manage` ; `{reason}` ; `TWR-FCK-029` |
-| POST | `/v1/level-overrides` | `levels:override` (`201`) ; `{target_type: content\|group\|account, target, level, hours, reason}` ; répond le forçage et `applied` ; `TWR-FCK-031`, `032` |
-| GET | `/v1/level-overrides?active=true` | `cases:read` |
-| POST | `/v1/level-overrides/{id}/revoke` | `levels:override` ; `{reason}` |
-
-### Fact-check V2 (lot 5) : récits et vagues
-
-Voir [fact-check.md](fact-check.md#lot-5--v2--flux-de-masse-ordonnanceur-récits-et-vagues).
-Tag OpenAPI `narratives`. Le brouillon (`GET /v1/drafts/{id}`) gagne `narrative`
-(`{id, title, state, groups}` quand son groupe appartient à un récit, sinon nul) et
-`coordination` (signaux informatifs, voir ci-dessous) ; `GET /v1/groups/{id}` (et les
-réponses de fusion et de scission) gagne `narrative` (`{id, state}` ou nul).
-
-| Méthode | Chemin | Accès |
-|---|---|---|
-| GET | `/v1/narratives?state=&limit=` | `cases:read` ; `state` parmi `active`, `watch`, `surge`, `alert`, `closed` ; sans `state` : récits ouverts, activité la plus récente d'abord. Par récit : `id`, `title`, `title_status`, `state`, `theme`, `groups`, `stats_1h` (`window_end`, `share`, `accounts`, `platforms`), `opened_at`, `last_activity_at` |
-| GET | `/v1/narratives/{id}` | `cases:read` ; en plus : `groups_count`, `closed_at`, `medoids`, `groups` (`id`, `level`, `state`, `verdict` `{id, status, veracity}`, `light_signal`, `reach`), `stats` (`5m`, `1h`, `6h` : 12 derniers points, du plus ancien au plus récent), `journal` (50 derniers), `representative_group`, `previous_narrative`, `merged_into`, `split_suggested`, `novelty` (10 empreintes qui ont forcé une extraction) ; `TWR-FCK-043` |
-| POST | `/v1/narratives/{target}/merge` | `claim_groups:manage` ; `{source_id, reason}` ; répond le récit cible ; `TWR-FCK-043`, `044` ; `narrative.merged` |
-| POST | `/v1/narratives/{id}/split` | `claim_groups:manage` ; `{group_ids, reason}` ; répond le nouveau récit ; `TWR-FCK-043`, `044` ; `narrative.split` |
-| POST | `/v1/narratives/{id}/title` | `cases:review` ; `{title?}` : sans titre, valide le brouillon de titre ; avec, enregistre le titre corrigé (validé) |
-
-**Signaux de coordination** (`coordination` du brouillon) : liste de `{kind, count,
-window_minutes, detail}`, **informative seulement**, jamais utilisée pour un verdict ni
-pour la priorité, jamais fondée sur un bord politique supposé :
-
-| `kind` | Condition |
-|---|---|
-| `near_identical_burst` | Au moins 10 comptes distincts publient des copies (même racine `copy_of_id` ou même empreinte) des posts du groupe en 10 minutes |
-| `new_accounts` | Au moins 50 % des auteurs (10 au moins) vus pour la première fois par Seat 12A depuis moins de 7 jours (date de première observation, pas l'âge réel du compte) |
-| `installation_burst` | Une installation de l'extension produit au moins 20 observations des posts du groupe en 10 minutes |
-| `media_reuse` | Un même média est attaché à des posts d'au moins 2 groupes (`window_minutes` = 0 ; les légendes peuvent se contredire : l'équipe vérifie) |
 
 ### Lot 6 : registre de fiabilité et registres par pays
 
@@ -361,4 +327,4 @@ Espace organisation (en-tête `X-Organization-Token`, voir
 
 | Méthode | Chemin | Permission | Description |
 |---|---|---|---|
-| GET | `/v1/ids/{kind}/{ref}` | `cases:read` | Identifiant complet de l'élément dont l'identifiant commence par `ref` (6 caractères hexadécimaux ou plus, tirets ignorés). `kind` : `case`, `group`, `claim`, `narrative`, `draft` ; badges (`badges:read` au lieu de `cases:read`) : `affiliation`, `badge_request`, `badge_report`, `org_key`. Répond `{kind, id}`. Recherche par plage sur l'index unique ; pour `case`, un `short_id` exact l'emporte sur le préfixe (un id court publié peut être le début d'un case plus récent). Les routes des cases acceptent directement l'id court : ce détour n'est plus nécessaire pour eux. Erreurs : `TWR-GEN-001` (préfixe invalide), `TWR-GEN-002` (aucun), `TWR-GEN-005` (plusieurs : taper plus de caractères) |
+| GET | `/v1/ids/{kind}/{ref}` | `cases:read` | Identifiant complet de l'élément dont l'identifiant commence par `ref` (6 caractères hexadécimaux ou plus, tirets ignorés). `kind` : `case`, `group`, `claim`, `draft` ; badges (`badges:read` au lieu de `cases:read`) : `affiliation`, `badge_request`, `badge_report`, `org_key`. Répond `{kind, id}`. Recherche par plage sur l'index unique ; pour `case`, un `short_id` exact l'emporte sur le préfixe (un id court publié peut être le début d'un case plus récent). Les routes des cases acceptent directement l'id court : ce détour n'est plus nécessaire pour eux. Erreurs : `TWR-GEN-001` (préfixe invalide), `TWR-GEN-002` (aucun), `TWR-GEN-005` (plusieurs : taper plus de caractères) |

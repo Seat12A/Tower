@@ -32,7 +32,6 @@ from tower.core.factcheck.candidates import (
     nearest_groups,
     signature_from_extracted,
 )
-from tower.core.factcheck.profiles import invalidate_profile_cache
 from tower.core.factcheck.schemas import ExtractedClaim, PairArbiterOutput
 from tower.core.jobs.queue import RetryLater
 from tower.core.llm.embeddings import EmbedResult
@@ -166,10 +165,8 @@ class Harness:
 @pytest.fixture(autouse=True)
 def _reset() -> Iterator[None]:
     runtime.clear_overrides()
-    invalidate_profile_cache()
     yield
     runtime.clear_overrides()
-    invalidate_profile_cache()
 
 
 @pytest.fixture
@@ -406,8 +403,8 @@ async def test_identical_signature_and_high_similarity_joins_without_arbiter(
     # claim.extracted carries the final group ids of the second post
     extracted = await events_of(db, names.CLAIM_EXTRACTED)
     assert extracted[1]["group_ids"] == extracted[0]["group_ids"]
-    # one investigation only: the second claim is covered by the group
-    assert await scalar(db, "SELECT count(*) FROM investigations") == 1
+    # no investigation is requested by the flow
+    assert await scalar(db, "SELECT count(*) FROM investigations") == 0
 
 
 async def test_grey_zone_arbiter_says_same_joins(db: Database, h: Harness) -> None:
@@ -588,7 +585,7 @@ async def test_trap_pairs_are_never_joined_nor_reused(
     assert len(await group_rows(db)) == 2, label
     assert await events_of(db, names.VERDICT_REUSED) == [], label
     assert h.llm.arbiter_requests == [], label  # conflicting signature: not even asked
-    assert await scalar(db, "SELECT count(*) FROM investigations") == 2, label
+    assert await scalar(db, "SELECT count(*) FROM investigations") == 0, label
 
 
 async def test_arbiter_failure_means_different_and_is_captured(
@@ -630,7 +627,7 @@ async def test_two_identical_claims_of_one_post_share_a_group(db: Database, h: H
     assert (
         await scalar(db, "SELECT count(*) FROM claim_group_members WHERE removed_at IS NULL") == 2
     )
-    assert await scalar(db, "SELECT count(*) FROM investigations") == 1
+    assert await scalar(db, "SELECT count(*) FROM investigations") == 0
     extracted = (await events_of(db, names.CLAIM_EXTRACTED))[0]
     assert extracted["group_ids"][0] == extracted["group_ids"][1]
     journal = await rows(db, "SELECT data FROM claim_group_events WHERE kind = 'joined'")

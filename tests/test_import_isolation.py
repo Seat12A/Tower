@@ -127,8 +127,7 @@ FACTCHECK_V1 = (
     "tower.core.llm.embeddings",
     "tower.core.adapters.openai_embedder",
     "tower.core.adapters.fake_llm",
-    "tower.core.factcheck.training",
-    "tower.core.domain.factcheck.router",
+    "tower.core.usecases.routing",
 )
 """``core/factcheck/candidates.py`` (SQL only, no SDK) is reachable from gate through the
 claims use cases: it is light and deliberately not listed."""
@@ -160,21 +159,12 @@ def test_hangar_with_factcheck_loads_no_embedder_at_start() -> None:
         (
             "tower.core.adapters.openai_embedder",
             "tower.core.adapters.fake_llm",
-            "tower.core.factcheck.training",
         ),
     )
     assert loaded == []
 
 
-FACTCHECK_V2 = (
-    "tower.core.domain.factcheck.batching",
-    "tower.core.domain.factcheck.scheduling",
-    "tower.core.domain.factcheck.waves",
-    "tower.core.usecases.scheduling",
-    "tower.core.usecases.narratives",
-    "tower.core.factcheck.coordination",
-    "tower.core.usecases.narrative_views",
-)
+FACTCHECK_V2 = ("tower.core.domain.factcheck.batching",)
 """Lot 5 modules: none of them may load in a hangar without the fact-check services."""
 
 
@@ -189,15 +179,9 @@ def test_hangar_without_factcheck_loads_no_lot5_module(services: list[str]) -> N
 
 
 def test_gate_loads_no_lot5_service_logic() -> None:
-    # Gate reads narratives (views, coordination) but never the batching, scheduling or
-    # wave logic, which belong to the hangar services.
+    # Gate never loads the batching logic, which belongs to the hangar services.
     code = "import tower.gate.app\ntower.gate.app.create_app"
-    loaded = _loaded_after(code, FACTCHECK_V2)
-    assert not {
-        "tower.core.domain.factcheck.batching",
-        "tower.core.domain.factcheck.scheduling",
-        "tower.core.usecases.scheduling",
-    } & set(loaded)
+    assert "tower.core.domain.factcheck.batching" not in set(_loaded_after(code, FACTCHECK_V2))
 
 
 BADGE_CODE = (

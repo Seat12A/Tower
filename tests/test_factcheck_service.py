@@ -426,10 +426,6 @@ def test_service_is_declared_and_valid(settings: Settings) -> None:
         names.JOB_REVALIDATE,
         names.JOB_INSEE_REFRESH,
         names.JOB_EXTRACT_BATCH,
-        names.JOB_LIGHT_CHECK,
-        names.JOB_ATTACH_NARRATIVE,
-        names.JOB_NARRATIVE_TITLE,
-        names.JOB_PROMOTION_CHECK,
     }
     assert {p.name for p in service.services[0].periodic} == {
         "factcheck:drain_quota",
@@ -438,8 +434,6 @@ def test_service_is_declared_and_valid(settings: Settings) -> None:
         "factcheck:expire",
         "factcheck:reference_feed",
         "factcheck:compose_batches",
-        "factcheck:schedule",
-        "factcheck:narratives",
     }
     assert sorted(service.queues) == sorted([names.FC_FAST, names.FC_BULK])
     service.validate(lease_seconds=settings.job_lease_seconds * 10)
@@ -532,7 +526,7 @@ async def test_extract_records_claim_group_investigation_and_events(
     llm = ScriptedLLM(output(cid, [good], thread="Replies to something."))
     runtime.set_override("llm", llm)
 
-    await run_extract(db, settings, cid)
+    await run_extract(db, settings, cid, by="staff:7")
 
     assert len(llm.requests) == 1
     req = llm.requests[0]
@@ -564,11 +558,11 @@ async def test_extract_records_claim_group_investigation_and_events(
             "SELECT level, depth, stage, content_id, requested_by, flags FROM investigations",
         )
     )[0]
-    assert tuple(inv[:5]) == ("N3", "standard", "framing", cid, "system:factcheck")
+    assert tuple(inv[:5]) == ("N3", "standard", "framing", cid, "staff:7")
     assert inv[5] == {}
     events = await rows(db, "SELECT topic, payload, xid FROM events ORDER BY id")
     topics = [e[0] for e in events if e[0] in ("claim.extracted", "investigation.requested")]
-    assert topics == ["investigation.requested", "claim.extracted"]
+    assert topics == ["claim.extracted", "investigation.requested"]
     extracted = next(e for e in events if e[0] == "claim.extracted")
     requested = next(e for e in events if e[0] == "investigation.requested")
     assert extracted[1]["content_id"] == str(cid) and extracted[1]["level"] == "N3"
@@ -577,6 +571,16 @@ async def test_extract_records_claim_group_investigation_and_events(
     assert requested[1]["group_id"] == extracted[1]["group_ids"][0]
     assert requested[1]["depth"] == "standard" and requested[1]["content_id"] == str(cid)
     assert extracted[2] == requested[2]  # same transaction
+
+
+async def test_targeted_extraction_without_team_request_stays_dormant(
+    db: Database, settings: Settings
+) -> None:
+    cid = await make_content(db, "2003", POST)
+    runtime.set_override("llm", ScriptedLLM(output(cid, [claim("Le taux de chômage est de 7 %.")])))
+    await run_extract(db, settings, cid)  # system actor: watched-account lane
+    assert await scalar(db, "SELECT state FROM claim_groups") == "dormant"
+    assert await scalar(db, "SELECT count(*) FROM investigations") == 0
 
 
 async def test_opinion_claims_get_a_group_but_no_investigation(
@@ -748,7 +752,7 @@ async def test_copy_inherits_claims_without_extraction(db: Database, settings: S
     assert (
         await scalar(db, "SELECT count(*) FROM content_claims WHERE content_id = :c", c=copy) == 1
     )
-    assert await scalar(db, "SELECT count(*) FROM investigations") == 1
+    assert await scalar(db, "SELECT count(*) FROM investigations") == 0  # dormant group
     extraction = await rows(
         db, "SELECT level, status, batch_id FROM content_extractions WHERE content_id = :c", c=copy
     )
@@ -764,7 +768,7 @@ async def test_n4_on_already_extracted_content_promotes_the_group(
     cid = await make_content(db, "2030", POST)
     llm = ScriptedLLM(output(cid, [claim("Le chômage est de 7 %.", entities=["INSEE"])]))
     runtime.set_override("llm", llm)
-    await run_extract(db, settings, cid, "N3")
+    await run_extract(db, settings, cid, "N3", by="staff:7")
     await run_extract(db, settings, cid, "N4", by="staff:7")
     await run_extract(db, settings, cid, "N4", by="staff:7")  # idempotent
     assert len(llm.requests) == 1
@@ -773,7 +777,7 @@ async def test_n4_on_already_extracted_content_promotes_the_group(
         db, "SELECT level, depth, stage, requested_by FROM investigations ORDER BY id"
     )
     assert [tuple(i) for i in invs] == [
-        ("N3", "standard", "framing", "system:factcheck"),
+        ("N3", "standard", "framing", "staff:7"),
         ("N4", "reinforced", "framing", "staff:7"),
     ]
     assert (
@@ -818,7 +822,14 @@ async def test_extract_with_fake_provider_through_the_router(db: Database) -> No
     fake_settings = make_settings(llm_fake=True)
     await run_seed(fake_settings)
     cid = await make_content(db, "2040", "Le chômage est passé à 7,5 % en France cette année.")
-    await extract(ctx(db, fake_settings, names.JOB_EXTRACT, {"content_id": cid, "level": "N3"}))
+    await extract(
+        ctx(
+            db,
+            fake_settings,
+            names.JOB_EXTRACT,
+            {"content_id": cid, "level": "N3", "requested_by": "staff:7"},
+        )
+    )
     row = (await rows(db, "SELECT claim_type, value_low, jurisdictions FROM claims"))[0]
     assert row[0] == "statistic" and float(row[1]) == 7.5 and row[2] == ["FR"]
     assert await scalar(db, "SELECT count(*) FROM investigations") == 1

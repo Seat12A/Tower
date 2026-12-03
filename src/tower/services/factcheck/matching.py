@@ -34,7 +34,7 @@ from tower.core.factcheck.candidates import (
     nearest_groups,
     signature_from_extracted,
 )
-from tower.core.factcheck.profiles import active_profile
+from tower.core.factcheck.profiles import default_profile
 from tower.core.factcheck.references import band_for, resolve_fact
 from tower.core.factcheck.schemas import ExtractedClaim, PairArbiterOutput
 from tower.core.llm.errors import BudgetExhausted, LLMRouterError
@@ -308,7 +308,7 @@ async def match_claims(
     settings = ctx.settings
     vectors, model = await _embed_all(ctx, claims, lang=lang, level=level, content_id=content_id)
     async with ctx.db.session() as session:
-        profile = await active_profile(session, settings)
+        profile = default_profile(settings)
     pivot_language = lang == _PIVOT_LANG
     decisions: list[MatchDecision] = []
     for claim in claims:

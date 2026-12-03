@@ -16,9 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tower.core.domain import error_codes as ec
 from tower.core.domain.errors import InvalidInput, NotFound
 from tower.core.domain.factcheck.values import (
-    UNVERIFIABLE_CLAIM_TYPES,
     ClaimGroupState,
-    ClaimType,
     GroupEventKind,
     VerdictStatus,
 )
@@ -31,11 +29,9 @@ from tower.core.models.factcheck import (
     Claim,
     ClaimGroup,
     ClaimGroupMember,
-    ContentClaim,
     Verdict,
 )
-from tower.core.models.ingestion import ContentItem
-from tower.core.usecases.claims import journal_event, raise_group_level, request_investigation
+from tower.core.usecases.claims import journal_event, raise_group_level
 
 __all__ = ["merge_groups", "recompute_representative", "split_group"]
 
@@ -269,16 +265,6 @@ async def merge_groups(
     return target
 
 
-async def _latest_content(session: AsyncSession, claim_id: int) -> ContentItem | None:
-    return await session.scalar(
-        select(ContentItem)
-        .join(ContentClaim, ContentClaim.content_id == ContentItem.id)
-        .where(ContentClaim.claim_id == claim_id)
-        .order_by(ContentItem.created_at_platform.desc().nulls_last(), ContentItem.id.desc())
-        .limit(1)
-    )
-
-
 async def split_group(
     session: AsyncSession,
     actor: Actor,
@@ -287,10 +273,10 @@ async def split_group(
     claim_ids: Sequence[uuid.UUID],
     reason: str,
 ) -> ClaimGroup:
-    """Move ``claim_ids`` into a NEW group (no verdict, state ``queued``, same level).
+    """Move ``claim_ids`` into a NEW group (no verdict, state ``dormant``, same level).
 
-    The source keeps its verdict; the moved claims are no longer covered by it, so an
-    investigation is requested for the new group when a moved claim is verifiable."""
+    The source keeps its verdict; the moved claims are no longer covered by it. No
+    investigation is requested: the team asks for one explicitly."""
     actor.require(Permission.GROUPS_MANAGE)
     group = (await _lock_groups(session, group_id))[group_id]
     _require_live(group)
@@ -319,7 +305,7 @@ async def split_group(
         public_id=uuid.uuid4(),
         representative_claim_id=moved[0].id,
         level=group.level,
-        state=ClaimGroupState.QUEUED.value,
+        state=ClaimGroupState.DORMANT.value,
         reach=0,
         representative_embedding=moved[0].embedding_pivot or moved[0].embedding,
     )
@@ -343,18 +329,6 @@ async def split_group(
             reason=reason,
             data={"source_group_id": str(group.public_id), "new_group_id": str(new.public_id)},
         )
-    if any(ClaimType(c.claim_type) not in UNVERIFIABLE_CLAIM_TYPES for c in moved):
-        content = await _latest_content(session, new.representative_claim_id)
-        if content is not None:
-            await request_investigation(
-                session,
-                actor,
-                group=new,
-                content=content,
-                level=new.level,
-                requested_by=actor.label,
-                flags={"split_from": str(group.public_id)},
-            )
     await publish(
         session,
         names.CLAIM_GROUP_SPLIT,

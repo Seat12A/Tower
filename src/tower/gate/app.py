@@ -29,10 +29,7 @@ from tower.gate.routes import (
     health,
     ids,
     ingest,
-    levels,
-    narratives,
     org,
-    profiles,
     references,
     registry,
     staff,
@@ -98,10 +95,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(watchlist.router)
     app.include_router(usage.router)
     app.include_router(factcheck.router)
-    app.include_router(profiles.router)
-    app.include_router(levels.router)
     app.include_router(groups.router)
-    app.include_router(narratives.router)
     app.include_router(references.router)
     app.include_router(registry.router)
     app.include_router(staff.router)

@@ -1,23 +1,14 @@
-"""Active processing profile: the active ``processing_profiles`` row, or the default
-profile built from the settings (version 0). Cached per process for a short time
-(bounded: one entry); ``invalidate_profile_cache`` is called on activation."""
+"""Fixed processing profile built from the settings (version 0). The ``processing_profiles``
+table is no longer read: profiles and their activation were removed."""
 
 from __future__ import annotations
 
 import json
-import time
-
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from tower.core.config import Settings
-from tower.core.domain.factcheck.profiles import LEVELS, LevelSettings, Profile, profile_from_json
-from tower.core.models.factcheck_v1 import ProcessingProfile
+from tower.core.domain.factcheck.profiles import LEVELS, LevelSettings, Profile
 
-__all__ = ["active_profile", "default_profile", "invalidate_profile_cache"]
-
-CACHE_TTL_S = 30.0
-_cache: tuple[float, Settings, Profile] | None = None
+__all__ = ["default_profile"]
 
 
 def default_profile(settings: Settings) -> Profile:
@@ -47,22 +38,3 @@ def default_profile(settings: Settings) -> Profile:
         draft_daily_quota=settings.fc_draft_daily_quota,
         e1_sample_rate=settings.fc_e1_sample_rate,
     )
-
-
-async def active_profile(session: AsyncSession, settings: Settings) -> Profile:
-    global _cache
-    now = time.monotonic()
-    # Keyed on the settings object too: a process has one, tests build several.
-    if _cache is not None and _cache[1] is settings and now - _cache[0] < CACHE_TTL_S:
-        return _cache[2]
-    row = await session.scalar(select(ProcessingProfile).where(ProcessingProfile.active))
-    profile = (
-        default_profile(settings) if row is None else profile_from_json(row.version, row.settings)
-    )
-    _cache = (now, settings, profile)
-    return profile
-
-
-def invalidate_profile_cache() -> None:
-    global _cache
-    _cache = None

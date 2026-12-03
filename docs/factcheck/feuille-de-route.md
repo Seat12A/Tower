@@ -101,7 +101,7 @@ relus avec temps de relecture médian ≤ 10 min.
 
 > **Livré en développement le 2026-11-12** (sans clé d'API : embeddings et arbitre
 > remplacés par des doublures). Implémentation :
-> [../fact-check.md](../fact-check.md#lot-4--v1--embeddings-groupes-réutilisation-profils).
+> [../fact-check.md](../fact-check.md#lot-4--v1--embeddings-groupes-réutilisation).
 > Écarts : E1 classe et enregistre sans déclencher l'extraction des N1 (lot 5) ; une
 > variante chiffrée de valeur différente forme son propre groupe relié à la fiche ;
 > pgvector impose le template PostgreSQL de Railway avec pgvector. Mesures sur exemples
@@ -122,7 +122,7 @@ sécurité.
 
 > **Livré en développement le 2026-11-12** (sans clé d'API : modèles, embeddings et
 > API X remplacés par des doublures). Implémentation :
-> [../fact-check.md](../fact-check.md#lot-5--v2--flux-de-masse-ordonnanceur-récits-et-vagues).
+> [../fact-check.md](../fact-check.md#lot-5--v2--flux-de-masse-extraction-en-micro-lots).
 > Écarts : API Batch reportée (micro-lots synchrones) ; voie rapide étendue aux N3/N4
 > (sinon une vague retardait les N3) ; les signaux de coordination restent informatifs.
 > Test de charge (100 000 posts en 1 h, soit 24 h accélérées 24 fois, un réplica

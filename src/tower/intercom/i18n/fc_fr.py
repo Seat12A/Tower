@@ -154,64 +154,6 @@ MESSAGES: dict[str, str] = {
     "band.detail.band": "Bande",
     "band.detail.side": "Côté",
     "band.detail.veracity": "Verdict",
-    # --- narratives and waves ----------------------------------------------------------
-    "narrative.list.title": "Narratifs",
-    "narrative.list.empty": "Aucun narratif.",
-    "narrative.list.line": (
-        "`{short_id}` {state} · {title} · {groups} groupe(s) · {share} % · {accounts} comptes"
-    ),
-    "narrative.list.open": "Ouvrir un narratif...",
-    "narrative.list.open.label": "Ouvrir un narratif",
-    "narrative.show.title": "Narratif",
-    "narrative.show.stats": "{share} du flux, {accounts} comptes, {platforms} plateforme(s)",
-    "narrative.show.group": (
-        "`{group_id}` {level} · verdict {verdict} · signal {signal} · portée {reach}"
-    ),
-    "narrative.show.event": "Journal : {kind} par {actor} le {when}",
-    "narrative.detail.id": "Narratif",
-    "narrative.detail.state": "État",
-    "narrative.detail.title_status": "Titre",
-    "narrative.detail.last_hour": "Dernière heure",
-    "narrative.detail.representative": "Groupe représentatif",
-    "narrative.detail.previous": "Résurgence de",
-    "narrative.detail.share": "Part du flux",
-    "narrative.detail.accounts": "Comptes",
-    "narrative.detail.platforms": "Plateformes",
-    "narrative.detail.groups": "Groupes",
-    "narrative.detail.duration": "Durée",
-    "narrative.detail.posts": "Posts",
-    "narrative.detail.cost": "Coût LLM",
-    "narrative.detail.first_draft": "Premier brouillon",
-    "narrative.button.open": "Voir le narratif",
-    "narrative.button.show": "Voir le narratif",
-    "narrative.button.refresh": "Actualiser",
-    "narrative.button.titleok": "Valider le titre",
-    "narrative.button.title": "Modifier le titre",
-    "narrative.button.merge": "Fusionner",
-    "narrative.button.split": "Scinder",
-    "narrative.modal.merge.title": "Fusionner un narratif ici",
-    "narrative.modal.source": "Narratif à absorber",
-    "narrative.modal.source.hint": (
-        "L'identifiant du narratif qui sera absorbé : complet, ou ses 6 premiers "
-        "caractères ou plus."
-    ),
-    "narrative.modal.split.title": "Scinder des groupes",
-    "narrative.modal.groups": "Identifiants de groupes",
-    "narrative.modal.groups.hint": (
-        "Séparés par des virgules, complets ou courts ; ils rejoignent un nouveau narratif."
-    ),
-    "narrative.modal.title.title": "Titre du narratif",
-    "narrative.modal.title": "Titre corrigé",
-    "narrative.modal.title.hint": "Laissez vide pour valider le titre proposé.",
-    "narrative.merged.title": "Narratifs fusionnés",
-    "narrative.merged": "Les groupes du narratif absorbé font maintenant partie du narratif cible.",
-    "narrative.split.title": "Narratif scindé",
-    "narrative.split": "Les groupes ont rejoint un nouveau narratif.",
-    "narrative.title.title": "Titre enregistré",
-    "notify.narrative.surge.title": "Vague sur un narratif",
-    "notify.narrative.alert.title": "Alerte vague",
-    "notify.narrative.alert.footer": "L'équipe est attendue.",
-    "notify.narrative.ended.title": "Fin de vague",
     # --- notifications -----------------------------------------------------------------
     "notify.title.incident.opened": "Incident ouvert",
     "notify.title.incident.reopened": "Incident rouvert",
@@ -265,7 +207,6 @@ MESSAGES: dict[str, str] = {
     "forum.footer.case": "Case `{id}`",
     "forum.footer.draft": "Brouillon `{id}`",
     "forum.footer.group": "Groupe `{id}`",
-    "forum.footer.narrative": "Récit `{id}`",
     "forum.section.evidence": "Preuves",
     "forum.section.checks": "Lacunes et vérifications",
     "forum.section.warnings": "Avertissements de qualité",
@@ -291,7 +232,6 @@ MESSAGES: dict[str, str] = {
     "forum.activity.transitioned": "{who} a passé le case en {status}",
     "forum.activity.reason": "motif : {reason}",
     "forum.activity.awaiting_editor": "en attente d'un éditeur",
-    "forum.no_narrative": "Ce brouillon n'a pas de récit.",
     "forum.guide.title": "Comment relire",
     "forum.guide.body": (
         "Un post = un case. Le premier message d'un post est son seul panneau de contrôle"
@@ -299,13 +239,13 @@ MESSAGES: dict[str, str] = {
         "menu **Autres actions** pour tout le reste. Le fil garde l'essentiel, toujours "
         "dans cet ordre : **Preuves** (affirmations et leurs sources), **Lacunes et "
         "vérifications**, **Avertissements de qualité**, **Contexte**, puis une ligne par"
-        " action. Le détail long (citations, groupe, récit, signaux) est derrière les "
+        " action. Le détail long (citations, groupe, faits) est derrière les "
         "boutons sous chaque section : vous seul le voyez. Discutez du case dans le fil."
     ),
     "forum.guide.tags": (
         "**Tags** (posés par le bot, à utiliser comme filtres) : un statut, le verdict "
         "proposé, le niveau (N1 à N4) et jusqu'à deux signaux : *Needs attention* "
-        "(avertissements ou objection), *Wave* (récit en vague), *Post deleted*."
+        "(avertissements ou objection), *Post deleted*."
     ),
     "forum.tag.status.to_review": "To review",
     "forum.tag.status.endorsed": "Endorsed",
@@ -323,15 +263,9 @@ MESSAGES: dict[str, str] = {
     "forum.tag.level.N3": "N3",
     "forum.tag.level.N4": "N4",
     "forum.tag.signal.attention": "Needs attention",
-    "forum.tag.signal.wave": "Wave",
     "forum.tag.signal.post_deleted": "Post deleted",
     "forum.context.group": (
         "**Groupe** `{id}` · {members} affirmation(s) · {others} autre(s) post(s) · {platforms}"
-    ),
-    "forum.context.narrative": "**Récit** {title} · {state}",
-    "forum.context.signals": (
-        "{count} signal(aux) de coordination, informatif(s) seulement (jamais une entrée "
-        "du verdict)"
     ),
     "forum.context.fact": "**Fiche de référence** disponible",
     "forum.context.fact_outdated": (

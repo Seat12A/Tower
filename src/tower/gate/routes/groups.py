@@ -8,7 +8,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from tower.core.usecases import group_views, narrative_views
+from tower.core.usecases import group_views
 from tower.core.usecases import groups as uc
 from tower.gate.deps import ActorDep, ReadSession, WriteSession
 
@@ -42,9 +42,6 @@ class GroupOut(BaseModel):
     )
     members: list[MemberOut]
     journal: list[dict[str, Any]] = Field(description="Newest first, at most 50 rows.")
-    narrative: dict[str, Any] | None = Field(
-        default=None, description="id and state of the narrative of the group, if any."
-    )
 
 
 class MergeIn(BaseModel):
@@ -61,7 +58,6 @@ class SplitIn(BaseModel):
 
 async def _group_out(session: ReadSession, actor: ActorDep, group_id: uuid.UUID) -> GroupOut:
     view = await group_views.get_group(session, actor, group_id)
-    view["narrative"] = await narrative_views.group_narrative_by_public(session, group_id)
     return GroupOut.model_validate(view)
 
 

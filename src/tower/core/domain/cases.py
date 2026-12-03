@@ -1,7 +1,8 @@
 """Case types and lifecycle.
 
-Two types share the same foundation: ``fact_check`` and ``moderation`` (X content).
-Each type has its own transition graph, defined here and nowhere else.
+Two kinds exist: ``fact_check`` and ``moderation`` (X content). Moderation is out of
+scope for now: its value stays readable for existing rows but no new case can be created
+(``ensure_creatable``). Each kind has its own transition graph, defined here only.
 """
 
 from __future__ import annotations
@@ -67,6 +68,19 @@ WORKFLOWS: dict[CaseKind, dict[CaseStatus, frozenset[CaseStatus]]] = {
 }
 
 INITIAL_STATUS = S.RECEIVED
+
+CREATABLE_KINDS = frozenset({CaseKind.FACT_CHECK})
+
+
+def ensure_creatable(kind: CaseKind) -> None:
+    """Refuse the kinds that are no longer offered (``moderation``)."""
+    if kind not in CREATABLE_KINDS:
+        raise InvalidInput(
+            f"Cases of kind {kind.value!r} can no longer be created",
+            code=ec.DOS_KIND_NOT_CREATABLE,
+            kind=kind.value,
+        )
+
 
 TRANSITION_PERMISSION: dict[CaseStatus, Permission] = {
     S.IN_REVIEW: Permission.CASE_REVIEW,

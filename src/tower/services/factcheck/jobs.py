@@ -4,7 +4,7 @@ requests, E10 assembly, translations). See docs/factcheck/pipeline.md."""
 from __future__ import annotations
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -23,6 +23,7 @@ from tower.core.domain.factcheck.fidelity import (
     extract_numbers,
 )
 from tower.core.domain.factcheck.manual import validate_manual_note
+from tower.core.domain.factcheck.matching import MatchDecision
 from tower.core.domain.factcheck.values import (
     AbsenceReason,
     ExtractionStatus,
@@ -36,8 +37,7 @@ from tower.core.domain.verification import TRUSTED
 from tower.core.errors import capture
 from tower.core.events.outbox import EventRecord
 from tower.core.factcheck import inputs, names, runtime
-from tower.core.factcheck.levels import override_level
-from tower.core.factcheck.profiles import active_profile
+from tower.core.factcheck.profiles import default_profile
 from tower.core.factcheck.schemas import ExtractedClaim, ExtractOutput, Signature, TranslateOutput
 from tower.core.jobs.queue import PermanentError, RetryLater, enqueue
 from tower.core.llm.errors import (
@@ -73,7 +73,6 @@ from tower.core.services.base import JobContext
 from tower.core.usecases import assembly as assembly_uc
 from tower.core.usecases import claims as claims_uc
 from tower.core.usecases import manual_notes as manual_uc
-from tower.core.usecases import narratives as narratives_uc
 from tower.core.usecases.ingestion import ingest_items
 from tower.services.factcheck import assembly as asm
 from tower.services.factcheck import matching
@@ -226,6 +225,7 @@ async def _promote_groups(
     requested_by: str,
     language_not_processed: bool,
     level: str,
+    flags_by_claim: Mapping[int, dict[str, Any]] | None = None,
 ) -> None:
     groups = (
         await session.scalars(
@@ -236,6 +236,17 @@ async def _promote_groups(
         )
     ).all()
     for group in groups:
+        member_ids = set(
+            await session.scalars(
+                select(ClaimGroupMember.claim_id).where(
+                    ClaimGroupMember.group_id == group.id, ClaimGroupMember.removed_at.is_(None)
+                )
+            )
+        )
+        flags: dict[str, Any] = {}
+        for claim_id, extra in (flags_by_claim or {}).items():
+            if claim_id in member_ids:
+                flags.update(extra)
         await claims_uc.promote_for_request(
             session,
             actor,
@@ -244,7 +255,24 @@ async def _promote_groups(
             level=level,
             requested_by=requested_by,
             language_not_processed=language_not_processed,
+            flags=flags,
         )
+
+
+def _decision_flags(
+    claim_ids: Sequence[int], decisions: Sequence[MatchDecision] | None
+) -> dict[int, dict[str, Any]]:
+    """Investigation flags carried by the E3 decisions (same order as the claims)."""
+    out: dict[int, dict[str, Any]] = {}
+    for claim_id, decision in zip(claim_ids, decisions or (), strict=False):
+        flags: dict[str, Any] = {}
+        if decision.outdated:
+            flags["outdated"] = True
+        if decision.external_factchecks:
+            flags["external_factchecks"] = [dict(e) for e in decision.external_factchecks]
+        if flags:
+            out[claim_id] = flags
+    return out
 
 
 async def _reuse_existing(
@@ -399,7 +427,7 @@ async def extract(ctx: JobContext) -> None:
             return
         if await _reuse_existing(session, actor, content, level, requested_by, unprocessed):
             return
-        profile = await active_profile(session, settings)
+        profile = default_profile(settings)
         record = await claims_uc.record_extraction(
             session,
             actor,
@@ -410,12 +438,24 @@ async def extract(ctx: JobContext) -> None:
             prompt_version=prompt_version,
             thread_context=output.thread_context,
             absence_reason=output.absence_reason.value if output.absence_reason else None,
-            language_not_processed=unprocessed,
             matches=decisions if claims else None,
             post_date=created.date() if created is not None else None,
             profile=profile,
             current_period_days=settings.fc_current_period_days,
         )
+        if level == "N4" or (level == "N3" and requested_by != names.FACTCHECK_ACTOR):
+            # record_extraction only creates dormant groups: an explicit team request
+            # (or N4) is the only path that starts an investigation.
+            await _promote_groups(
+                session,
+                actor,
+                content,
+                record.claim_ids,
+                requested_by,
+                unprocessed,
+                level,
+                _decision_flags(record.claim_ids, decisions),
+            )
     log.info(
         "factcheck.extracted",
         content=content_id,
@@ -670,18 +710,9 @@ async def assemble(ctx: JobContext) -> None:
             locked_verdict.confidence = confidence
             locked_verdict.flags = flags
             await asm.lock_quota(session)
-            # Wave mode: a draft of a surging narrative uses the separate surge quota
-            # (``flags.surge``) and does not count in the daily one; when the surge quota is
-            # full, the daily rules apply.
-            surge_used = await narratives_uc.surge_drafts_today(session)
-            used = await asm.today_count(session) - surge_used
-            quota = (await active_profile(session, settings)).draft_daily_quota
-            in_surge = await narratives_uc.group_in_surge(session, locked_verdict.claim_group_id)
-            if in_surge and surge_used < settings.fc_surge_daily_quota:
-                flags["surge"] = True
-                locked_verdict.flags = flags
-                await assembly_uc.open_draft(session, _actor(), locked_verdict, locked)
-            elif used < quota:
+            used = await asm.today_count(session)
+            quota = default_profile(settings).draft_daily_quota
+            if used < quota:
                 await assembly_uc.open_draft(session, _actor(), locked_verdict, locked)
             else:
                 flags["over_quota_since"] = datetime.now(UTC).isoformat()
@@ -808,9 +839,8 @@ async def _translate_one(
 
 
 async def on_content_ingested(session: AsyncSession, events: Sequence[EventRecord]) -> None:
-    """Enqueue the extraction of new contents written by an active watched account (N3),
-    or by an account carrying an active ``account`` level override at N3 or N4 (the
-    override level; no need to be watched).
+    """Enqueue the extraction of new contents written by an active watched account (N3
+    lane: targeted extraction, groups stay dormant).
 
     Only trusted contents (``platform`` or ``verified``): what the extension declares is
     never enough to open a targeted fact-check. Also fed by ``content.verified`` (embed
@@ -827,7 +857,6 @@ async def on_content_ingested(session: AsyncSession, events: Sequence[EventRecor
     if not in_language:
         return
     ids = [i for i, ok in in_language.items() if ok]
-    queued: set[int] = set()
     if ids:
         watched = await session.scalars(
             select(ContentItem.id)
@@ -841,7 +870,6 @@ async def on_content_ingested(session: AsyncSession, events: Sequence[EventRecor
             .order_by(ContentItem.id)
         )
         for content_id in watched:
-            queued.add(content_id)
             await enqueue(
                 session,
                 QUEUE,
@@ -850,34 +878,6 @@ async def on_content_ingested(session: AsyncSession, events: Sequence[EventRecor
                 priority=names.FAST_LANE_PRIORITY,
                 dedupe_key=names.extract_key(content_id, "N3"),
             )
-    authored = (
-        await session.execute(
-            select(ContentItem.id, ContentItem.author_account_id)
-            .where(
-                ContentItem.id.in_(list(in_language)),
-                ContentItem.author_account_id.is_not(None),
-                ContentItem.copy_of_id.is_(None),
-                ContentItem.verification.in_(sorted(TRUSTED)),
-            )
-            .order_by(ContentItem.id)
-        )
-    ).all()
-    for content_id, account_id in authored:
-        if content_id in queued:
-            continue
-        level = await override_level(
-            session, content_id=content_id, group_ids=[], account_id=account_id
-        )
-        if level not in ("N3", "N4") or (level == "N3" and not in_language[content_id]):
-            continue
-        await enqueue(
-            session,
-            QUEUE,
-            names.JOB_EXTRACT,
-            {"content_id": content_id, "level": level, "requested_by": names.FACTCHECK_ACTOR},
-            priority=names.FAST_LANE_PRIORITY,
-            dedupe_key=names.extract_key(content_id, level),
-        )
 
 
 async def on_investigation_completed(session: AsyncSession, events: Sequence[EventRecord]) -> None:

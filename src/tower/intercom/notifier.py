@@ -8,7 +8,7 @@ The notifier resumes from a cursor stored in gate (``intercom_cursor_name``), de
 at least once and de-duplicates by event id in a bounded in-memory set. Every
 notification is a Components V2 card (``Reply``) sent through an injected
 ``send(channel_key, reply)`` so it is testable without Discord. Public messages use the
-default locale and mention nobody, except the configured alert role on wave alerts.
+default locale and mention nobody.
 High-volume topics (``content.ingested``) are never subscribed to.
 """
 
@@ -27,15 +27,12 @@ from tower.core.errors import capture
 from tower.core.factcheck.names import (
     DRAFT_READY,
     DRAFT_REVIEWED,
-    NARRATIVE_SURGE_DETECTED,
-    NARRATIVE_SURGE_ENDED,
 )
 from tower.core.logging import get_logger
 from tower.intercom.forum import CaseForum
 from tower.intercom.gate_client import GateClient, GateError, SseEvent
 from tower.intercom.handlers import Accent, Reply, card, case_short, code, fmt_usd, short
 from tower.intercom.handlers.factcheck import SendDraft, post_draft, reconcile_drafts
-from tower.intercom.handlers.narratives import format_surge_detected, format_surge_ended
 from tower.intercom.i18n import t
 from tower.intercom.ui import emojis
 
@@ -53,8 +50,6 @@ TOPIC_CHANNELS: dict[str, str] = {
     "case.opened": "cases",
     "case.transitioned": "cases",
     DRAFT_READY: "cases",
-    NARRATIVE_SURGE_DETECTED: "narratives",
-    NARRATIVE_SURGE_ENDED: "narratives",
     "watchlist.changed": "admin",
     "extension_filters.published": "admin",
 }
@@ -161,10 +156,6 @@ def format_event(event: SseEvent, locale: str) -> tuple[str, Reply] | None:
                 _detail(locale, "to", _status(locale, p.get("to"))),
             ),
         )
-    elif topic == NARRATIVE_SURGE_DETECTED:
-        return channel, format_surge_detected(p, locale)
-    elif topic == NARRATIVE_SURGE_ENDED:
-        return channel, format_surge_ended(p, locale)
     elif topic == "watchlist.changed":
         action = str(p.get("action", "updated"))
         if action == "updated" and p.get("active") is False:
@@ -197,15 +188,6 @@ def _status(locale: str, status: object) -> str:
     return str(status) if translated == key else translated
 
 
-def _wave_key(event: SseEvent) -> tuple[str, str] | None:
-    """``(narrative, tier)`` of a surge notification: one message per pair, even when
-    gate replays the event (the surge may be published twice: ``surge`` then ``alert``)."""
-    if event.topic != NARRATIVE_SURGE_DETECTED:
-        return None
-    p = _payload(event)
-    return str(p.get("narrative_id", "")), str(p.get("tier", ""))
-
-
 class Notifier:
     def __init__(
         self,
@@ -217,24 +199,19 @@ class Notifier:
         seen_capacity: int = 2048,
         initial_backoff: float = 1.0,
         send_draft: SendDraft | None = None,
-        alert_role_id: int | None = None,
         forum: CaseForum | None = None,
     ) -> None:
-        """``alert_role_id``: Discord role mentioned at the top of a wave alert
-        (``narrative.surge_detected`` at tier ``alert``); ``None`` = no mention.
-        ``forum``: forum of cases; ``None`` = cards in the cases channel."""
+        """``forum``: forum of cases; ``None`` = cards in the cases channel."""
         self._gate = gate
         self._send = send
         self._cursor_name = cursor_name
         self._locale = locale
         self._seen: OrderedDict[str, None] = OrderedDict()
-        self._waves: OrderedDict[tuple[str, str], None] = OrderedDict()
         self._capacity = seen_capacity
         self._cursor: str | None = None
         self._progressed = False
         self._initial_backoff = initial_backoff
         self._send_draft = send_draft
-        self._alert_role_id = alert_role_id
         self._forum = forum
         self._reconciled = send_draft is None and forum is None
 
@@ -243,22 +220,6 @@ class Notifier:
         self._seen.move_to_end(event_id)
         while len(self._seen) > self._capacity:
             self._seen.popitem(last=False)
-
-    def _wave_already_notified(self, event: SseEvent) -> bool:
-        """Records a surge notification; the end of a wave frees its narrative so a later
-        wave of the same narrative is notified again."""
-        key = _wave_key(event)
-        if key is not None:
-            if key in self._waves:
-                return True
-            self._waves[key] = None
-            while len(self._waves) > self._capacity:
-                self._waves.popitem(last=False)
-        elif event.topic == NARRATIVE_SURGE_ENDED:
-            narrative = str(_payload(event).get("narrative_id", ""))
-            for tier in ("surge", "alert"):
-                self._waves.pop((narrative, tier), None)
-        return False
 
     async def _wait(self, stop: asyncio.Event, delay: float) -> None:
         with contextlib.suppress(TimeoutError):
@@ -331,15 +292,8 @@ class Notifier:
             await self._forum_event(event)
         elif event.topic == DRAFT_READY:
             await self._notify_draft(event)
-        elif formatted is not None and not self._wave_already_notified(event):
+        elif formatted is not None:
             channel, reply = formatted
-            if (
-                self._alert_role_id is not None
-                and event.topic == NARRATIVE_SURGE_DETECTED
-                and _payload(event).get("tier") == "alert"
-            ):
-                # The delivery layer lets this one role mention through (and nothing else).
-                reply = dataclasses.replace(reply, body=f"<@&{self._alert_role_id}>\n{reply.body}")
             try:
                 await self._send(channel, reply)
             except Exception as exc:

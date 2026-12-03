@@ -96,7 +96,7 @@ identifiant d'événement.
 | `extension_filters.published` | `publish_filters` | `version` |
 | `budget.threshold_reached` | registre des budgets (`core/budget.py` : routeur de modèles et radar), au premier franchissement de 50, 80 ou 100 % d'une portée sur la période | `scope`, `period_start`, `threshold_pct`, `spent_usd_micros`, `cap_usd_micros` |
 | `claim.extracted` | cas d'usage `record_extraction` (service `factcheck`, E2), un par contenu | `content_id` (clé interne en chaîne), `content_public_id`, `platform`, `external_id`, `level`, `claim_ids`, `group_ids` |
-| `investigation.requested` | `record_extraction`, promotion N4 | `investigation_id`, `group_id`, `level`, `depth`, `content_id` |
+| `investigation.requested` | `promote_for_request` (demande explicite de l'équipe) | `investigation_id`, `group_id`, `level`, `depth`, `content_id` |
 | `investigation.completed` | `complete_investigation` / `fail_investigation` (service `investigate`) | `investigation_id`, `group_id`, `level`, `depth`, `verdict_id`, `veracity`, `context_need`, `outcome` (`drafted`, `unverifiable_at_framing`, `failed`) |
 | `draft.ready` | cas d'usage `open_draft` (service `factcheck`, E10) | `draft_id` (= identifiant public du verdict), `case_id`, `case_short_id`, `group_id`, `level`, `veracity`, `context_need`, `confidence`, `platform`, `external_id`, `url` |
 | `draft.reviewed` | cas d'usage `review_draft` | `draft_id`, `case_id`, `case_short_id`, `decision`, `outcome` (`endorsed`, `validated`, `rejected`), `final_veracity`, `labels`, `reviewer` |
@@ -104,17 +104,11 @@ identifiant d'événement.
 | `claim_group.created` | `record_extraction` (E3), nouveau groupe | `group_id`, `claim_id`, `level`, `content_id`, `rule` (règle d'E3), `related_group_id` (groupe proche suggéré pour une fusion manuelle, ou nul), `reference_fact_id`, `band`, `band_side` |
 | `claim_group.merged` | cas d'usage `merge_groups` (gate, bot) | `target_group_id`, `source_group_id`, `claim_ids` (affirmations déplacées : une scission de ces affirmations annule la fusion), `actor`, `reason` |
 | `claim_group.split` | cas d'usage `split_group` | `group_id`, `new_group_id`, `claim_ids`, `actor`, `reason` |
-| `claim_group.level_changed` | `record_extraction` (contenu de niveau supérieur), forçage de niveau, ordonnanceur E4 (`change_level`), mode vague | `group_id`, `from_level`, `to_level`, `reason` (`content`, `override`, `request`, `promotion`, `demotion`, `wave`) ; `unconfirmed: true` pour une promotion sans client de plateforme pour confirmer les métriques |
+| `claim_group.level_changed` | `record_extraction` (contenu de voie supérieure), `promote_for_request` | `group_id`, `from_level`, `to_level`, `reason` (`content`, `request`) |
 | `verdict.reused` | `record_extraction` (affirmation rattachée à un groupe couvert, ou héritage par bande), job `factcheck.revalidate` | `verdict_id` (verdict qui couvre), `group_id`, `claim_id`, `content_id`, `rule` (`identical_signature`, `band`), `origin_verdict_id` (verdict d'origine pour une bande) |
 | `verdict.expired` | tâche périodique `factcheck:expire` | `verdict_id`, `group_id`, `claim_type`, `expires_at` |
 | `reference_fact.validated` | cas d'usage `validate_reference_fact` | `fact_id`, `indicator`, `territory`, `period_start`, `period_end`, `validated_by` |
 | `verdict_band.validated` | cas d'usage `validate_band` (brouillon, bot, API) | `band_id`, `fact_id`, `band`, `side`, `veracity`, `validated_by` |
-| `processing_profile.activated` | cas d'usage `activate_profile`, `rollback_profile` | `version`, `previous_version`, `actor`, `reason`, `changes` (`{chemin: [ancien, nouveau]}`) |
-| `level_override.created` | cas d'usage `create_override` | `override_id`, `target_type`, `target_id`, `level`, `expires_at`, `actor`, `reason` |
-| `narrative.surge_detected` | cas d'usage `change_state` des récits, à l'entrée en `surge` ou `alert` (publié une seconde fois, `tier = alert`, quand une vague monte au palier d'alerte) | `narrative_id`, `tier` (`surge`, `alert`), `share`, `accounts`, `platforms` (liste de noms), `title` (nul tant qu'il n'y en a pas), `representative_group_id` |
-| `narrative.surge_ended` | `change_state`, après `TOWER_FC_SURGE_END_HOURS` sous le palier `watch` | `duration_s`, `posts`, `platforms`, `cost_usd_micros` (enquêtes des groupes du récit), `first_draft_delay_s` (nul sans brouillon) ; agrégat `narrative` = identifiant public du récit |
-| `narrative.merged` | cas d'usage `merge_narratives` (gate, bot) | `target_id`, `source_id`, `group_ids`, `actor`, `reason` |
-| `narrative.split` | cas d'usage `split_narrative` | `narrative_id`, `new_narrative_id`, `group_ids`, `actor`, `reason` |
 | `source_registry.changed` | cas d'usage du registre (`create_entry`, `update_entry`, `deactivate_entry`, `apply_control_seed`) : API et bot | `registry_id`, `domain`, `change` (`created`, `updated`, `deactivated`), `version`, `tier`, `controlled_by`, `changed_by` |
 | `country_registry.changed` | cas d'usage `upsert_jurisdiction_source`, `upsert_legal_portal`, `upsert_election` | `table`, `id`, `country`, `change` |
 

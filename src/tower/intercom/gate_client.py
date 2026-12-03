@@ -399,55 +399,6 @@ class GateClient:
         )
         return done
 
-    # --- narratives --------------------------------------------------------------------
-    async def list_narratives(
-        self, acting: int, *, state: str | None = None, limit: int = 15
-    ) -> list[dict[str, Any]]:
-        params: dict[str, Any] = {"limit": limit}
-        if state:
-            params["state"] = state
-        rows: list[dict[str, Any]] = await self._request(
-            "GET", "/v1/narratives", acting, params=params
-        )
-        return rows
-
-    async def get_narrative(self, acting: int, narrative_id: str) -> dict[str, Any]:
-        narrative: dict[str, Any] = await self._request(
-            "GET", f"/v1/narratives/{quote(narrative_id, safe='')}", acting
-        )
-        return narrative
-
-    async def merge_narratives(
-        self, acting: int, target_id: str, *, source_id: str, reason: str
-    ) -> dict[str, Any]:
-        merged: dict[str, Any] = await self._request(
-            "POST",
-            f"/v1/narratives/{quote(target_id, safe='')}/merge",
-            acting,
-            body={"source_id": source_id, "reason": reason},
-        )
-        return merged
-
-    async def split_narrative(
-        self, acting: int, narrative_id: str, *, group_ids: Sequence[str], reason: str
-    ) -> dict[str, Any]:
-        new: dict[str, Any] = await self._request(
-            "POST",
-            f"/v1/narratives/{quote(narrative_id, safe='')}/split",
-            acting,
-            body={"group_ids": list(group_ids), "reason": reason},
-        )
-        return new
-
-    async def set_narrative_title(
-        self, acting: int, narrative_id: str, *, title: str | None
-    ) -> dict[str, Any]:
-        body: dict[str, Any] = {"title": title} if title else {}
-        done: dict[str, Any] = await self._request(
-            "POST", f"/v1/narratives/{quote(narrative_id, safe='')}/title", acting, body=body
-        )
-        return done
-
     async def list_facts(
         self,
         acting: int,
@@ -501,75 +452,6 @@ class GateClient:
             "POST", "/v1/verdict-bands/from-verdict", acting, body={"verdict_id": verdict_id}
         )
         return band
-
-    # --- processing profiles and level overrides ----------------------------------------
-    async def list_profiles(self, acting: int) -> list[dict[str, Any]]:
-        rows: list[dict[str, Any]] = await self._request("GET", "/v1/profiles", acting)
-        return rows
-
-    async def get_active_profile(self, acting: int) -> dict[str, Any]:
-        profile: dict[str, Any] = await self._request("GET", "/v1/profiles/active", acting)
-        return profile
-
-    async def create_profile(
-        self, acting: int, *, changes: dict[str, Any], reason: str, activate: bool = True
-    ) -> dict[str, Any]:
-        created: dict[str, Any] = await self._request(
-            "POST",
-            "/v1/profiles",
-            acting,
-            body={"changes": changes, "reason": reason, "activate": activate},
-        )
-        return created
-
-    async def rollback_profile(self, acting: int, *, reason: str) -> dict[str, Any]:
-        profile: dict[str, Any] = await self._request(
-            "POST", "/v1/profiles/rollback", acting, body={"reason": reason}
-        )
-        return profile
-
-    async def create_level_override(
-        self,
-        acting: int,
-        *,
-        target_type: str,
-        target: str,
-        level: str,
-        hours: float,
-        reason: str,
-    ) -> dict[str, Any]:
-        created: dict[str, Any] = await self._request(
-            "POST",
-            "/v1/level-overrides",
-            acting,
-            body={
-                "target_type": target_type,
-                "target": target,
-                "level": level,
-                "hours": hours,
-                "reason": reason,
-            },
-        )
-        return created
-
-    async def list_level_overrides(
-        self, acting: int, *, active: bool = True, limit: int = 100
-    ) -> list[dict[str, Any]]:
-        rows: list[dict[str, Any]] = await self._request(
-            "GET", "/v1/level-overrides", acting, params={"active": active, "limit": limit}
-        )
-        return rows
-
-    async def revoke_level_override(
-        self, acting: int, override_id: str, *, reason: str
-    ) -> dict[str, Any]:
-        revoked: dict[str, Any] = await self._request(
-            "POST",
-            f"/v1/level-overrides/{quote(override_id, safe='')}/revoke",
-            acting,
-            body={"reason": reason},
-        )
-        return revoked
 
     # --- verification badges -----------------------------------------------------------
     @staticmethod

@@ -35,7 +35,7 @@ from tower.core.errors import capture
 from tower.core.events.outbox import EventRecord
 from tower.core.factcheck import names, runtime
 from tower.core.factcheck.inputs import ClaimView
-from tower.core.factcheck.profiles import active_profile
+from tower.core.factcheck.profiles import default_profile
 from tower.core.factcheck.publishers import load_publishers
 from tower.core.factcheck.schemas import (
     FrameOutput,
@@ -858,8 +858,7 @@ async def _escalate(ctx: JobContext, st: _State) -> None:
         agreement=agreement,
         second_pass=None,
     )
-    async with ctx.db.session() as session:
-        profile = await active_profile(session, ctx.settings)
+    profile = default_profile(ctx.settings)
     route = pl.decide_route(
         ctx.settings,
         profile=profile,

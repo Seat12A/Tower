@@ -24,7 +24,7 @@ from tower.core.factcheck.schemas import (
 from tower.core.jobs.queue import PermanentError, RetryLater
 from tower.core.llm.errors import BudgetExhausted
 from tower.core.ports.llm import LLMRequest, LLMResult
-from tower.services.factcheck import batching, narratives
+from tower.services.factcheck import batching
 
 from .conftest import make_settings
 from .test_factcheck_service import (
@@ -280,39 +280,6 @@ async def test_no_duplicate_jobs(db: Database) -> None:
     assert len(await jobs_of(db, names.JOB_EXTRACT_BATCH)) == 1
     queue = await scalar(db, "SELECT queue FROM jobs WHERE kind = :k", k=names.JOB_EXTRACT_BATCH)
     assert queue == names.FC_BULK
-
-
-async def test_sampled_out_marking_via_filter_for_surges(
-    db: Database, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ids = [await pending(db, i) for i in range(3)]
-    seed = await pending(db, 20)
-    runtime.set_override("llm", RoleLLM(batch=faithful_batch))
-    await run_batch(db, batch_settings(), [seed])
-    group = await scalar(db, "SELECT id FROM claim_groups LIMIT 1")
-    async with db.transaction() as s:
-        nid = (
-            await s.execute(
-                text(
-                    "INSERT INTO narratives (state, founder_group_id, medoid_group_ids)"
-                    " VALUES ('surge', :g, ARRAY[:g]::bigint[]) RETURNING id"
-                ),
-                {"g": group},
-            )
-        ).scalar_one()
-
-    async def fake(session: Any, settings: Any, content_ids: Sequence[int]) -> Any:
-        assert sorted(content_ids) == sorted(ids)
-        return [ids[0], ids[1]], {ids[2]: nid}
-
-    monkeypatch.setattr(narratives, "filter_for_surges", fake)
-    assert await compose(db, batch_settings(fc_batch_size=2)) == 1
-    out = await rows(
-        db, "SELECT status, narrative_id FROM content_extractions WHERE content_id = :c", c=ids[2]
-    )
-    assert [(r[0], r[1]) for r in out] == [("sampled_out", nid)]
-    job = (await jobs_of(db, names.JOB_EXTRACT_BATCH))[0]
-    assert sorted(job["content_ids"]) == sorted([ids[0], ids[1]])
 
 
 # --------------------------------------------------------------------------- job
@@ -589,5 +556,5 @@ async def test_solo_extract_marks_extracted_and_no_claim(db: Database) -> None:
         for r in await rows(db, "SELECT content_id, status, level FROM content_extractions")
     }
     assert got == {a: ("extracted", "N3"), b: ("no_claim", "N3")}
-    # solo N3 keeps investigating (default investigate=True)
-    assert await scalar(db, "SELECT count(*) FROM investigations") >= 1
+    # a solo system extraction never investigates (dormant group)
+    assert await scalar(db, "SELECT count(*) FROM investigations") == 0

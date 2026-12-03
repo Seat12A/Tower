@@ -48,25 +48,10 @@ def build(
     dry_run: bool,
 ) -> tuple[Callable[[str, Reply], Awaitable[None]], Callable[[str, Reply, str], Awaitable[bool]]]:
     """``(send, send_draft)`` for the notifier."""
-    alert_role = settings.discord_alert_role_id
-    alert_mention = f"<@&{alert_role}>" if alert_role else ""
-    alert_mentions: Any = (
-        discord.AllowedMentions(everyone=False, users=False, roles=[discord.Object(id=alert_role)])
-        if alert_role
-        else None
-    )
 
     async def send(channel_key: str, reply: Reply) -> None:
         channel = await _channel(client, channel_ids, channel_key)
         if channel is None:
-            return
-        if alert_mention and alert_mention in reply.body:
-            # Only the configured alert role may ping, and only on the card carrying it.
-            view = render.layout(reply)
-            view.stop()
-            await channel.send(view=view, allowed_mentions=alert_mentions)
-            for more in reply.extra:
-                await render.post(channel, more)
             return
         await render.post(channel, reply)
 

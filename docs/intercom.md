@@ -68,18 +68,13 @@ unique d'au moins 6 caractères**.
 | `/incidents show empreinte` | Détail (préfixe de 6 caractères accepté, résolus compris) : statut, sévérité, occurrences, première et dernière occurrence, processus, emplacement, exception, relançable, note de résolution, dernier message, piste du catalogue, dernier contexte (12 clés au plus) et fin de la dernière trace, le tout borné à un message Discord ; boutons « Résoudre » (si ouvert) et retour à la liste | `errors:read` (`errors:manage` pour résoudre) |
 | `/incidents resolve empreinte` | Modal : note facultative | `errors:manage` |
 | `/usage` | Allocation gratuite du jour, dépense du mois par portée ; actualisation | `usage:read` |
-| `/factcheck url` | Demande de fact-check manuelle (niveau `TOWER_FC_REQUEST_LEVEL`, N3 par défaut) : « demandée » ou « déjà demandée » | `factcheck:request` |
+| `/factcheck url` | Demande de fact-check manuelle, **seul déclencheur d'une enquête** (voie `TOWER_FC_REQUEST_LEVEL`, N3 par défaut) : « demandée » ou « déjà demandée » | `factcheck:request` |
 | `/factchecks` | Fact-checks en préparation : demandes en file (lecture du post, extraction ; raison d'attente et prochain essai d'un job reporté, demandes échouées des dernières 24 h) et enquêtes non encore assemblées avec leur étape, niveau, profondeur, coût, affirmation et lien du post, raison d'attente de l'étape ou alerte « aucun job » ; échecs des dernières 24 h | `cases:read` |
 | `/note url veracity claim_type [context_need] [context_types] [note_lang]` | Note manuelle sans IA : les options choisissent le verdict, puis un formulaire demande l'affirmation (fr), la note, les sources (une URL par ligne) et la fiche ; le brouillon arrive dans le salon des cases | `cases:review` |
 | `/group show id` | Carte du groupe : actualiser, fusionner ici (modal), scinder (modal) | `cases:read`, `claim_groups:manage` |
 | `/group merge` / `split` | Fusion et scission (réversibles) | `claim_groups:manage` |
 | `/fact show id` / `list [statut]` | Fiche (valider, rejeter avec modal) / liste avec menu d'ouverture | `cases:read`, `reference_facts:validate` |
 | `/fact validate` / `reject` / `band` | Validation d'une fiche ou de la bande d'un verdict | `reference_facts:validate` |
-| `/profile show` / `history` | Profil actif (boutons historique, modifier, revenir) / versions | `profiles:read` |
-| `/profile set` / `rollback` | Modal (chemin, valeur, motif) / modal (motif) ; bornes de sécurité | `profiles:manage` |
-| `/level set` / `list` / `revoke id` | Modal (type de cible en choix unique, cible, niveau, heures, motif) / liste avec menu « révoquer » / révocation (modal : motif) | `levels:override` |
-| `/narrative list [état]` / `show id` | Liste avec menu / carte (accent selon l'état) : actualiser, valider le titre, corriger le titre, fusionner, scinder (modals) | `cases:read` (+ actions) |
-| `/narrative merge` / `split` / `title` | Fusion, scission, titre | `claim_groups:manage` / `cases:review` |
 | `/registry show domaine` | Carte : niveau, contrôle (modals, motif obligatoire), historique, amorçage Wikidata | `registry:read` / `registry:write` |
 | `/registry history` / `set-tier` / `set-control` / `seed-control domaine` | Versions / changement de niveau / relation de contrôle (`control_origin = team`) / amorçage | `registry:read` / `registry:write` |
 | `/badge show compte [platform]` | Carte du compte : statut, catégorie et couleur, source, qui a attribué ou retiré, affiliations ; boutons Attribuer/Modifier (modal : catégorie, nom public, logo, domaine d'expertise pour un expert, note ; le compte est rappelé sous « Catégorie », Discord limitant un modal à 5 champs), Retirer et Bloquer (modal : motif), Débloquer, Historique, Clés d'organisation | `badges:read` / `badges:manage` |
@@ -95,8 +90,7 @@ Les droits effectifs sont l'intersection des permissions de la personne et des s
 du token du bot ([auth.md](auth.md)). Token du bot : `cases:read cases:create
 cases:review cases:decide cases:publish events:read errors:read errors:manage
 watchlist:read watchlist:write usage:read factcheck:request claim_groups:manage
-reference_facts:write reference_facts:validate profiles:read profiles:manage
-levels:override registry:read registry:write staff:read staff:manage
+reference_facts:write reference_facts:validate registry:read registry:write staff:read staff:manage
 permissions:manage_others permissions:manage_self badges:read badges:manage` (les six
 derniers : à ajouter au token existant). Les permissions `badges:read` et
 `badges:manage` apparaissent dans `/permissions` (catégorie « Badges »). Les comptes des
@@ -110,7 +104,7 @@ le compte trouvé, puis seul l'ID sert (boutons, historique). Règles : [badges.
   permissions, rangés d'office, ni modifiables ni retirables.
 - **Seuls les membres rangés** (`/rank`) reçoivent des permissions ; `/unrank` retire tout.
 - Permissions détaillées par catégorie (Cases, Fact-check, Liste de suivi, Registre,
-  Profils, Supervision, Équipe) avec une description par permission (`handlers/team.py`).
+  Badges, Supervision, Équipe) avec une description par permission (`handlers/team.py`).
 - Modifier les permissions des autres (`permissions:manage_others`) et les siennes
   (`permissions:manage_self`) sont deux permissions distinctes. Un non-admin ne donne ou ne
   retire que des permissions qu'il possède (gate, `TWR-STF-006`).
@@ -126,7 +120,6 @@ le compte trouvé, puis seul l'ID sert (boutons, historique). Règles : [badges.
 | `incident.opened`, `incident.reopened` | `TOWER_DISCORD_CHANNEL_INCIDENTS` | rouge |
 | `budget.threshold_reached` | `TOWER_DISCORD_CHANNEL_BUDGET` | jaune, rouge à 100 % |
 | `case.opened`, `case.transitioned`, `draft.ready`, `draft.reviewed` | Forum `TOWER_DISCORD_FORUM_CASES` (un post par case, voir ci-dessous) ; repli sans forum : salon texte `TOWER_DISCORD_CHANNEL_CASES` | voir ci-dessous |
-| `narrative.surge_detected` (palier `surge` ; palier `alert` marqué « ALERTE VAGUE », précédé de la mention du rôle `TOWER_DISCORD_ALERT_ROLE_ID` s'il est configuré), `narrative.surge_ended` (bilan) | `TOWER_DISCORD_CHANNEL_NARRATIVES` (à défaut, salon texte des cases sans forum) | jaune (`surge`), rouge (`alert`), bleu (fin) |
 | `watchlist.changed`, `extension_filters.published` | `TOWER_DISCORD_CHANNEL_ADMIN` | bleu |
 
 Cartes V2 publiques (titre avec icône, corps, détails), avec la plateforme d'origine quand l'événement en porte une, **toujours en
@@ -178,16 +171,6 @@ groupe, fusionné dans celui du brouillon), « Scinder » (affirmations et motif
 une fiche » (valeur, période, source ; seulement une fois le verdict validé), « Valider
 la bande » (éditeur). Les erreurs `TWR-FCK-020` à `030` sont traduites.
 
-Lot 5 : le message du brouillon montre le **récit** du groupe (titre, état) et un bloc
-**signaux de coordination** (« informatif, jamais utilisé pour le verdict »). Les
-notifications de vague sont idempotentes par récit et palier (une vague qui monte de
-`surge` à `alert` est notifiée deux fois ; une fin de vague libère le récit pour une
-vague ultérieure ; mémoire bornée). Seule l'alerte de vague mentionne un rôle :
-`TOWER_DISCORD_ALERT_ROLE_ID` (mention en tête de carte, `AllowedMentions` limité à ce
-rôle) ; tout le reste part sans mention. Les cartes de vague portent un bouton
-`t12a:nar:open:<id>` qui ouvre le récit en message privé. Les erreurs
-`TWR-FCK-043` et `044` sont traduites.
-
 ### Forum des cases
 
 Avec `TOWER_DISCORD_FORUM_CASES` (salon de type forum), **un post = un case**
@@ -196,7 +179,7 @@ Avec `TOWER_DISCORD_FORUM_CASES` (salon de type forum), **un post = un case**
 (`PUT /v1/cases/{id}/discord-thread`), jamais en mémoire : après un redémarrage, le bot
 retrouve le post d'un case par `discord_thread_id`.
 
-**Titre du post** : l'identifiant du case (`Case 6e7f64bc`), suivi de trois mots au plus du titre du récit quand il en a un (déjà généré, sans appel de modèle en plus). Jamais la phrase de l'affirmation, qui est citée dans le message d'origine.
+**Titre du post** : l'identifiant du case (`Case 6e7f64bc`), sans autre texte. Jamais la phrase de l'affirmation, qui est citée dans le message d'origine.
 
 **Le message d'origine est le seul panneau de contrôle** (édité à chaque changement) :
 titre = statut et niveau ; l'affirmation ; verdict proposé, besoin de contexte,
@@ -216,20 +199,20 @@ vide et découpée en « (cont.) » si elle dépasse la limite V2 : *Evidence* c
 avec leur statut : « official body », « subject's official site »… voir
 [factcheck/sources.md](factcheck/sources.md)),
 *Gaps & checks*, *Quality warnings*, *Context* (une ligne courte par élément : groupe,
-récit, signaux de coordination, fiche ; fact-checks externes). Le long et le facultatif
+fiche ; fact-checks externes). Le long et le facultatif
 est **derrière des boutons placés sous leur section**, qui l'affichent à la seule personne
 qui clique, dans sa langue, relu dans gate à chaque clic (`t12a:fc:info:<kind>:<id>`) :
 « Show quotes » (citations complètes, avec la traduction française en français) sous
-Evidence, « Show details » (groupe, autres posts, récit, signaux, fiche et bande) sous
+Evidence, « Show details » (groupe, autres posts, fiche et bande) sous
 Context. Puis une ligne par action (avis, validation, correction, rejet avec motif,
 publication ; transitions des cases sans brouillon), avec la mention de la personne sans
-notification. Le fil sert aussi à la discussion. Les anciens menus (options « Show the
-group » et « Show the narrative ») restent pris en charge.
+notification. Le fil sert aussi à la discussion. Les anciens menus (option « Show the
+group ») restent pris en charge.
 
-**Tags** (18, `moderated` : seul le bot les pose ; créés dès le démarrage du bot, avant le premier post, s'ils manquent, par
+**Tags** (17, `moderated` : seul le bot les pose ; créés dès le démarrage du bot, avant le premier post, s'ils manquent, par
 nom, jamais supprimés) : un statut (*To review*, *Endorsed*, *Validated*, *Published*,
 *Rejected*, *Superseded*), l'issue proposée, le niveau (*N1* à *N4*) et au plus deux
-signaux (*Needs attention* : avertissements ou objection ; *Wave* : récit en vague ;
+signaux (*Needs attention* : avertissements ou objection ;
 *Post deleted*). Au plus 5 par post (limite Discord). Le bot règle aussi le tri par date
 de création, la vue liste, et épingle un post « How to review » (légende), **une seule fois** : au démarrage, il attend d'être connecté puis cherche ce post auprès de Discord (fils actifs, puis archivés récents : post épinglé, ou post du bot portant ce titre) ; il le réépingle au besoin au lieu d'en créer un autre. Un échec de cette préparation (droits manquants, mauvais ID de salon) est journalisé au démarrage (`TWR-BOT-004`, `reason=forum_setup_failed`) sans bloquer le bot.
 
@@ -243,8 +226,8 @@ brouillons jamais affichés.
 
 **Icônes** : tout ou rien par type d'élément (barre, options du menu, titres de section,
 titres de statut, lignes du journal). Les icônes propres au forum sont des émojis du
-serveur (`MERGE`, `SPLIT`, `BAND`, `NARRATIVE`, `EVIDENCE`, `CHECKLIST`, `CONTEXT`,
-`ENDORSED`, `PUBLISH`, `WAVE` dans `ui/emojis.py`) ; si une icône d'un type venait à
+serveur (`MERGE`, `SPLIT`, `BAND`, `EVIDENCE`, `CHECKLIST`, `CONTEXT`,
+`ENDORSED`, `PUBLISH` dans `ui/emojis.py`) ; si une icône d'un type venait à
 manquer (chaîne vide), tout ce type s'afficherait sans icône. C'est le cas des boutons
 d'information du fil tant que `QUOTE` (« format_quote ») n'est pas fourni. Les tags n'ont pas encore
 d'icône (émojis du serveur à fournir).
@@ -270,7 +253,7 @@ Discord : `TWR-BOT-003` journalisé, la boucle continue. Deux réplicas ne casse
 ## Identifiants courts
 
 Partout où le bot demande un identifiant (fenêtres « Même groupe que… », « Scinder »,
-fusion et scission de groupes et de récits, `/group show`, `/narrative show`, validation
+fusion et scission de groupes, `/group show`, validation
 de bande), l'**identifiant court** affiché par le bot (8 caractères) suffit : 6 caractères
 ou plus, complétés par gate (`GET /v1/ids/{kind}/{ref}`). Un identifiant complet est
 utilisé tel quel, sans appel. Plusieurs correspondances : `TWR-GEN-005`, « tapez plus de

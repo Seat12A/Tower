@@ -3,9 +3,8 @@
 
 ``expire`` marks the verdicts past their ``expires_at`` as ``expired`` and enqueues one
 revalidation per verdict. The job brings the group back to a verdict: relink to a newer
-validated fact of the series, inherit through an active band, or investigate again, but
-only when a post joined the group after the verdict (a dormant group waits for its next
-post; a manual note is never re-investigated by the models).
+validated fact of the series, or inherit through an active band. There is no automatic
+re-investigation: otherwise the group waits for an explicit team request.
 """
 
 from __future__ import annotations
@@ -31,13 +30,12 @@ from tower.core.domain.factcheck.values import (
 from tower.core.domain.security import Actor
 from tower.core.errors import capture
 from tower.core.factcheck import names
-from tower.core.factcheck.profiles import active_profile
+from tower.core.factcheck.profiles import default_profile
 from tower.core.jobs.queue import PermanentError, RetryLater
 from tower.core.logging import get_logger
 from tower.core.models.factcheck import (
     Claim,
     ClaimGroup,
-    ClaimGroupMember,
     ContentClaim,
     Investigation,
     Verdict,
@@ -45,7 +43,6 @@ from tower.core.models.factcheck import (
 from tower.core.models.factcheck_v1 import ClaimGroupEvent, ReferenceFact, VerdictBand
 from tower.core.models.ingestion import ContentItem
 from tower.core.services.base import JobContext
-from tower.core.usecases import claims as claims_uc
 from tower.core.usecases import expiry as expiry_uc
 from tower.core.usecases import references as references_uc
 from tower.core.usecases.reuse import inherit_band_verdict
@@ -94,21 +91,6 @@ async def _has_running_investigation(
         if inv.created_at > cutoff:
             return True
     return False
-
-
-async def _seen_since(session: AsyncSession, group: ClaimGroup, since: datetime) -> bool:
-    """A post joined one of the group's claims after ``since``: the claim still circulates."""
-    found = await session.scalar(
-        select(ContentClaim.content_id)
-        .join(ClaimGroupMember, ClaimGroupMember.claim_id == ContentClaim.claim_id)
-        .where(
-            ClaimGroupMember.group_id == group.id,
-            ClaimGroupMember.removed_at.is_(None),
-            ContentClaim.created_at > since,
-        )
-        .limit(1)
-    )
-    return found is not None
 
 
 async def _newer_fact(session: AsyncSession, fact: ReferenceFact) -> ReferenceFact | None:
@@ -168,7 +150,7 @@ async def _try_band(
     if band is None:
         return False
     source = await session.get(Verdict, band.source_verdict_id) if band.source_verdict_id else None
-    profile = await active_profile(session, settings)
+    profile = default_profile(settings)
     ctx = ReuseContext(
         level=group.level,
         direct_reuse_allowed=profile.level(group.level).direct_reuse,
@@ -264,28 +246,6 @@ async def _revalidate(ctx: JobContext, verdict_id: int) -> None:
             if await _try_band(session, ctx.settings, actor, group, fact, claim, content, now):
                 log.info("factcheck.revalidated", verdict=verdict_id, how="band")
                 return
-        if content is None:
-            raise PermanentError("no content to investigate for the group")
-        # Demand-driven: a new investigation (and a new review case) only when the claim
-        # still circulates. Export 2026-11-22: every expiry reopened an investigation and a
-        # duplicate case, even for a one-off joke or a manual note. A dormant group stays
-        # ``to_revalidate``; the next post that joins it opens the investigation
-        # (claims use case, ``_after_join``).
-        if verdict.investigation_id is None:
-            log.info("factcheck.revalidate_skipped", verdict=verdict_id, reason="manual_note")
-            return
-        cutoff = verdict.validated_at or verdict.created_at
-        if not await _seen_since(session, group, cutoff):
-            log.info("factcheck.revalidate_skipped", verdict=verdict_id, reason="dormant")
-            return
-        await claims_uc.request_investigation(
-            session,
-            actor,
-            group=group,
-            content=content,
-            level=group.level,
-            requested_by=names.FACTCHECK_ACTOR,
-            flags={"revalidation": True, "previous_verdict_id": verdict_id},
-        )
-        group.updated_at = func.now()
-        log.info("factcheck.revalidated", verdict=verdict_id, how="investigation")
+        # No automatic re-investigation: the expired verdict leaves the group waiting
+        # (``to_revalidate``) until the team requests a new check explicitly.
+        log.info("factcheck.revalidate_skipped", verdict=verdict_id, reason="no_auto_investigation")

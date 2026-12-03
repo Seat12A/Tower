@@ -42,7 +42,6 @@ from tower.core.domain.platforms import Platform, parse_platform, validate_exter
 from tower.core.domain.security import Actor, Permission
 from tower.core.events.outbox import publish
 from tower.core.factcheck import names
-from tower.core.factcheck.coordination import coordination_signals
 from tower.core.jobs.queue import enqueue
 from tower.core.logging import get_logger
 from tower.core.models.cases import Case
@@ -63,9 +62,8 @@ from tower.core.models.factcheck import (
 from tower.core.models.factcheck_v1 import ReferenceFact
 from tower.core.models.ingestion import ContentItem
 from tower.core.usecases import cases as case_uc
-from tower.core.usecases import group_views, narrative_views
+from tower.core.usecases import group_views
 from tower.core.usecases import references as references_uc
-from tower.core.usecases.narratives import group_in_surge
 
 __all__ = [
     "DraftView",
@@ -134,10 +132,6 @@ class DraftView:
     band: dict[str, Any] | None = None
     outdated: bool = False
     external_factchecks: list[dict[str, Any]] = field(default_factory=list)
-    narrative: dict[str, Any] | None = None
-    """``{id, title, state, groups}`` of the narrative of the group, if any."""
-    coordination: list[dict[str, Any]] = field(default_factory=list)
-    """Coordination signals (informative only, never a verdict input)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -330,8 +324,6 @@ async def _build_view(session: AsyncSession, verdict: Verdict) -> DraftView:
         session, group, claim, content_id=content.id if content is not None else None
     )
     inv_flags = dict(investigation.flags or {}) if investigation is not None else {}
-    narrative = await narrative_views.draft_narrative_info(session, group.id)
-    coordination = await coordination_signals(session, group_id=group.id)
     return DraftView(
         draft_id=str(verdict.public_id),
         seq=verdict.id,
@@ -378,8 +370,6 @@ async def _build_view(session: AsyncSession, verdict: Verdict) -> DraftView:
         band=info["band"],
         outdated=bool(inv_flags.get("outdated")),
         external_factchecks=[dict(e) for e in inv_flags.get("external_factchecks") or []],
-        narrative=narrative,
-        coordination=coordination,
     )
 
 
@@ -755,9 +745,6 @@ async def _expiry_of(
         next_publication=next_publication,
         has_provisional_note=note is not None and note.regime == Regime.PROVISIONAL.value,
     )
-    if await group_in_surge(session, group.id):
-        # Wave mode: facts are incomplete, so the verdict expires soon (revalidation).
-        expiry = min(expiry, validated_at + timedelta(hours=settings.fc_surge_verdict_ttl_hours))
     if group.level == "N4":
         # N4 (niveaux.md): continuous revalidation, the verdict is re-investigated (sources
         # reloaded and rejudged, never a direct reuse) at least every N hours.

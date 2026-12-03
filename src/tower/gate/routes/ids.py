@@ -16,7 +16,6 @@ Kind = Literal[
     "case",
     "group",
     "claim",
-    "narrative",
     "draft",
     "affiliation",
     "badge_request",
