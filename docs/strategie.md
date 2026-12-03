@@ -511,14 +511,9 @@ lui reste ; un quota atteint est expliqué au modèle, pas une erreur muette.
 
 ## 8. Ordre de réalisation (proposé)
 
-1. Valider la méthodologie et les points ouverts ci-dessous.
-2. **Simplifier** : désactiver par configuration ce qui part (vagues, juge systématique,
-   niveaux…), puis supprimer le code en expand/contract. Gain de RAM attendu.
-3. **Comptes, rôles et permissions, OAuth** (prérequis du MCP, puisque la connexion
-   est obligatoire).
-4. **MCP** : outils de lecture et de vérification, contrôle des citations, banc d'essai.
-5. **Participation** : outils de contribution, rôles, file unique, **discussions des
-   cases**, puis outils des éditeurs.
+Six sessions, détaillées dans [plan-refonte.md](plan-refonte.md) : simplification ;
+comptes, rôles, permissions et journal ; connexion et session sécurisée ; nouveau circuit
+des cases ; discussions ; MCP.
 
 Ce qui reste : gate, hangar, intercom, cases, badges, extension, notes manuelles (qui
 deviennent le circuit principal), Atlas et registre des sources (outils de recherche

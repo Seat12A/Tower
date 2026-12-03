@@ -52,6 +52,9 @@ traitement du problème de la note exacte mais orientée (une seule facette).
   reprise de données (Jules est le seul membre) ; `users:manage` et `ops:execute` ;
   permissions critiques derrière une session sécurisée à double authentification ;
   journalisation de toutes les actions (décision de Jules).
+- `docs/plan-refonte.md` : plan d'implémentation en six sessions (simplification ;
+  comptes, rôles, permissions, journal ; connexion et session sécurisée ; circuit des
+  cases ; discussions ; MCP).
 - `docs/README.md` : pages ajoutées au sommaire.
 - Aucun changement de code.
 
@@ -96,5 +99,6 @@ Questions posées à Jules :
 5. Portée de `ops:execute` (console limitée recommandée, exécution arbitraire laissée à
    Railway).
 
-Ensuite : valider la méthodologie, écrire la stratégie et la page MCP, reporter les
+Ensuite : session 1 de `docs/plan-refonte.md` (simplification). Avant cela : valider la
+méthodologie, écrire la stratégie et la page MCP, reporter les
 décisions, puis planifier la simplification du code.

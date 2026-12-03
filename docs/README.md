@@ -13,6 +13,7 @@ modération.
 | [configuration.md](configuration.md) | Toutes les variables d'environnement |
 | [database.md](database.md) | Tables, conventions, migrations (règles expand/contract) |
 | [strategie.md](strategie.md) | Stratégie de décembre 2026 (refonte) : l'humain juge, petits modèles en automatique, participation ouverte, MCP, ordre de réalisation, questions ouvertes |
+| [plan-refonte.md](plan-refonte.md) | Plan d'implémentation de la refonte en six sessions (proposition) |
 | [methodologie.md](methodologie.md) | Méthodologie du fact-check (proposition) : principes, étapes, échelle des verdicts, règles des notes, contrôle d'orientation, sélection, participation, corrections, études |
 | [cases.md](cases.md) | Cycle de vie des cases, permissions, publication |
 | [events.md](events.md) | Bus d'événements (outbox, LISTEN/NOTIFY, consommateurs, SSE) |
