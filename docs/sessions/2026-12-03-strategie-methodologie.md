@@ -1,0 +1,68 @@
+# 2026-12-03 — Nouvelle stratégie et méthodologie
+
+## Objectif
+
+Jules veut changer en profondeur la stratégie de Seat 12A :
+
+- l'IA coûte trop cher pour juger chaque affirmation, et faire payer les utilisateurs
+  est exclu (personne ne paierait, et c'est incompatible avec la posture du projet) ;
+- le jugement revient à l'humain ; un grand modèle seulement sur demande, jamais
+  systématiquement ; les petits modèles gardent le découpage des affirmations, le
+  regroupement et la traduction ;
+- suppression du système de vagues, simplification forte (les niveaux N0–N4 sont
+  incompréhensibles au quotidien) ;
+- une méthodologie simple et claire, une participation réellement ouverte, mais un
+  système différent des Community Notes ;
+- un serveur MCP : les utilisateurs vérifient une information avec leur propre modèle
+  (qui paie donc l'inférence), l'équipe a des outils avancés selon son rôle ; connexion
+  obligatoire et quotas par personne ; le MCP doit rendre l'agent nettement meilleur
+  qu'un modèle à qui l'on donne seulement le tweet.
+
+Demande de la fin de session : un document de méthodologie fondé sur des études, avec un
+traitement du problème de la note exacte mais orientée (une seule facette).
+
+## Réalisé
+
+- `docs/methodologie.md` (proposition, à valider) : principes, ce qu'on vérifie ou non,
+  sept étapes, échelle à quatre verdicts avec règles de décision, règles des notes,
+  contrôle d'orientation en six tests (problème de la facette), sélection, participation
+  ouverte, trois zones (établi, débattu, valeurs), corrections, synthèse des études et
+  leurs limites.
+- `docs/README.md` : page ajoutée au sommaire.
+- Aucun changement de code.
+
+## Décisions
+
+Aucune décision durable reportée dans `docs/decisions.md` : tout est encore au stade de
+proposition. Pistes discutées avec Jules (non validées) :
+
+- La communauté instruit, l'équipe tranche selon une méthode publique ; un verdict vaut
+  pour toutes les reprises d'une même affirmation.
+- Trois rôles (contributeur, vérificateur, éditeur), une file unique triée par un score
+  aveugle à l'auteur, quatre statuts de dossier.
+- MCP monté dans gate (`/mcp`), connexion OAuth obligatoire, quotas par compte sur ce qui
+  coûte (lectures X, contrôle des citations, Atlas, petit modèle, demandes) ; outils qui
+  apportent ce que le modèle n'a pas : lecture exacte du post, verdicts existants,
+  données primaires de l'Atlas, registre des sources, méthode guidée, contrôle des
+  citations ; gain à mesurer par un banc d'essai avec et sans MCP.
+- Simplification du code en deux temps : désactiver par configuration, puis supprimer en
+  expand/contract.
+
+## Vérifications
+
+- Recherche web sur les études citées (résumés et notices, pas toujours les articles
+  complets) ; les limites sont écrites dans le document.
+- Pas de code modifié : ni tests, ni lint, ni migration.
+
+## Points ouverts / suite
+
+Questions posées à Jules, sans réponse à ce stade :
+
+1. Inscription des contributeurs (compte X, Discord, e-mail) : conditionne les comptes,
+   l'OAuth du MCP et la résistance aux comptes multiples.
+2. Dossiers en instruction publics ou visibles seulement une fois publiés.
+3. Échelle à quatre verdicts (suppression de « plutôt vrai »).
+4. Modération de contenus X : dans le périmètre ou non.
+
+Ensuite : valider la méthodologie, écrire la stratégie et la page MCP, reporter les
+décisions, puis planifier la simplification du code.
