@@ -41,6 +41,9 @@ traitement du problème de la note exacte mais orientée (une seule facette).
   ouvertes).
 - Bandeau de renvoi vers la stratégie dans `roadmap.md`, `factcheck/README.md`,
   `factcheck/niveaux.md` et `factcheck/vagues.md`.
+- Discussions sur les cases (décision de Jules) : section 5 de `strategie.md`, ligne
+  dans `decisions.md`, renvoi dans la section 8 de `methodologie.md`. Vocabulaire
+  corrigé : « case » partout (et non « dossier »), comme décidé le 2026-11-15.
 - `docs/README.md` : pages ajoutées au sommaire.
 - Aucun changement de code.
 
@@ -56,7 +59,7 @@ principales :
 - La communauté instruit, l'équipe tranche selon une méthode publique ; un verdict vaut
   pour toutes les reprises d'une même affirmation.
 - Trois rôles (contributeur, vérificateur, éditeur), une file unique triée par un score
-  aveugle à l'auteur, quatre statuts de dossier.
+  aveugle à l'auteur, quatre statuts de case.
 - MCP monté dans gate (`/mcp`), connexion OAuth obligatoire, quotas par compte sur ce qui
   coûte (lectures X, contrôle des citations, Atlas, petit modèle, demandes) ; outils qui
   apportent ce que le modèle n'a pas : lecture exacte du post, verdicts existants,
@@ -77,7 +80,7 @@ Questions posées à Jules, sans réponse à ce stade :
 
 1. Inscription des contributeurs (compte X, Discord, e-mail) : conditionne les comptes,
    l'OAuth du MCP et la résistance aux comptes multiples.
-2. Dossiers en instruction publics ou visibles seulement une fois publiés.
+2. Cases en instruction publics ou visibles seulement une fois publiés.
 3. Échelle à quatre verdicts (suppression de « plutôt vrai »).
 4. Modération de contenus X : dans le périmètre ou non.
 

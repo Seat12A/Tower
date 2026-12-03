@@ -51,8 +51,8 @@ chercher plus fort quand on soupçonne déjà une affirmation d'être fausse, se
 d'une source quand elle confirme ce qu'on pense. Règles :
 
 - le seuil de preuve pour « Exact » est le même que pour « Faux » ;
-- le dossier contient **une instruction à charge et une instruction à décharge**, toutes
-  deux écrites (section 3, étape 4). Un dossier sans éléments à décharge cherchés n'est
+- le case contient **une instruction à charge et une instruction à décharge**, toutes
+  deux écrites (section 3, étape 4). Un case sans éléments à décharge cherchés n'est
   pas relu, il est renvoyé.
 
 Ce biais existe aussi chez les modèles d'IA, qui produisent plus volontiers des
@@ -146,7 +146,7 @@ intégrale. Un article qui cite un rapport n'est pas le rapport.
    des hypothèses concurrentes des analystes du renseignement (section 11).
 2. **Chercher à charge** (ce qui la rend fausse) et **à décharge** (ce qui la rend
    vraie), avec le même soin. Les deux séries de recherches et leurs résultats sont
-   notées dans le dossier.
+   notées dans le case.
 3. **Chercher les preuves qui départagent.** Un élément compatible avec toutes les
    hypothèses ne prouve rien, même s'il « va dans le sens » de notre intuition. Ce qui
    compte, c'est ce qui élimine une hypothèse.
@@ -297,10 +297,10 @@ vérifie.
 | **3. Sensibilité** | Un autre choix **raisonnable** (période, indicateur, point de comparaison, source) changerait-il la conclusion ? | Le dire dans la note ; si la conclusion bascule, le verdict est probablement « Trompeur » pour le post, ou la note doit être plus prudente |
 | **4. Quatre fonctions du cadrage** | La note définit-elle le problème, attribue-t-elle une cause, porte-t-elle un jugement moral ou recommande-t-elle quelque chose, au-delà de ce que les preuves établissent ? | Ramener la note aux faits. Une cause n'est énoncée que si elle est établie |
 | **5. Miroir** | Avec les mêmes faits et les acteurs inversés (autre parti, autre pays, autre camp), écririons-nous le même verdict, avec le même ton et le même niveau de détail ? | Aligner sur la version la plus juste des deux |
-| **6. Meilleure objection** | Quelle est l'objection la plus solide qu'une personne bien informée, en désaccord avec l'orientation apparente de la note, pourrait faire ? Est-elle fondée sur un fait exact et pertinent absent de la note ? | L'intégrer, ou écrire dans le dossier pourquoi elle ne change rien |
+| **6. Meilleure objection** | Quelle est l'objection la plus solide qu'une personne bien informée, en désaccord avec l'orientation apparente de la note, pourrait faire ? Est-elle fondée sur un fait exact et pertinent absent de la note ? | L'intégrer, ou écrire dans le case pourquoi elle ne change rien |
 
 Le test 6 est le plus important, et il est **écrit** : le relecteur formule l'objection
-noir sur blanc dans le dossier, il ne se contente pas de « je ne vois pas de
+noir sur blanc dans le case, il ne se contente pas de « je ne vois pas de
 problème ». C'est le principe de l'avocat du diable, rendu obligatoire. Ce n'est pas un
 détail de forme : demander explicitement d'examiner la possibilité inverse corrige
 mieux les jugements biaisés que de demander d'« être juste et impartial » (Lord, Lepper
@@ -363,8 +363,12 @@ La méthode est la même pour tous. Ce qui change avec l'ouverture :
 - **Relecture à quatre yeux** : celui qui rédige ne valide jamais seul. Le relecteur
   écrit la meilleure objection (test 6).
 - **Désaccord** entre vérificateur et éditeur : il se tranche par les preuves, et il est
-  consigné dans le dossier. Un désaccord persistant sur un point du milieu de l'échelle
+  consigné dans le case. Un désaccord persistant sur un point du milieu de l'échelle
   est un signal pour « Invérifiable » ou pour une note plus prudente, pas pour un vote.
+- **Discussions** : chaque case a un fil où l'on peut débattre. Un message ne change
+  rien à lui seul ; un élément sourcé peut être versé au case et suit alors la méthode.
+  Chaque objection de méthode ou demande de correction reçoit une réponse motivée. Ni
+  vote ni score de popularité (détails : [strategie.md](strategie.md), section 5).
 - **Contributions préparées avec une IA** : acceptées, marquées comme telles, soumises
   exactement aux mêmes règles. La personne qui les envoie en est responsable.
 
@@ -408,16 +412,16 @@ l'impartialité.
 
 | Métier | Pratique | Ce qu'on en reprend |
 |---|---|---|
-| **Juge d'instruction** | Instruire à charge et à décharge (art. 81 du code de procédure pénale) | Deux instructions écrites dans chaque dossier (étape 4) |
+| **Juge d'instruction** | Instruire à charge et à décharge (art. 81 du code de procédure pénale) | Deux instructions écrites dans chaque case (étape 4) |
 | **Justice après Outreau** | La commission d'enquête parlementaire de 2006 a fait de la solitude du juge d'instruction une cause centrale du fiasco, et a proposé la **collégialité** et une meilleure **motivation** des décisions | Personne ne publie seul ; chaque verdict est motivé (raisonnement visible dans la fiche) |
 | **Enquêteurs (police britannique)** | Règle « ABC » du College of Policing : *Assume nothing, Believe nothing, Challenge everything* (ne rien supposer, ne rien croire, tout remettre en question), et recherche systématique d'explications alternatives | Liste d'hypothèses obligatoire, y compris l'erreur de bonne foi |
-| **Erreurs judiciaires** | La **vision tunnel** (se fixer sur une hypothèse et filtrer les preuves en conséquence) se retrouve dans presque toutes les condamnations d'innocents étudiées, et l'institution l'aggrave souvent au lieu de la freiner (Findley et Scott, 2006) | Intuition de départ notée et mesurée ; relecteur différent du rédacteur ; un dossier ne se « défend » pas, il se réexamine |
+| **Erreurs judiciaires** | La **vision tunnel** (se fixer sur une hypothèse et filtrer les preuves en conséquence) se retrouve dans presque toutes les condamnations d'innocents étudiées, et l'institution l'aggrave souvent au lieu de la freiner (Findley et Scott, 2006) | Intuition de départ notée et mesurée ; relecteur différent du rédacteur ; un case ne se « défend » pas, il se réexamine |
 | **Analystes du renseignement** | **Hypothèses concurrentes** (Heuer, CIA) : tester toutes les hypothèses contre toutes les preuves, chercher à éliminer plutôt qu'à confirmer, privilégier les preuves qui départagent | Étape 4, points 1 et 3 |
 | **Renseignement américain (ICD 203)** | Distinguer les faits, les hypothèses de travail et les jugements ; exprimer l'incertitude avec un **vocabulaire constant** ; dire quels **indicateurs** changeraient l'évaluation | Dans la fiche : « ce qui est établi », « ce que nous en concluons », et **« ce qui changerait ce verdict »** ; vocabulaire d'incertitude fixe (ci-dessous) |
 | **Police scientifique** | **Démasquage séquentiel** (Dror) : l'expert analyse d'abord la trace seule, et ne voit qu'ensuite les informations de contexte qui pourraient l'influencer ; ses changements d'avis après coup sont tracés | Fixer l'affirmation et les conditions de vérité (étapes 1 et 2) **avant** de lire les réactions, les autres fact-checks et les conclusions des contributeurs ; si possible, présenter l'affirmation neutre avant le post et son auteur ; changements d'avis consignés |
-| **Journalisme** | La « discipline de vérification » (Kovach et Rosenstiel) : ne rien ajouter qui n'y était pas, ne jamais tromper le public, être transparent sur ses méthodes et ses motivations, s'appuyer sur son propre travail, rester humble. La Charte de Munich (1971) demande de ne publier que des informations dont l'origine est connue, ou de les assortir de réserves | Règles des notes (section 5), sources primaires, transparence du dossier |
+| **Journalisme** | La « discipline de vérification » (Kovach et Rosenstiel) : ne rien ajouter qui n'y était pas, ne jamais tromper le public, être transparent sur ses méthodes et ses motivations, s'appuyer sur son propre travail, rester humble. La Charte de Munich (1971) demande de ne publier que des informations dont l'origine est connue, ou de les assortir de réserves | Règles des notes (section 5), sources primaires, transparence du case |
 | **Enquête en sources ouvertes (Bellingcat)** | Méthodes publiées et **reproductibles** : un autre chercheur doit pouvoir refaire le chemin et arriver au même résultat | Test de la fiche : quelqu'un d'extérieur, avec nos liens, peut-il refaire la vérification ? |
-| **Gestion de projet et décision** | **Pré-mortem** (Klein, 2007) : supposer que le projet a déjà échoué et chercher pourquoi ; cela fait remonter des objections que personne n'osait formuler | Avant publication d'un dossier sensible : « dans un mois, cette note est démontée publiquement. Pourquoi ? » |
+| **Gestion de projet et décision** | **Pré-mortem** (Klein, 2007) : supposer que le projet a déjà échoué et chercher pourquoi ; cela fait remonter des objections que personne n'osait formuler | Avant publication d'un case sensible : « dans un mois, cette note est démontée publiquement. Pourquoi ? » |
 
 ### Vocabulaire de l'incertitude
 
@@ -454,7 +458,7 @@ sur quelle base, et avec quel poids.
 | Lord, Lepper et Preston, 1984 | Demander d'examiner la possibilité inverse corrige mieux les biais que demander d'être impartial | Test de la meilleure objection, écrit et obligatoire |
 | Findley et Scott, 2006 | La vision tunnel est au cœur des erreurs judiciaires, et les institutions l'aggravent souvent | Intuition de départ mesurée, relecteur distinct |
 | Dror et al., 2015 ; Dror et Kukucka, 2021 | L'ordre dans lequel on reçoit l'information influence la conclusion ; la conscience de ses biais ne suffit pas à les corriger | Fixer l'affirmation avant de lire les avis ; procédures écrites plutôt qu'appel à l'impartialité |
-| Klein, 2007 | Le pré-mortem fait émerger les objections tues | Pré-mortem sur les dossiers sensibles |
+| Klein, 2007 | Le pré-mortem fait émerger les objections tues | Pré-mortem sur les cases sensibles |
 | Code de l'IFCN | Standards du métier : non-partisanerie, transparence des sources, du financement, de la méthode, politique de corrections | Socle minimal ; viser à terme la conformité |
 
 ### Limites de cette synthèse

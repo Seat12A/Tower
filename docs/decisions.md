@@ -590,6 +590,7 @@ historique.
 | Un serveur **MCP** : vérification d'une information par l'utilisateur avec son modèle préféré ; outils plus poussés pour l'équipe selon le rôle | Le raisonnement est payé par l'utilisateur, sur son abonnement ; utile au public comme aux vérificateurs |
 | L'agent qui utilise le MCP doit être nettement meilleur qu'un modèle à qui l'on donne seulement le tweet, grâce aux outils et à la méthode | Sans gain réel, le MCP ne sert à rien |
 | Connexion **obligatoire** pour utiliser le MCP, **quotas par personne** | Contrôle des abus et des coûts par compte plutôt que par adresse IP |
+| **Discussions** sur les cases, pour que les gens puissent en débattre | Participation ouverte ; le terme reste « case » (décision du 2026-11-15) |
 
 ### Proposé, à valider par Jules
 
@@ -598,18 +599,19 @@ historique.
 | Positionnement : la communauté instruit, l'équipe tranche selon une méthode publique et signe ; un verdict vaut pour toutes les reprises de l'affirmation | Différence nette avec les Community Notes : preuves plutôt que vote, responsabilité identifiée, unité = affirmation |
 | Méthodologie de [methodologie.md](methodologie.md) (étapes, contrôle d'orientation en six tests, pratiques des professionnels de l'enquête, vocabulaire de l'incertitude) | Fondée sur des études et sur les pratiques des magistrats, enquêteurs, analystes et journalistes |
 | Quatre verdicts : Exact, Trompeur, Faux, Invérifiable (« plutôt vrai » supprimé) ; un « Trompeur » nomme son mécanisme dans une liste fermée | Les fact-checkers s'accordent peu sur les catégories du milieu |
-| Trois rôles (contributeur, vérificateur, éditeur), file unique triée par un score aveugle à l'auteur, quatre statuts de dossier | Remplace niveaux, profils et profondeurs |
+| Trois rôles (contributeur, vérificateur, éditeur), file unique triée par un score aveugle à l'auteur, quatre statuts de case | Remplace niveaux, profils et profondeurs |
 | Retrait du juge systématique, du second avis, de l'objection, de l'escalade, de l'ordonnanceur, des signaux de coordination, des niveaux N0 à N4 et des profils de traitement | Conséquence de la décision sur l'IA ; réduit la complexité et la RAM |
 | Simplification en deux temps : désactiver par configuration, puis supprimer le code en expand/contract | Compatible avec le code déployé ; réversible au début |
 | MCP monté dans gate (`/mcp`), chargé seulement s'il est activé ; mêmes cas d'usage que l'API ; authentification OAuth partagée avec le site et l'extension | Pas de nouveau processus (RAM) ; mêmes permissions, audit et événements |
 | Outils du MCP : lecture exacte du post, verdicts existants sur la même affirmation, Atlas, registre des sources, méthode guidée, contrôle des citations, envoi en contribution | Ce qu'un modèle seul n'a pas ; gain à mesurer par un banc d'essai avec et sans MCP |
 | Quotas sur ce qui coûte (lectures X, contrôles de citations, Atlas, petit modèle hors cache, demandes et contributions) ; simple limite de débit sur les lectures en base | Coût maîtrisé sans gêner la consultation |
 | Garde-fous du MCP : verdict Seat 12A et conclusion du modèle toujours distingués ; contribution rattachée à une personne ; contenu des posts balisé comme non fiable ; protections SSRF du contrôle des citations | Éviter qu'un modèle attribue ses conclusions à Seat 12A ; injection de prompt ; sécurité |
+| Discussions : un fil par case ; messages typés (question, élément à charge, élément à décharge, objection de méthode, demande de correction, commentaire) ; un élément sourcé peut être versé au case ; ni vote ni score public ; réponse motivée obligatoire aux objections de méthode et demandes de correction ; droit de réponse de l'auteur du post (compte X lié et vérifié) ; règles publiées, sanctions graduées, quotas, mode lent ; forum Discord gardé comme espace interne | La discussion alimente l'instruction sans devenir un vote déguisé ; même refus de la popularité que pour les verdicts ; contre-pression |
 | Ordre : méthodologie, simplification, comptes et OAuth, MCP, outils de participation | La connexion obligatoire fait des comptes un prérequis du MCP |
 
 ### Questions ouvertes
 
 1. Mode d'inscription des contributeurs (compte X, Discord, e-mail).
-2. Dossiers en instruction publics ou non.
+2. Cases en instruction publics ou non.
 3. Échelle à quatre verdicts.
 4. Modération de contenus X dans le périmètre ou non.
