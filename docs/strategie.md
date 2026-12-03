@@ -249,4 +249,5 @@ pour les humains et le MCP), découpage et regroupement par petits modèles.
    brouillon) ou visibles seulement une fois publiés ?
 3. **Échelle à quatre verdicts** (suppression de « plutôt vrai ») ?
 4. **Modération de contenus X** : toujours dans le périmètre, ou concentration sur le
-   fact-check ? (Elle conditionne aussi la modération des discussions.)
+   fact-check ? (Indépendant de la modération des discussions, qui est nécessaire
+   dans tous les cas.)
