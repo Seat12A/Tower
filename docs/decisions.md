@@ -598,6 +598,8 @@ historique.
 | Des permissions permettent de contourner la hiérarchie (par exemple gérer ses propres permissions, outrepasser la hiérarchie) | Certaines personnes de confiance doivent pouvoir agir sans être placées tout en haut |
 | `staff_members` abandonnée sans reprise de données | Jules est le seul membre actuel ; il reste propriétaire via `TOWER_ADMIN_DISCORD_IDS` |
 | On reprend les noms des permissions actuelles, en ajoutant ou modifiant le nécessaire | Continuité avec le code et la documentation existants |
+| Cases en instruction visibles par défaut, par une permission du rôle de base que l'on peut décocher | Transparence, réglable sans code |
+| Aucune permission codée en dur pour les personnes : même les plus banales viennent d'un rôle et se décochent (seuls les propriétaires et les acteurs non humains gardent des droits fixes) | Tout doit rester réglable depuis l'interface |
 | L'anti-escalade (on ne donne que ce qu'on détient) ne se contourne pas, sauf par les propriétaires ; pas de permission « Administrateur » qui ignorerait les refus | Sinon `permissions:manage_self` + un contournement donnerait tout pouvoir à n'importe quel détenteur ; un refus doit rester fiable (proposition validée par Jules) |
 
 ### Proposé, à valider par Jules
@@ -618,12 +620,13 @@ historique.
 | Calcul : (permissions des rôles ∪ « Accordée ») − « Refusée » ; rôle de base attribué à tout compte (comme `@everyone`) ; hiérarchie des rôles comme sur Discord, vérifiée par gate ; anti-escalade conservée ; administrateurs codés en dur devenus propriétaires intouchables ; option d'affichage public d'un rôle ; rôles Seat 12A non synchronisés avec ceux du serveur Discord ; suppression de `staff_members` en deux déploiements (plus lue, puis supprimée) | Fidèle au modèle Discord demandé ; gate reste la seule autorité ; pas de verrouillage possible ; compatible avec le code déployé |
 | Catalogue des permissions de [strategie.md](strategie.md) (section 5) : nouvelles `cases:contribute`, `cases:respond`, `queue:manage`, `discussions:post`, `discussions:moderate`, `users:restrict`, `users:ban`, `roles:manage`, `hierarchy:bypass`, `quotas:manage` ; renommées `factcheck:request` → `factcheck:ai_request`, `staff:read` → `users:read` ; retirées `profiles:*`, `levels:override`, `staff:manage` ; anciens noms acceptés pendant la transition | Couvre les nouveaux besoins (participation, discussions, sanctions, rôles) ; les permissions liées aux niveaux et profils disparaissent avec eux |
 | Permissions de contournement : `permissions:manage_self` (existante) et `hierarchy:bypass` (rangs égaux ou supérieurs, jamais les propriétaires) ; permissions sensibles signalées dans l'interface, chaque usage journalisé et notifié aux propriétaires | Contourner la hiérarchie reste exceptionnel et visible |
+| Rôle « Visiteurs » modifiable pour les personnes non connectées, limité à la lecture (et aux demandes et signalements de badges) ; `cases:read_public`, `cases:read`, `discussions:read` (nouvelle), `registry:read`, `badges:read_public`, `badges:submit` attribuables et dans les rôles de départ ; bandeau « En instruction » et verdict proposé masqué avant validation | Applique « tout se décoche » aux anonymes sans rattacher d'écriture à une personne inconnue ; limite le risque de voir citer un travail en cours |
 | Les trois rôles proposés (contributeur, vérificateur, éditeur) deviennent de simples rôles créés par défaut, modifiables | Cohérent avec les rôles libres |
 | Ordre : méthodologie, simplification, comptes et OAuth, MCP, outils de participation | La connexion obligatoire fait des comptes un prérequis du MCP |
 
 ### Questions ouvertes
 
 1. Mode d'inscription des contributeurs (compte X, Discord, e-mail).
-2. Cases en instruction publics ou non.
+2. ~~Cases en instruction publics ou non~~ : tranché (visibles par défaut, permission décochable).
 3. Échelle à quatre verdicts.
 4. Modération de contenus X dans le périmètre ou non.

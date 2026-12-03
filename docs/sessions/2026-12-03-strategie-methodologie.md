@@ -82,11 +82,13 @@ principales :
 
 ## Points ouverts / suite
 
-Questions posées à Jules, sans réponse à ce stade :
+Questions posées à Jules :
 
 1. Inscription des contributeurs (compte X, Discord, e-mail) : conditionne les comptes,
    l'OAuth du MCP et la résistance aux comptes multiples.
-2. Cases en instruction publics ou visibles seulement une fois publiés.
+2. ~~Cases en instruction publics ou non~~ : tranché, visibles par défaut via une
+   permission du rôle de base, décochable ; aucune permission codée en dur pour les
+   personnes.
 3. Échelle à quatre verdicts (suppression de « plutôt vrai »).
 4. Modération de contenus X : dans le périmètre ou non.
 

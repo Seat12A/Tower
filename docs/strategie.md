@@ -138,9 +138,17 @@ la fois, il n'y a jamais de conflit à arbitrer.
 
 ### Détails proposés
 
-- **Rôle de base, comme `@everyone`** : un rôle que tout compte connecté a d'office ; ses
-  permissions sont celles du contributeur (section 4). Les visiteurs non connectés ont un
-  jeu fixe de lecture publique, non modifiable.
+- **Aucune permission codée en dur pour les personnes** (décidé par Jules) : même les
+  permissions les plus banales (lire un case, écrire dans une discussion…) viennent d'un
+  rôle et doivent pouvoir être **décochées**. Seuls les propriétaires et les acteurs qui ne
+  sont pas des personnes (services, extension, organisations) gardent des droits fixes.
+- **Rôle de base, comme `@everyone`** : un rôle que tout compte connecté a d'office ; il
+  porte les permissions banales et celles du contributeur (section 4), toutes
+  décochables.
+- **Rôle « Visiteurs »** (proposé) : le même principe pour les personnes non connectées,
+  modifiable aussi, mais limité aux permissions de lecture (et aux demandes et
+  signalements de badges, déjà ouverts aux anonymes) : sans compte, aucune écriture ne
+  peut être rattachée à une personne.
 - **Hiérarchie, comme sur Discord** : les rôles sont ordonnés. On ne gère que les rôles
   **strictement en dessous** de son rôle le plus haut, et que les personnes dont le rôle
   le plus haut est strictement en dessous du sien. Cette vérification, aujourd'hui faite
@@ -190,14 +198,16 @@ pendant la transition (comme `dossiers:*` aujourd'hui, via `to_permission`).
 
 Rôles de départ : **B** = rôle de base (tout compte connecté, le contributeur),
 **V** = vérificateur, **É** = éditeur (qui a aussi tout ce qu'a V), **—** = dans aucun
-rôle de départ (à attribuer explicitement), **NA** = non attribuable.
+rôle de départ (à attribuer explicitement), **Vis.** = aussi dans le rôle « Visiteurs »,
+**NA** = non attribuable (acteurs qui ne sont pas des personnes). Tout ce qui est dans un
+rôle de départ se décoche.
 
 #### Cases et fact-check
 
 | Permission | Statut | Rôle | Effet |
 |---|---|---|---|
-| `cases:read_public` | gardée | NA (public) | Lire les cases publiés |
-| `cases:read` | gardée | V | Lire tous les cases, y compris en instruction (portée selon la question ouverte n° 2) |
+| `cases:read_public` | gardée, **devient attribuable** | B, Vis. | Lire les cases publiés |
+| `cases:read` | gardée, **élargie** | B, Vis. | Lire les cases en instruction (décidé : visibles par défaut, décochable) |
 | `cases:create` | gardée, **élargie** | B | Ouvrir un case, c'est-à-dire demander un fact-check (avec quota) |
 | `cases:contribute` | **nouvelle** | B | Verser un élément à charge ou à décharge, proposer une note |
 | `cases:review` | gardée | V | Prendre un case, l'instruire, proposer un verdict, relire celui d'un autre (avis favorable) |
@@ -214,6 +224,7 @@ rôle de départ (à attribuer explicitement), **NA** = non attribuable.
 
 | Permission | Statut | Rôle | Effet |
 |---|---|---|---|
+| `discussions:read` | **nouvelle** | B, Vis. | Lire les discussions des cases |
 | `discussions:post` | **nouvelle** | B | Écrire un message typé dans la discussion d'un case |
 | `discussions:moderate` | **nouvelle** | É | Masquer un message (avec motif), mode lent, fermer un fil |
 
@@ -233,11 +244,11 @@ rôle de départ (à attribuer explicitement), **NA** = non attribuable.
 
 | Permission | Statut | Rôle | Effet |
 |---|---|---|---|
-| `registry:read` | gardée, **élargie** | B | Lire le registre de fiabilité des sources (public par transparence) |
+| `registry:read` | gardée, **élargie** | B, Vis. | Lire le registre de fiabilité des sources (public par transparence) |
 | `registry:write` | gardée | É | Modifier le registre |
 | `watchlist:read` | gardée | V | Lire la liste des comptes suivis |
 | `watchlist:write` | gardée | É | Modifier la liste des comptes suivis |
-| `badges:read_public`, `badges:submit` | gardées | NA (public) | Lookup des badges, demandes et signalements |
+| `badges:read_public`, `badges:submit` | gardées, **deviennent attribuables** | B, Vis. | Lookup des badges, demandes et signalements |
 | `badges:read` | gardée | V | Historique, demandes, signalements, affiliations |
 | `badges:manage` | gardée | É | Attribuer, retirer, bloquer, affilier, décider |
 | `badges:org_manage` | gardée | NA (organisations) | Une organisation gère ses affiliés |
@@ -284,8 +295,8 @@ jamais par le volume ou la tonalité des messages.
 ### Forme (proposée)
 
 - **Un fil de discussion par case**, sur le site (et lisible ou alimentable par le MCP).
-  Lecture publique pour les cases publiés ; pour les cases en instruction, cela dépend
-  de la question ouverte n° 2. Connexion obligatoire pour écrire.
+  Lecture ouverte par défaut, y compris pour les cases en instruction (permissions
+  `discussions:read` et `cases:read`, décochables). Connexion obligatoire pour écrire.
 - **Messages typés** : question ; élément à charge ; élément à décharge ; objection de
   méthode ; demande de correction ; commentaire. Le type permet le tri et rend visible
   le débat sur les preuves, séparé des réactions.
@@ -417,8 +428,11 @@ pour les humains et le MCP), découpage et regroupement par petits modèles.
 1. **Inscription des contributeurs** : compte X, Discord, e-mail ? C'est la plus urgente :
    elle conditionne les comptes, l'OAuth du MCP et la résistance aux comptes multiples
    (une inscription par simple e-mail permet de multiplier les quotas).
-2. **Cases en instruction** publics (transparence maximale, risque de voir citer un
-   brouillon) ou visibles seulement une fois publiés ?
+2. ~~Cases en instruction publics ou non~~ : **tranché** par Jules, visibles par
+   défaut via une permission du rôle de base, décochable (section 5). Proposé pour
+   limiter le risque de voir citer un travail en cours : bandeau « En instruction, pas un
+   verdict », et le verdict proposé n'est pas affiché avant sa validation (seuls les
+   éléments, les sources et la discussion le sont).
 3. **Échelle à quatre verdicts** (suppression de « plutôt vrai ») ?
 4. **Modération de contenus X** : toujours dans le périmètre, ou concentration sur le
    fact-check ? (Indépendant de la modération des discussions, qui est nécessaire
