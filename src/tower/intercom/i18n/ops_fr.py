@@ -137,62 +137,6 @@ MESSAGES: dict[str, str] = {
     "usage.spend.title": "**Dépenses de la période (USD)**",
     "usage.spend.line": "{scope} · {spent} $ / {cap} $",
     "usage.spend.empty": "Aucun compteur pour l'instant.",
-    # --- profil et niveaux ----------------------------------------------------------
-    "profile.title": "Profil de traitement",
-    "profile.general": (
-        "Seuil même affirmation {same} · zone grise {grey} · quota de brouillons {quota} par jour "
-        "· "
-        "taux d'échantillonnage E1 {sample}"
-    ),
-    "profile.level.item": (
-        "**{level}**\n-# seuil E1 {e1} · réutilisation directe {reuse} · plafond unitaire {cap} $ "
-        "· "
-        "budget mensuel {budget} $"
-    ),
-    "profile.btn.history": "Historique",
-    "profile.btn.set": "Changer un réglage",
-    "profile.btn.rollback": "Revenir en arrière",
-    "profile.btn.back": "Profil actif",
-    "profile.history.title": "Versions du profil",
-    "profile.history.item": "**{version}**{active} · {author} · {created}\n-# {reason}",
-    "profile.set.title": "Profil mis à jour",
-    "profile.set.body": "La version {version} est créée et active.",
-    "profile.rollback.title": "Retour arrière effectué",
-    "profile.modal.set.title": "Changer un réglage",
-    "profile.modal.path": "Réglage",
-    "profile.modal.path.help": "Chemin pointé, ex. draft_daily_quota.",
-    "profile.modal.value": "Valeur",
-    "profile.modal.value.help": "Valeur JSON : 0.2, true, 40.",
-    "profile.modal.reason": "Motif",
-    "profile.modal.reason.help": "Conservé dans l'historique des versions.",
-    "profile.modal.rollback.title": "Revenir au profil précédent",
-    "profile.modal.rollback.help": "La version précédente redevient active.",
-    "level.title": "Forçages de niveau",
-    "level.item": (
-        "**{level}** · {target_type} {target}\n-# jusqu'au {expires} · {short_id}\n-# {reason}"
-    ),
-    "level.btn.set": "Forcer un niveau",
-    "level.btn.back": "Forçages de niveau",
-    "level.revoke.label": "Révoquer un forçage",
-    "level.revoke.help": "Choisissez-en un pour l'arrêter plus tôt, avec un motif.",
-    "level.revoke.placeholder": "Choisir un forçage",
-    "level.revoke.title": "Forçage révoqué",
-    "level.set.title": "Niveau forcé",
-    "level.bad_hours.title": "Durée invalide",
-    "level.bad_hours.body": "La durée doit être un nombre d'heures, supérieur à 0 et au plus 720.",
-    "level.target.content": "Contenu",
-    "level.target.group": "Groupe",
-    "level.target.account": "Compte",
-    "level.modal.set.title": "Forcer un niveau",
-    "level.modal.revoke.title": "Révoquer le forçage",
-    "level.modal.type": "Type de cible",
-    "level.modal.target": "Cible",
-    "level.modal.target.help": "Id public, <plateforme>:<id> ou <plateforme>:@<compte>.",
-    "level.modal.level": "Niveau",
-    "level.modal.hours": "Durée (heures)",
-    "level.modal.hours.help": "Supérieure à 0, jusqu'à 720.",
-    "level.modal.reason": "Motif",
-    "level.modal.reason.help": "Conservé dans la piste d'audit.",
     # --- registre -------------------------------------------------------------------
     "registry.title": "Registre des sources",
     "registry.d.publisher": "Éditeur",

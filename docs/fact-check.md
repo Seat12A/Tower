@@ -1,20 +1,23 @@
-# Fact-check : implémentation (lots 3 à 6)
+# Fact-check : implémentation
 
 Cette page décrit ce qui est **implémenté** dans Tower pour le fact-check. Le plan
 complet (raisons, recherches, lots suivants) est dans [factcheck/](factcheck/README.md) ;
 en cas d'écart, cette page décrit le code, et l'écart est noté dans
 [decisions.md](decisions.md).
 
-Périmètre du lot 3 : les **comptes suivis** (niveau N3) et les **demandes manuelles** de
-l'équipe (niveau `TOWER_FC_REQUEST_LEVEL` : N3 par défaut depuis le 2026-11-25, N4
-possible), de bout en bout jusqu'au brouillon relu dans Discord et au
-verdict publié en lecture publique. Le **lot 4** (V1) ajoute les embeddings et le
-routage E1, l'appariement E3 et les groupes, la réutilisation des verdicts, les fiches de
-référence et les bandes de valeurs, la péremption, les profils de traitement et les
-forçages de niveau : voir [Lot 4](#lot-4--v1--embeddings-groupes-réutilisation-profils).
-Hors périmètre : flux de masse N1/N2 (extraction en lot, promotion N2), vérification
-légère E5, ordonnanceur et vagues (lot 5), règle « partie prenante » complète, médias
-(voir [factcheck/feuille-de-route.md](factcheck/feuille-de-route.md)).
+Périmètre : les **comptes suivis** et les **demandes manuelles** de l'équipe, de bout en
+bout jusqu'au brouillon relu dans Discord et au verdict publié en lecture publique ;
+les embeddings, l'appariement E3 et les groupes, la réutilisation des verdicts, les
+fiches de référence et les bandes, la péremption ; l'extraction de masse en micro-lots.
+
+**Aucune enquête automatique.** Seule la demande explicite de l'équipe (`/factcheck`,
+`POST /v1/factcheck/requests`, job `factcheck.request`) lance une enquête
+(`promote_for_request`). Les comptes suivis sont extraits et regroupés, les verdicts
+existants réutilisés, mais un nouveau groupe reste `dormant` tant que l'équipe ne le
+demande pas. Il n'existe ni niveaux ou profils réglables, ni forçages, ni récits, ni
+ordonnanceur, ni vérification légère, ni recalibrage ou distillation hors ligne :
+voir [decisions.md](decisions.md). Le code `level` des tables (`N1`, `N3`, `N4`) reste une
+simple **voie de traitement** interne (budgets, clés de dédoublonnage), pas une option.
 
 État : **livré en développement, sans clé d'API**. Les modèles et les sources à clé n'ont
 été appelés que par des doublures ; seules Wikipédia et Wikidata ont été appelées pour
@@ -24,9 +27,10 @@ session de réglage (voir « Évaluation »).
 ## Flux
 
 ```
-content.ingested ──(factcheck, filtre N3)──▶ factcheck.extract (E2)
-                                              │  claims, groupes, enquêtes
-                                              ▼  claim.extracted + investigation.requested
+content.ingested ──(factcheck, compte suivi)──▶ factcheck.extract (E2)
+                                              │  claims, groupes (dormants)
+                                              ▼  claim.extracted
+factcheck.request (équipe) ──▶ promote_for_request ─▶ investigation.requested
 investigation.requested ──(investigate)──▶ investigate.frame (E6)
    ─▶ investigate.collect (E7) ─▶ investigate.judge (E8) ─▶ investigate.second_opinion
    ─▶ [investigate.objection si désaccord de fond] ─▶ investigate.escalate
@@ -44,7 +48,7 @@ verdict.published ──(factcheck)──▶ factcheck.translate ─▶ lecture 
 Demande manuelle : `/factcheck <url>` ou `POST /v1/factcheck/requests` → job
 `factcheck.request` (lecture du post par `PlatformClient.get_item`, budget
 `provider:x`, ingestion avec la source d'observation `manual`) → `factcheck.extract` en
-N4.
+N4. C'est le **seul** chemin qui ouvre une enquête.
 
 Note manuelle (sans modèle) : `/note` ou `POST /v1/factcheck/manual` → brouillon écrit
 par l'équipe, relu comme les autres (voir [Notes manuelles](#notes-manuelles-sans-ia)).
@@ -76,15 +80,14 @@ Chaque étape de l'enquête est un job : l'appel de modèle se fait **hors trans
 enregistre la sortie, ajoute le coût, fait avancer `investigations.stage` et enfile
 l'étape suivante. Un job dont l'étape est déjà passée ne fait rien.
 
-## Déclenchement (N3) et extraction (E2)
+## Déclenchement et extraction (E2)
 
 - Un `content.ingested` ou un `content.verified` déclenche l'extraction si la langue est
   dans `TOWER_FC_LANGUAGES`, si l'auteur est un compte suivi **actif**, si le contenu
   n'est pas une copie (`copy_of_id`) et s'il est **de confiance** (`verification` à
   `platform` ou `verified`, voir [ingestion.md](ingestion.md#vérification-des-contenus)) :
-  ce que déclare l'extension ne suffit jamais à ouvrir un fact-check ciblé. Même règle
-  pour le forçage de niveau d'un compte (N3/N4). Une copie exacte (même empreinte) d'un contenu déjà
-  extrait est reliée aux mêmes affirmations, sans nouvelle enquête ; elle reçoit aussi sa
+  ce que déclare l'extension ne suffit jamais à déclencher une extraction ciblée. Une copie exacte (même empreinte) d'un contenu déjà
+  extrait est reliée aux mêmes affirmations, sans nouvelle extraction ; elle reçoit aussi sa
   ligne `content_extractions` (`extracted`), comme une extraction.
 - Un post par appel (rôle `extract`). Le modèle reçoit le post datamarqué, mentions
   pseudonymisées (`@user`), et le texte du post parent ou cité tronqué à 280 caractères
@@ -93,10 +96,10 @@ l'étape suivante. Un job dont l'étape est déjà passée ne fait rien.
   chiffre ou entité absent du post → affirmation rejetée ; post à chiffres sans
   affirmation chiffrée → rejeu. Un seul rejeu, avec une consigne ajoutée à l'entrée (donc
   hors cache) ; seules les affirmations fidèles sont gardées.
-- Cas d'usage `record_extraction` : `claims`, `content_claims`, un `claim_groups` par
-  affirmation (le lot 4 ajoutera le regroupement sans réécriture), `claim_group_members`,
-  une `investigations` par affirmation vérifiable, et les événements `claim.extracted` et
-  `investigation.requested` dans la même transaction.
+- Cas d'usage `record_extraction` : `claims`, `content_claims`, rattachement ou création
+  d'un `claim_groups` par affirmation (E3), `claim_group_members` et l'événement
+  `claim.extracted` dans la même transaction. Il **ne demande jamais d'enquête** : un
+  nouveau groupe est créé `dormant`.
 - Une demande N4 sur un contenu déjà extrait promeut ses groupes en N4 et ouvre une
   enquête N4 (profondeur renforcée) s'il n'en a pas.
 - Une demande de l'équipe en N3 sur un contenu déjà extrait porte ses groupes en N3
@@ -360,7 +363,7 @@ d'exemple, qui **ne sont pas** le jeu de référence : `tests/fixtures/factcheck
 
 Clés des sources et réglages de l'Atlas : [configuration.md](configuration.md).
 
-## Lot 4 — V1 : embeddings, groupes, réutilisation, profils
+## Lot 4 — V1 : embeddings, groupes, réutilisation
 
 État : **livré en développement, sans clé d'API** (doublures `TOWER_LLM_FAKE=1`, y compris
 pour les embeddings). La qualité du regroupement n'est pas mesurée sur un vrai corpus.
@@ -374,11 +377,11 @@ factcheck.extract (E2) ─▶ E3 : embeddings des affirmations, groupes proches 
    signatures, fiche et bande, arbitre ─▶ record_extraction
         ├─ rattachement à un groupe (signature identique) ─▶ verdict.reused ou rien
         ├─ nouveau groupe couvert par une bande validée ─▶ verdict hérité, verdict.reused
-        └─ nouveau groupe ─▶ claim_group.created + investigation.requested (lot 3)
+        └─ nouveau groupe ─▶ claim_group.created (dormant, sans enquête)
 factcheck:expire (600 s) ─▶ verdict.expired ─▶ factcheck.revalidate (fc-bulk)
 ```
 
-### E1 : embeddings et routage
+### E1 : embeddings
 
 - L'abonnement `embed` sur `content.ingested` (langue traitée) enfile un job
   `factcheck.embed_batch` dédoublonné par minute (`emb:<AAAAMMJJHHMM>`), retardé de
@@ -391,24 +394,11 @@ factcheck:expire (600 s) ─▶ verdict.expired ─▶ factcheck.revalidate (fc-
   l'auteur est suivi, sinon `N1`), un `llm_calls` par requête (sans sortie), cache mémoire
   borné par processus. En mode factice, `FakeEmbedder` : vecteurs déterministes par
   hachage des mots et des trigrammes (deux textes proches donnent des vecteurs proches).
-- Score « vérifiable » : régression logistique en Python pur
-  (`core/domain/factcheck/router.py`, 512 poids, aucun numpy), modèle actif de
-  `router_models`. **Sans modèle actif, règle permissive** : `score` nul, niveau `N1`.
-  Avec un modèle : sous le seuil N1 du profil, niveau `N0`, et `sampled = true` pour
-  `TOWER_FC_E1_SAMPLE_RATE` (2 %) des contenus écartés.
-- Au lot 4, E1 **classe et enregistre** seulement : l'extraction des contenus N1 et des
-  contenus échantillonnés arrive au lot 5. Le déclenchement N3 du lot 3 reste immédiat.
+- Pas de routage : le score « vérifiable » (classifieur appris hors ligne) n'existe plus ;
+  tout contenu vectorisé reste éligible à l'extraction de masse.
 - `content_embeddings` : partitions hebdomadaires créées (semaine courante et deux
   suivantes) et supprimées après 14 jours par la tâche `factcheck:embedding_partitions`
   (1 h). Aucun index vectoriel.
-- Entraînement hors production : `uv run tower factcheck train-router [--days 14]
-  [--min-samples 200] [--holdout 0.2] [--per-stratum-cap 2000] [--dry-run]`. Étiquettes :
-  positif si E2 a extrait une affirmation vérifiable ; négatif si l'extraction n'a rien
-  donné ou si un relecteur a posé l'étiquette `triage_false_positive` ou
-  `not_worth_checking`. Échantillonnage stratifié par langue, niveau et étiquette ; le
-  modèle est enregistré **inactif** avec ses mesures. `uv run tower factcheck
-  activate-router --version N --reason "…"` refuse (`TWR-FCK-036`) un rappel < 90 %
-  sur l'échantillon de validation, sauf `--force`.
 
 ### E3 : appariement et groupes
 
@@ -460,7 +450,7 @@ est journalisé dans `claim_group_events` (auteur, motif, règle, similarité).
   deux verdicts diffèrent (`TWR-FCK-022`) ; source en état `merged`
   (`merged_into_id`) ; une fusion s'annule en scindant les affirmations déplacées
   (listées dans l'événement) ;
-- scission : nouveau groupe **sans verdict**, nouvelle enquête ; le verdict du groupe
+- scission : nouveau groupe **sans verdict** (`dormant`, pas de nouvelle enquête) ; le verdict du groupe
   d'origine n'est jamais propagé.
 
 ### Réutilisation des verdicts
@@ -515,38 +505,24 @@ est journalisé dans `claim_group_events` (auteur, motif, règle, similarité).
   job `factcheck.revalidate` ; notes provisoires périmées → `expired`.
 - `factcheck.revalidate` : pour une statistique, une fiche plus récente validée est
   reliée et la bande recalculée ; une bande validée couvre-t-elle la variante, elle
-  hérite ; sinon nouvelle enquête au niveau du groupe, **seulement si un post a rejoint le
-  groupe après le verdict** (revalidation à la demande, 2026-11-23). Un groupe dormant
-  reste `to_revalidate` : le prochain post qui le rejoint ouvre l'enquête. Une note
+  hérite ; sinon le groupe reste `to_revalidate` **sans nouvelle enquête** : seule une demande
+  explicite de l'équipe en rouvre une. Une note
   manuelle (verdict sans enquête) n'est jamais refaite par les modèles.
 
-### Profils de traitement et niveaux
+### Voies de traitement et profil fixe
 
-- `processing_profiles` : réglages versionnés (par niveau : seuil E1, réutilisation
-  directe, plafond unitaire, budget mensuel ; seuils d'appariement ; quota de
-  brouillons ; échantillon E1). Sans version active, profil par défaut tiré de la
-  configuration (version 0). Le profil actif est lu avec un cache de 30 s par processus.
-- **Bornes de sécurité** (`TWR-FCK-030`) : seuil de rattachement entre 0,85 et 0,999 ;
-  zone grise entre 0,5 et le seuil ; quota ≤ 500 ; échantillon entre 0,5 % et 20 % ;
-  seuils E1 entre 0 et 1, N3 ≤ N1, N4 = 0 ; N4 sans réutilisation directe ; plafond
-  unitaire ≤ 5 $ et ≤ budget mensuel du niveau.
-- Activation et retour arrière : `admin` seulement (`profiles:manage`) ; l'activation
-  met à jour les plafonds de la période courante des portées `level:N0..N4` et publie
-  `processing_profile.activated` (différences, auteur, motif). Lecture :
-  `profiles:read` (relecteur, éditeur).
-- Ce que le profil commande : seuils E1 et échantillon, seuils et réutilisation d'E3,
-  quota de brouillons (`factcheck.assemble`, `factcheck:drain_quota`), plafond d'une
-  enquête en profondeur standard et en N4 (la profondeur renforcée hors N4 garde
-  `TOWER_FC_CAP_REINFORCED_USD`).
-- `level_overrides` : forçage d'un contenu, d'un groupe ou d'un compte, avec durée
-  (≤ 720 h) et motif obligatoires (`levels:override`, éditeur). Effet immédiat sur les
-  groupes (`claim_group.level_changed`, enquête N4 si forçage en N4) ; un forçage de
-  compte vaut pour les contenus suivants (extraction en N3 ou N4 même si le compte n'est
-  pas suivi). Le forçage le plus précis l'emporte (contenu > groupe > compte) ; jamais de
-  baisse pendant une enquête en cours ; l'expiration ne fait pas redescendre un groupe.
-- Budgets : `tower llm seed` crée les portées `level:N0..N4`
-  (`TOWER_FC_LEVEL_BUDGETS_USD`) ; les embeddings sont imputés au niveau du contenu,
-  l'arbitre au niveau de l'affirmation.
+- `claim_groups.level` et les colonnes `level` des enquêtes, extractions et budgets sont
+  une **voie de traitement** interne : `N1` (flux de masse), `N3` (compte suivi, demande
+  de l'équipe), `N4` (demande renforcée). Elle sert aux portées de budget `level:N1..N4`
+  et aux clés de dédoublonnage ; personne ne la modifie (ni forçage, ni promotion).
+- Le profil de traitement (seuils d'appariement, réutilisation directe, plafonds
+  unitaires, quota de brouillons) est **fixe** : `default_profile(settings)` le construit
+  à partir des réglages, sans lecture en base. Changer un seuil = changer une variable
+  `TOWER_FC_*` et redéployer. Les tables `processing_profiles` et `level_overrides` ne
+  sont plus écrites.
+- Budgets : `tower llm seed` crée les portées `level:N1..N4`
+  (`TOWER_FC_LEVEL_BUDGETS_USD`) ; les embeddings sont imputés à la voie du contenu,
+  l'arbitre à celle de l'affirmation.
 
 ### Réglages du lot 4
 
@@ -562,179 +538,61 @@ Voir le résumé de session [sessions/2026-11-12-lot-4-v1.md](sessions/2026-11-1
 ~135 000 groupes par an, prévoir environ 175 Mo d'index et `maintenance_work_mem`
 ≥ 256 Mo lors d'une reconstruction.
 
-## Lot 5 — V2 : flux de masse, ordonnanceur, récits et vagues
+## Lot 5 — V2 : flux de masse (extraction en micro-lots)
 
-État : **livré en développement, sans clé d'API** (doublures `TOWER_LLM_FAKE=1`). Les
-seuils (promotion, paliers de vague, rattachement aux récits) sont ceux du plan, non
-calibrés sur un vrai flux. Décisions : [decisions.md](decisions.md#lot-5).
+État : **livré en développement, sans clé d'API** (doublures `TOWER_LLM_FAKE=1`).
+Décisions : [decisions.md](decisions.md#lot-5). Les récits, vagues, signaux de
+coordination, l'ordonnanceur (promotion N2, priorités) et la vérification légère E5 ont
+été **supprimés** : seul le flux ci-dessous reste.
 
-### Flux ajouté
+### Flux
 
 ```
-content_embeddings N1 (ou échantillon) sans content_extractions
-  └─ factcheck:compose_batches (60 s) ─ filter_for_surges (échantillonnage des vagues)
+content_embeddings sans content_extractions
+  └─ factcheck:compose_batches (60 s)
        └─ factcheck.extract_batch (fc-bulk, E2 en micro-lots, rôle extract_batch)
-            └─ E3 + record_extraction(investigate=False) ─▶ groupes N1 « dormants »
-claim_group.created ─(abonnement « narratives »)─▶ factcheck.attach_narrative (fc-bulk)
-factcheck:schedule (tick 60 s, passe adaptative, singleton)
-  1. métriques des groupes actifs   2. promotions (factcheck.promotion_check) et rétrogradations
-  3. waves_step : statistiques, paliers, mode vague   4. priorités
-  5. enquêtes N2 (budget level:N2, quota, capacité fc-deep) et vérifications légères N1
-factcheck:narratives (1 h) : fermeture, médoïdes, scission suggérée, purges
+            └─ E3 + record_extraction ─▶ groupes « dormants » (aucune enquête)
 ```
 
-Les niveaux N3 et N4 n'attendent jamais l'ordonnanceur (déclenchement immédiat du lot 3)
-et prennent la **voie rapide** : priorité 10 pour leur extraction, chaque étape de leur
-enquête et leur assemblage, devant les jobs de masse (priorité 0) quand un même worker
-sert plusieurs files.
-`TOWER_FC_MASS_FLOW=false` coupe le composeur (les contenus N1 ne sont plus extraits).
+Un groupe dormant porte un verdict seulement par réutilisation (rattachement ou bande).
+Les extractions des comptes suivis gardent la **voie rapide** : priorité 10 pour
+l'extraction et les étapes d'une enquête demandée, devant les jobs de masse (priorité 0)
+quand un même worker sert plusieurs files. `TOWER_FC_MASS_FLOW=false` coupe le composeur.
 
-### E2 en micro-lots (N1)
+### E2 en micro-lots
 
-- Un contenu est **en attente** quand son embedding est `N1` ou `sampled`, sa langue
-  traitée, ce n'est pas une copie, son auteur n'est pas un compte suivi actif (N3 reste
-  immédiat) et il n'a pas de ligne `content_extractions`. Le composeur prend les 500 plus
-  anciens et ignore ceux déjà présents dans un job `factcheck.extract_batch` en attente.
+- Un contenu est **en attente** quand sa langue est traitée, que ce n'est pas une copie,
+  que son auteur n'est pas un compte suivi actif (ceux-là sont extraits tout de suite) et
+  qu'il n'a pas de ligne `content_extractions`. Le composeur prend les 500 plus anciens et
+  ignore ceux déjà présents dans un job `factcheck.extract_batch` en attente.
 - Composition (pure, `core/domain/factcheck/batching.py`) : les plus anciens d'abord ;
-  jamais deux posts de cosinus > `TOWER_FC_BATCH_DISSIMILARITY` ni deux posts d'un même
-  récit dans un lot ; au plus `TOWER_FC_BATCH_SIZE` posts (plafond dur 12) et
-  `TOWER_FC_BATCH_MAX_TOKENS` ; un post qui contient un marqueur d'injection de prompt
-  (anglais et français) part **seul**. Un lot part quand il est plein ou quand son plus
-  ancien post a attendu `TOWER_FC_BATCH_MAX_WAIT_S`.
-- Job `factcheck.extract_batch` : rôle `extract_batch`, niveau N1, portée `level:N1`
+  jamais deux posts de cosinus > `TOWER_FC_BATCH_DISSIMILARITY` dans un lot ; au plus
+  `TOWER_FC_BATCH_SIZE` posts (plafond dur 12) et `TOWER_FC_BATCH_MAX_TOKENS` ; un post
+  qui contient un marqueur d'injection de prompt (anglais et français) part **seul**. Un
+  lot part quand il est plein ou quand son plus ancien post a attendu
+  `TOWER_FC_BATCH_MAX_WAIT_S`.
+- Job `factcheck.extract_batch` : rôle `extract_batch`, voie N1, portée `level:N1`
   (`BudgetExhausted` ⇒ relance plus tard). Un post absent de la réponse
   (`TWR-FCK-039`) ou une affirmation infidèle au texte est rejoué seul (rôle `extract`).
-  **Deux échecs de fidélité dans un lot, ou un canari contaminé** (le chiffre unique du
-  post canari retrouvé dans l'affirmation d'un autre post, `TWR-FCK-040`) : tout le lot
-  est rejoué post par post (`replayed_solo`). Les affirmations du canari ne sont jamais
+  **Deux échecs de fidélité dans un lot, ou un canari contaminé** (`TWR-FCK-040`) : tout le
+  lot est rejoué post par post (`replayed_solo`). Les affirmations du canari ne sont jamais
   enregistrées.
 - Audit : chaque position a la probabilité `TOWER_FC_SOLO_AUDIT_RATE` d'être rejouée
-  seule (`extraction_audits`, `discordant`) ; le résultat du lot est conservé.
-- Enregistrement post par post : E3 puis `record_extraction(level='N1',
-  investigate=False)` : les nouveaux groupes sont créés **dormants, sans enquête** ;
-  rattachement et réutilisation inchangés (lot 4). Toute extraction, solo ou par lot,
-  écrit `content_extractions` (`extracted`, `no_claim`).
+  seule (`extraction_audits`, `discordant`).
+- Enregistrement post par post : E3 puis `record_extraction` : nouveaux groupes
+  **dormants**, rattachement et réutilisation inchangés. Toute extraction écrit
+  `content_extractions` (`extracted`, `no_claim`).
 
-### E4 : ordonnanceur
+### Réglages
 
-- Intervalle adaptatif : `clamp(min, max, 3600 × cible ÷ débit)`, débit = contenus vus
-  dans la dernière heure. Une ligne `scheduler_runs` par passe.
-- **Promotion N1 → N2** (une condition suffit) : observateurs distincts (pseudonymes
-  d'installation) sur 6 h ≥ `TOWER_FC_PROMOTION_OBSERVERS` ; vélocité (observations de
-  la dernière heure ÷ heure précédente, au moins 10) ≥ `TOWER_FC_PROMOTION_VELOCITY_FACTOR` ;
-  vues > `TOWER_FC_PROMOTION_VIEWS` ; signal léger `likely_false` avec une portée
-  supérieure à la médiane des groupes N1 actifs ; groupe d'un récit en `surge` ou plus.
-  Avant toute dépense, le job `factcheck.promotion_check` relit les métriques du post
-  représentatif par l'API de la plateforme (portée `provider:x`) : une raison non
-  métrique, ou des métriques fraîches au-dessus du seuil, confirment. Sans client pour la
-  plateforme : promotion avec `unconfirmed`. Échec de lecture : pas de promotion
-  (`TWR-FCK-042`, info).
-- **Rétrogradation N2 → N1** après `TOWER_FC_DEMOTION_HOURS` sous toutes les conditions,
-  jamais pendant une enquête en cours. Chaque changement : `claim_groups.level`,
-  `level_changed_at`, événement de groupe `level_changed`, topic
-  `claim_group.level_changed` (raison `promotion`, `demotion`, `wave`).
-- **Priorité** (pure, sans terme lié à l'auteur) : `portée × risque du thème ×
-  vérifiabilité × nouveauté × facteur de vague ÷ coût du niveau`, avec `portée =
-  log1p(vues) + 2 log1p(observateurs) + vélocité` ; risque 3 (santé, élections, sécurité,
-  catastrophes), 2 (économie, justice, immigration, international), sinon 1 ; nouveauté 1
-  ou 0,3 (revalidation) ; facteur de vague 1, 2 (`watch`), 3 (`surge`), 5 (`alert`) ;
-  coût = coût moyen des enquêtes du niveau sur 30 jours (plancher 1 centime).
-- **Mise en file** par priorité : enquêtes N2 (profondeur standard, `flags.scheduled`)
-  tant que le budget `level:N2` couvre le coût moyen, que le quota quotidien de
-  brouillons (hors brouillons de vague) n'est pas atteint et que `fc-deep` compte moins
-  de `TOWER_FC_DEEP_QUEUE_CAPACITY` jobs ; sinon le groupe est retenu (`held_back_by` :
-  `budget`, `quota`, `capacity` ; `TWR-FCK-045` une fois par passe pour la capacité).
-  Vérifications légères pour la part `TOWER_FC_LIGHT_CHECK_SHARE` des nouveaux groupes N1
-  les plus prioritaires. Les groupes d'un récit en vague sont traités par l'étape des
-  vagues. Un groupe dont le verdict actif a plus de 48 h passe `passive`.
-
-### E5 : vérification légère
-
-Job `factcheck.light_check` (`fc-bulk`), **jamais publiée** : elle n'alimente que la
-priorité et la promotion. Affirmation chiffrée avec une fiche validée : signal
-déterministe par la bande, sans modèle (`contains` → `likely_true`, `within_1_tau` →
-`needs_context`, sinon `likely_false`). Sinon, preuves = fact-checks existants et sources
-structurées de l'Atlas (**ni encyclopédie, ni recherche web**), ou, pour un groupe d'un
-récit en vague, les passages retenus de l'enquête représentative du récit (case de
-preuves) ; rôle `light_check`. Aucune preuve : `uncertain` sans appel de modèle. Résultat
-dans `claim_groups.light_signal`, `light_checked_at`, `light_evidence`. Échec :
-`TWR-FCK-041`. Idempotent par groupe et version de profil.
-
-### Récits
-
-- Job `factcheck.attach_narrative` pour chaque nouveau groupe : candidats = récits actifs
-  des 10 groupes les plus proches. Rattachement si **tous** : au moins 2 signaux sur 4 dont
-  un non sémantique (sémantique : cosinus à un médoïde ≥
-  `TOWER_FC_NARRATIVE_SEMANTIC_THRESHOLD` ; cooccurrence : au moins 3 posts de plus de
-  3 comptes portent une affirmation des deux ; entité partagée ; média partagé), au moins
-  une ancre spécifique (entité rare, média non générique, lien partagé) et un cosinus
-  ≥ `TOWER_FC_NARRATIVE_MEDOID_FLOOR` à au moins un médoïde. Sinon le groupe fonde un
-  récit. Dans le doute, pas de rattachement. L'identité de l'auteur n'intervient jamais :
-  les comptes sont seulement comptés.
-- Médoïdes : fondateur (fixe) + les 2 groupes de plus grande portée, réélus au plus une
-  fois par jour. Fermeture après `TOWER_FC_NARRATIVE_CLOSE_DAYS` d'inactivité ; un
-  rattachement ultérieur à un récit fermé crée un nouveau récit
-  (`previous_narrative_id`). Scission suggérée au-delà de
-  `TOWER_FC_NARRATIVE_SPLIT_GROUPS` groupes. Fusion et scission manuelles par cas d'usage
-  (`claim_groups:manage`, `TWR-FCK-043`, `TWR-FCK-044`).
-- Titre : job `factcheck.narrative_title` (rôle `narrative_title`) quand un récit
-  atteint `watch` sans titre ; titre français en brouillon, validé ou corrigé par un
-  relecteur (`cases:review`).
-
-### Vagues
-
-- `waves_step` (passe de l'ordonnanceur) : pour les récits actifs dans les 6 dernières
-  heures (500 au plus), statistiques sur 5 min, 1 h et 6 h (`narrative_stats`) : part du
-  flux d'observations, auteurs distincts, plateformes, portée, score de Poisson.
-- Paliers (fenêtre d'une heure, `TOWER_FC_WAVE_THRESHOLDS`) : `watch` (part ≥ 1 %,
-  comptes ≥ 10) ; `surge` (part ≥ 3 %, comptes ≥ 30 et croissance ≥ 2× ; ou `watch` sur
-  2 plateformes séparément ; ou un groupe du récit en N3, toujours avec les planchers de
-  `watch`) ; `alert` (part ≥ 8 % et comptes ≥ 80 ; ou thème surveillé au palier `watch`).
-  Pendant 24 h après un changement de version des filtres de l'extension, la condition de
-  croissance ne peut pas être remplie. Montée immédiate ; fin de vague après
-  `TOWER_FC_SURGE_END_HOURS` sous `watch` (`narrative.surge_ended` avec le bilan).
-- **Mode vague** (entrée en `surge` ou `alert`) : groupes portés à N2 (N4 en alerte pour le
-  représentant), groupe représentatif (plus grande portée, puis affirmation chiffrée)
-  enquêté une fois, avec **priorité 10 dans `fc-deep`** pour tous les jobs de son enquête
-  (voie rapide, pas de file dédiée) ; les autres groupes reçoivent une vérification légère
-  sur le case de preuves dès que l'enquête a des passages retenus ;
-  `narrative.surge_detected`. Les brouillons de vague (`flags.surge`) ont leur quota
-  quotidien `TOWER_FC_SURGE_DAILY_QUOTA` ; quota plein : règles du quota quotidien. Un
-  verdict validé pendant une vague expire au plus tard
-  `TOWER_FC_SURGE_VERDICT_TTL_HOURS` après sa validation.
-- **Échantillonnage** : au-delà de `TOWER_FC_SAMPLING_PER_MINUTE` posts par minute proches
-  (cosinus ≥ 0,85 à un médoïde) d'un récit en vague, seul un échantillon aléatoire
-  stratifié (plateforme, heure) est extrait ; le reste est compté (`sampled_out`). Les
-  empreintes de nouveauté des posts écartés (nombres, liens, mentions, médias, entités ;
-  code seulement) sont comptées dans `narrative_novelty` : une empreinte vue dans
-  `TOWER_FC_NOVELTY_POSTS` posts de `TOWER_FC_NOVELTY_ACCOUNTS` comptes force
-  l'extraction de son post le plus engagé, dans la limite de
-  `TOWER_FC_NOVELTY_BUDGET_SHARE` des extractions horaires du récit.
-
-### Signaux de coordination
-
-Informatifs seulement (affichés dans le brouillon), jamais utilisés pour un verdict ni
-pour la priorité, jamais fondés sur un bord politique supposé : rafale de copies quasi
-identiques, part de comptes vus pour la première fois, rafale d'une installation,
-réutilisation d'un média. Conditions exactes et API des récits :
-[api.md](api.md#fact-check-v2-lot-5--récits-et-vagues) ; commandes du bot :
-[intercom.md](intercom.md#commandes).
-
-### Réglages du lot 5
-
-Voir [configuration.md](configuration.md#fact-check-v2-lot-5).
-
-### Mesures du lot 5
-
-Voir le résumé de session [sessions/2026-11-12-lot-5-v2.md](sessions/2026-11-12-lot-5-v2.md).
+Voir [configuration.md](configuration.md).
 
 ## Lot 6 — V3 : Atlas complet et qualité
 
 Le lot 6 complète l'Atlas (statistiques internationales, droit de plusieurs juridictions,
 actualité, registre de fiabilité éditable, registres par pays) et pose l'outillage de
-qualité (recalibrage de la confiance, distillation E1). Le recalibrage et le classifieur
-distillé ne sont **pas activés** : il n'existe pas encore de revues réelles ; l'outillage
-refuse de produire ou d'activer un modèle sans données ni mesure.
+qualité (évaluation étendue). Le recalibrage de la confiance et la distillation E1 livrés
+à l'origine ont été supprimés.
 
 ### Ordre de résolution et sélection par juridiction
 
@@ -887,32 +745,11 @@ en couverture A ou activer une langue exige d'abord un sous-ensemble de référe
 étiqueté par l'équipe (procédure : [factcheck/international.md](factcheck/international.md)) :
 rien n'est activé dans ce lot.
 
-### Qualité : recalibrage de la confiance
+### Qualité : confiance
 
-`core/domain/factcheck/calibration.py` (pur) et `core/factcheck/calibration.py` :
-
-- un échantillon par brouillon relu (dernière revue) : signaux reconstruits comme à
-  l'assemblage (`stored_signals`), avec l'issue **proposée** par le modèle ; étiquette 1
-  si l'issue est gardée, 0 si refus ou issue changée ;
-- **modèle réduit** à partir de 200 revues : ordonnée et 4 coefficients
-  (`primary_direct`, `two_independent_origins`, `second_opinion_identical`,
-  `conflicting_sources`), rétrécis vers les valeurs actuelles ; **modèle complet** à
-  partir de 100 refus ; en dessous, `tower factcheck calibrate` ne produit rien (code de
-  sortie 2, `TWR-FCK-046`) ;
-- mesure hors échantillon (25 %) : ECE (10 classes) et Brier du candidat **et** des
-  coefficients courants ; le candidat est stocké inactif (`confidence_models`) ;
-- `tower factcheck activate-calibration` refuse un modèle dont l'ECE ne bat pas la
-  calibration courante (`TWR-FCK-048`). Un modèle actif remplace les coefficients à
-  l'assemblage (le plafond et les seuils restent ceux des réglages).
-
-### Qualité : distillation du classifieur E1
-
-`train-router` mesure en plus, sur l'échantillon tenu à part, la part d'appels E2 évités
-(posts sous le seuil N1) et la perte de rappel contre E2, ainsi que le seuil le plus haut
-qui tient la perte sous 2 points (`metrics.distillation`). L'activation
-(`activate-router`) exige désormais le critère du lot : **au moins la moitié des appels
-E2 évités et au plus 2 points de rappel perdus** (en plus du rappel ≥ 0,90 existant ;
-`--force` reste possible).
+La confiance garde des **coefficients statiques** tirés des réglages
+(`TOWER_FC_CONFIDENCE_COEFFICIENTS`) ; le recalibrage appris sur les revues et la
+distillation du classifieur E1 ont été supprimés.
 
 ### Évaluation étendue
 
@@ -934,8 +771,9 @@ jobs sont dédoublonnés : une exécution par démarrage est sans effet de bord.
 
 Déjà en place avant le lot 6 : profondeur renforcée d'office, jamais de réutilisation
 directe, plafond unitaire 0,60 $, budget `level:N4` (15 $) avec alertes de seuil,
-priorité de quota. Ajouté : **revalidation continue** — un verdict N4 expire au plus tard
-`TOWER_FC_N4_REVALIDATE_HOURS` (24 h) après sa validation et repart en enquête renforcée.
+quota. Ajouté : **expiration rapide** — un verdict N4 expire au plus tard
+`TOWER_FC_N4_REVALIDATE_HOURS` (24 h) après sa validation ; il n'est plus réinvestigué
+automatiquement (nouvelle demande de l'équipe nécessaire).
 
 ### RAM
 

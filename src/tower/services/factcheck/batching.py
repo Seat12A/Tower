@@ -14,7 +14,6 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import exists, select, text
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tower.core.config import Settings
@@ -27,7 +26,7 @@ from tower.core.domain.security import Actor
 from tower.core.domain.verification import Verification
 from tower.core.errors import capture
 from tower.core.factcheck import inputs, names
-from tower.core.factcheck.profiles import active_profile
+from tower.core.factcheck.profiles import default_profile
 from tower.core.factcheck.schemas import ExtractBatchOutput, ExtractedClaim, ExtractOutput
 from tower.core.jobs.queue import PermanentError, RetryLater, enqueue
 from tower.core.llm.errors import AllRefused, BudgetExhausted
@@ -82,8 +81,6 @@ async def compose_batches(session: AsyncSession, settings: Settings) -> int:
     the ready batches. Returns the number of jobs enqueued."""
     if not settings.fc_mass_flow:
         return 0
-    from tower.services.factcheck import narratives
-
     watched = exists().where(
         WatchedAccount.account_id == ContentItem.author_account_id,
         WatchedAccount.active.is_(True),
@@ -114,33 +111,12 @@ async def compose_batches(session: AsyncSession, settings: Settings) -> int:
     if not rows:
         return 0
 
-    to_extract, counted = await narratives.filter_for_surges(
-        session, settings, [r.id for r in rows]
-    )
-    if counted:
-        await session.execute(
-            pg_insert(ContentExtraction)
-            .values(
-                [
-                    {
-                        "content_id": cid,
-                        "level": LEVEL,
-                        "status": ExtractionStatus.SAMPLED_OUT.value,
-                        "narrative_id": narrative_id,
-                    }
-                    for cid, narrative_id in counted.items()
-                ]
-            )
-            .on_conflict_do_nothing()
-        )
-    keep = set(to_extract) - set(counted)
-    selected = [r for r in rows if r.id in keep]
+    selected = list(rows)
     candidates = [
         dom.BatchCandidate(
             content_id=r.id,
             tokens=dom.estimate_tokens(r.text),
             vector=r.embedding,
-            narrative_id=None,
             solo=dom.has_injection_marker(r.text),
         )
         for r in selected
@@ -176,11 +152,10 @@ async def compose_batches(session: AsyncSession, settings: Settings) -> int:
             dedupe_key=names.extract_batch_key(batch, prompt_version),
         )
         enqueued += job_id is not None
-    if enqueued or counted:
+    if enqueued:
         log.info(
             "factcheck.batches_composed",
             pending=len(rows),
-            sampled_out=len(counted),
             batches=enqueued,
         )
     return enqueued
@@ -461,7 +436,7 @@ async def _record_post(
             select(exists().where(ContentExtraction.content_id == post.content_id))
         ):
             return
-        profile = await active_profile(session, settings)
+        profile = default_profile(settings)
         record = await claims_uc.record_extraction(
             session,
             actor,
@@ -478,7 +453,6 @@ async def _record_post(
             post_date=post_date,
             profile=profile,
             current_period_days=settings.fc_current_period_days,
-            investigate=False,
             batch_id=batch_id,
             position=post.position,
         )

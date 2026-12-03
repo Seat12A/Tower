@@ -1,7 +1,14 @@
 # Pipeline : étages et intégration dans Tower
 
 Douze étages transforment un flux de contenus en quelques brouillons relus par jour.
-Seuls E2, E3 (zone grise), E5, E6, E8 et E9 appellent un modèle, et seuls E6, E8 et E9
+> **Simplification (session 1 de la refonte, 2026-12-03).** Supprimés du code : le
+> classifieur E1 appris, **E4 (ordonnanceur)**, **E5 (vérification légère)**, les récits,
+> vagues et signaux de coordination, les profils et forçages de niveau. **Aucune enquête
+> n'est lancée automatiquement** : seule la demande explicite de l'équipe ouvre E6 à E9 ;
+> les nouveaux groupes extraits restent `dormant`. La section E4 et E5 ci-dessous ne
+> sont conservées que pour mémoire.
+
+Seuls E2, E3 (zone grise), E6, E8 et E9 appellent un modèle, et seuls E6, E8 et E9
 appellent Anthropic. Les volumes sont ceux du scénario supposé (20 000 posts observés
 par jour), à corriger quand les volumes réels seront connus.
 
@@ -65,12 +72,8 @@ médoïdes d'un récit (calculs exacts sur de petits ensembles). Le dédoublonna
 niveau du post repose sur le SimHash (E0) ; le regroupement sémantique se fait au
 niveau des affirmations et des groupes (E3), dont seuls les **groupes** sont indexés.
 
-Au démarrage, sans données, le classifieur est remplacé par une règle permissive (tout
-passe à E2) : c'est le scénario « démarrage à froid » de [couts.md](couts.md). Le
-classifieur est **distillé** chaque semaine à partir des décisions de E2 et des
-relecteurs (`tower factcheck train-router`, exécuté hors des réplicas de production) ;
-2 % des posts écartés sont tirés au hasard et envoyés à E2 pour mesurer en continu le
-taux de faux négatifs.
+Le classifieur n'existe plus (ni distillation, ni échantillon d'audit) : tout contenu
+vectorisé passe à E2.
 
 ### E2 — Extraction (OpenAI petit modèle, micro-lots)
 
@@ -128,7 +131,7 @@ identifiant Wikidata du sujet quand il existe. Champs ajoutés :
 |---|---|
 | Entrée | Affirmation canonique et son embedding |
 | Traitement | 1) Recherche des groupes les plus proches (pgvector sur les groupes, top 5 ; vecteur du texte d'origine pour une même langue, vecteur pivot français pour les autres langues). 2) Comparaison **déterministe** des signatures normalisées. 3) Résolution vers une **fiche de référence** (indicateur, période, territoire, définition) quand l'affirmation est chiffrée. 4) Arbitre petit modèle OpenAI en zone grise, et **systématiquement pour les paires interlingues** (sur les deux textes d'origine). 5) Recherche parallèle dans les **fact-checks existants** (ClaimReview, nos verdicts publiés) par embedding et mots-clés. |
-| Sortie | Rattachement à un groupe existant ou création d'un groupe ; rattachement du groupe à un récit (voir [vagues.md](vagues.md)) ; lien vers un fact-check externe trouvé. |
+| Sortie | Rattachement à un groupe existant ou création d'un groupe ; lien vers un fact-check externe trouvé. |
 | Volume | 2 200 → environ 370 groupes nouveaux |
 
 **Réutilisation d'un verdict** (règle de Fable, [reponses-fable.md](reponses-fable.md),
@@ -142,8 +145,8 @@ Q9) :
    Bandes : intervalle qui contient la référence ; à moins de 1 τ ; à moins de 3 τ ;
    au-delà ; chacune avec son côté (au-dessus ou en dessous).
 3. Un relecteur **valide une bande une fois** (« au-dessus de 9 % : Faux ») ; toute
-   variante qui tombe dans une bande validée en hérite. Sinon, la vérification légère
-   E5 juge la variante sur la fiche.
+   variante qui tombe dans une bande validée en hérite. Sinon, l'équipe valide la bande ou
+   le groupe reste sans verdict hérité.
 4. **Période** : deux affirmations sont compatibles si elles se résolvent vers la même
    fiche. « Actuellement » se résout à la date du post. Si la valeur correspond à la
    fiche **précédente** de l'indicateur, le type de contexte `outdated` est détecté
@@ -152,52 +155,12 @@ Q9) :
 Le risque restant est une erreur d'extraction de la signature : il est mesuré sur 50
 paires pièges du jeu de référence.
 
-### E4 — Ordonnanceur (code seul)
+### E4 et E5 — supprimés
 
-Job exécuté en singleton par verrou consultatif (`pg_try_advisory_xact_lock`), comme
-la maintenance du socle. **Sa cadence s'adapte au flux** (demande de Jules : au départ,
-une dizaine de tweets par jour ; la charge peut monter vite) :
-
-- **réveil par événement** : un contenu N3 ou N4 (compte suivi, forçage) est traité
-  dès son arrivée, sans attendre le prochain passage ;
-- **passage périodique** dont l'intervalle suit le débit d'entrée mesuré sur l'heure
-  écoulée, pour viser environ 5 nouveaux contenus par passage :
-  `intervalle = borne(60 s, 30 min, 5 ÷ débit)`. À 10 tweets par jour, un passage
-  toutes les 30 minutes ; à 20 000 par jour, toutes les minutes ou presque ;
-- **lots qui attendent** : un lot d'extraction N1 part dès qu'il atteint 10 posts, ou
-  après un délai maximal (6 h au départ), pour ne pas garder un post isolé
-  indéfiniment ;
-- les bornes et la cible sont dans `processing_profiles` : aucun changement de code
-  quand le volume grandit.
-
-À chaque passage, il :
-
-1. recalcule portée, vélocité et niveau des groupes actifs (agrégats SQL, pas de
-   chargement en mémoire) ;
-2. applique les promotions et rétrogradations ([niveaux.md](niveaux.md)) ;
-3. détecte les vagues ([vagues.md](vagues.md)) ;
-4. classe les groupes en attente par score de priorité ;
-5. réserve le budget et enfile les jobs E5 ou E6 dans la limite du budget, du quota
-   de brouillons (50 par jour au plus, voir [niveaux.md](niveaux.md)) et de la capacité
-   des files.
-
-Volume (scénario de 20 000 posts par jour) : 370 → environ 75 groupes par jour qui
-avancent. Au démarrage (une dizaine de tweets par jour), tout ce qui est vérifiable
-peut avancer.
-
-### E5 — Vérification légère (Atlas + petit modèle)
-
-| | |
-|---|---|
-| Entrée | Affirmation canonique du groupe |
-| Traitement | Atlas niveaux 1 à 3 : fiches de référence, fact-checks existants, source structurée du type (Wikidata, série INSEE ou Eurostat, article de code). Au plus 1 à 2 recherches web en N1. Petit modèle OpenAI : compare l'affirmation aux éléments trouvés. |
-| Sortie | Signal préliminaire (`likely_true`, `likely_false`, `uncertain`, `needs_context`), fiche de référence candidate, éléments trouvés |
-| Passe si | Signal `likely_false`, `uncertain` ou `needs_context`, portée suffisante, quota non atteint |
-| Volume | 75 → 18 |
-
-Ce signal n'est **jamais publié** : il ne sert qu'à prioriser. Quand une fiche de
-référence existe, E5 tranche une variante chiffrée par simple comparaison
-(environ 0,0003 $ ou gratuit).
+L'ordonnanceur (promotion N2, rétrogradation, priorités, vagues) et la vérification
+légère ne font plus partie du système. Un groupe extrait est `dormant` ; une enquête
+(E6 à E9) n'existe que sur demande explicite de l'équipe. La voie rapide (priorité 10)
+reste pour les comptes suivis et les demandes.
 
 ### E6 — Cadrage : prendre du recul (Anthropic)
 
@@ -246,7 +209,7 @@ Budget de lecture du juge : 4 000 à 6 000 tokens de passages (jusqu'à 12 000 e
 ### E8 — Jugement (juge Anthropic + second avis OpenAI)
 
 **Profondeur uniforme, escalade par difficulté** (arbitrage de Fable,
-[reponses-fable.md](reponses-fable.md), Q1). Toute enquête, en N2 comme en N3, démarre
+[reponses-fable.md](reponses-fable.md), Q1). Toute enquête, en N3 comme en N4, démarre
 à la **même profondeur** : juge Sonnet 5.5, 4 recherches, second avis. Elle passe en
 **profondeur renforcée** (juge Opus 5.5, 4 recherches de plus, seconde passe du juge)
 si l'une de ces conditions est remplie :
@@ -360,8 +323,7 @@ rejette ; chaque action passe par un cas d'usage et devient une **donnée** :
   scission), mauvaise source, mauvais cadrage ;
 - temps de relecture.
 
-Ces données nourrissent la distillation du classifieur E1, le calibrage de la
-confiance, les exemples dynamiques (les trois cas corrigés les plus proches, ajoutés
+Ces données nourrissent les exemples dynamiques (les trois cas corrigés les plus proches, ajoutés
 après le préfixe en cache) et le jeu de référence. La publication sur X reste
 manuelle (« Marquer comme publié »).
 
@@ -376,7 +338,7 @@ hangar dédiés (`TOWER_SERVICES`, `TOWER_QUEUES`). Chaque service n'importe que
 | Service | Rôle | Files | Réplica type |
 |---|---|---|---|
 | `ingest` | Réception des contenus (extension, radar, autres plateformes), `content_items`, `observations` | `ingest` | hangar général |
-| `factcheck` | E0 à E5, E10, E11 (tout ce qui est rapide ou par lots) | `fc-bulk`, `fc-fast` | hangar général |
+| `factcheck` | E0 à E3, E10, E11 (tout ce qui est rapide ou par lots) | `fc-bulk`, `fc-fast` | hangar général |
 | `investigate` | E6 à E9 (enquêtes, appels Anthropic, collecte) | `fc-deep` | hangar dédié, concurrence modérée |
 | `atlas` | Synchronisation des sources (miroir LEGI, flux d'actualité, registre de fiabilité, ClaimReview) | `atlas` | hangar dédié, faible priorité |
 | `media` (futur) | M0 à M2 : empreintes, OCR, transcription | `media` | hangar dédié |
@@ -392,9 +354,7 @@ jobs) et par **jobs** ; aucun import croisé.
 | `content.ingested` | ingest | ID interne du contenu, niveau initial |
 | `claim.extracted` | factcheck (E2) | IDs des affirmations, contenu source |
 | `claim_group.created` / `claim_group.merged` / `claim_group.split` | factcheck (E3), cas d'usage de revue | groupes concernés |
-| `claim_group.level_changed` | factcheck (E4) | ancien et nouveau niveau, motif |
-| `narrative.surge_detected` / `narrative.surge_ended` | factcheck (E4) | récit, vélocité, niveau d'alerte |
-| `investigation.requested` | factcheck (E4) | groupe, niveau, version de profil |
+| `investigation.requested` | factcheck (demande de l'équipe) | groupe, niveau |
 | `investigation.completed` | investigate (E8/E9) | groupe, issue, besoin de contexte |
 | `draft.ready` | factcheck (E10) | case, groupe, confiance |
 | `draft.reviewed` | cas d'usage de revue | décision, diff, étiquettes |
@@ -411,8 +371,6 @@ Convention du socle : `<agrégat>.<verbe au participe passé>`, IDs en chaînes.
 | `factcheck.embed_batch` | `fc-bulk` | `emb:<hash du lot>` |
 | `factcheck.extract_batch` | `fc-bulk` / `fc-fast` | `ext:<hash des IDs du lot>:<prompt_version>` |
 | `factcheck.match` | `fc-bulk` | `match:<claim_id>` |
-| `factcheck.schedule` | singleton (verrou consultatif) | — |
-| `factcheck.light_check` | `fc-bulk` | `light:<group_id>:<profile_version>` |
 | `investigate.frame` / `.collect` / `.judge` / `.second_opinion` / `.objection` / `.draft` | `fc-deep` | `<étape>:<group_id>:<investigation_id>` |
 | `factcheck.assemble` | `fc-fast` | `asm:<investigation_id>` |
 | `factcheck.revalidate` | `fc-bulk` | `reval:<verdict_id>` |

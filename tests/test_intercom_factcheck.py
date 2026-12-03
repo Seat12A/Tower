@@ -687,7 +687,8 @@ async def test_discord_client_builds_with_draft_ui_and_factcheck_command() -> No
     try:
         client = _build_client(settings, gate, asyncio.Event(), {"cases": 1}, "fr", dry_run=True)
         names = {c.name for c in client.tree.get_commands()}
-        assert {"factcheck", "group", "fact", "narrative"} <= names
+        assert {"factcheck", "group", "fact"} <= names
+        assert not names & {"narrative", "profile", "level"}
         items = commands.dynamic_items(commands.Context(gate=gate, default_locale="fr"))
         patterns = [cast(Any, i).__discord_ui_compiled_template__ for i in items]
         for custom_id in (f"t12a:fc:validate:{DRAFT}", f"fc:validate:{DRAFT}"):

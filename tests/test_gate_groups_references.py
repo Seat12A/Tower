@@ -136,7 +136,7 @@ async def test_group_detail_and_members(client: httpx.AsyncClient, bot: str, db:
     assert r.status_code == 200, r.text
     new_group = r.json()
     assert new_group["id"] != group and len(new_group["members"]) == 1
-    assert new_group["state"] == "queued" and new_group["active_verdict"] is None
+    assert new_group["state"] == "dormant" and new_group["active_verdict"] is None
     assert new_group["journal"][0]["kind"] == "split"
     assert new_group["journal"][0]["claim_ids"] == [await claim_public(db, moved)]
     assert all(not isinstance(v, int) for v in new_group["journal"][0]["data"].values())

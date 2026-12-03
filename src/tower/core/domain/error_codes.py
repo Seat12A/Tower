@@ -132,6 +132,13 @@ DOS_BAD_SEARCH = _define(
     severity=_INFO,
     hint="Check the date range (since <= until) and the page depth (page * per_page).",
 )
+DOS_KIND_NOT_CREATABLE = _define(
+    "TWR-DOS-009",
+    "Case kind cannot be created",
+    http_status=422,
+    severity=_INFO,
+    hint="Moderation cases are out of scope for now; only fact_check cases can be opened.",
+)
 
 # --- EVT: event bus ----------------------------------------------------
 EVT_BAD_CURSOR = _define("TWR-EVT-001", "Invalid event cursor", http_status=422, severity=_INFO)
@@ -631,7 +638,11 @@ FCK_BAND_INVALID = _define(
     severity=_INFO,
 )
 FCK_PROFILE_NOT_FOUND = _define(
-    "TWR-FCK-029", "Processing profile version not found", http_status=404, severity=_INFO
+    "TWR-FCK-029",
+    "Processing profile version not found",
+    http_status=404,
+    severity=_INFO,
+    deprecated=True,
 )
 FCK_PROFILE_OUT_OF_BOUNDS = _define(
     "TWR-FCK-030",
@@ -639,12 +650,21 @@ FCK_PROFILE_OUT_OF_BOUNDS = _define(
     http_status=422,
     severity=_INFO,
     hint="See the bounds in docs/fact-check.md (Profils et niveaux).",
+    deprecated=True,
 )
 FCK_OVERRIDE_INVALID = _define(
-    "TWR-FCK-031", "Invalid level override", http_status=422, severity=_INFO
+    "TWR-FCK-031",
+    "Invalid level override",
+    http_status=422,
+    severity=_INFO,
+    deprecated=True,
 )
 FCK_OVERRIDE_NOT_FOUND = _define(
-    "TWR-FCK-032", "Level override not found", http_status=404, severity=_INFO
+    "TWR-FCK-032",
+    "Level override not found",
+    http_status=404,
+    severity=_INFO,
+    deprecated=True,
 )
 FCK_EMBEDDING_FAILED = _define(
     "TWR-FCK-033",
@@ -710,25 +730,33 @@ FCK_LIGHT_CHECK_FAILED = _define(
     severity=_WARN,
     store=True,
     retryable=True,
+    deprecated=True,
 )
 FCK_PROMOTION_UNCONFIRMED = _define(
     "TWR-FCK-042",
     "Promotion not confirmed by the platform (metrics read failed or below threshold)",
     severity=_INFO,
+    deprecated=True,
 )
 FCK_NARRATIVE_NOT_FOUND = _define(
-    "TWR-FCK-043", "Narrative not found", http_status=404, severity=_INFO
+    "TWR-FCK-043",
+    "Narrative not found",
+    http_status=404,
+    severity=_INFO,
+    deprecated=True,
 )
 FCK_NARRATIVE_INVALID = _define(
     "TWR-FCK-044",
     "Invalid narrative operation (closed narrative, same narrative, unknown groups)",
     http_status=422,
     severity=_INFO,
+    deprecated=True,
 )
 FCK_SCHEDULER_BACKPRESSURE = _define(
     "TWR-FCK-045",
     "Scheduler held work back: queue at capacity",
     severity=_INFO,
+    deprecated=True,
 )
 
 # --- ATL: knowledge sources (Atlas) and web search ---------------------------------
@@ -847,15 +875,21 @@ FCK_CALIBRATION_REFUSED = _define(
     severity=_INFO,
     hint="Confidence: 200 reviews for the reduced model, 100 refusals for the full one; "
     "E1 distillation: 200 labelled cases.",
+    deprecated=True,
 )
 FCK_CALIBRATION_NOT_FOUND = _define(
-    "TWR-FCK-047", "Calibration model not found", http_status=404, severity=_INFO
+    "TWR-FCK-047",
+    "Calibration model not found",
+    http_status=404,
+    severity=_INFO,
+    deprecated=True,
 )
 FCK_CALIBRATION_NOT_BETTER = _define(
     "TWR-FCK-048",
     "Candidate model not activated: its measurement does not beat the current one",
     http_status=409,
     severity=_INFO,
+    deprecated=True,
 )
 FCK_MANUAL_INVALID = _define(
     "TWR-FCK-049",

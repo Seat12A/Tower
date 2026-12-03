@@ -38,7 +38,7 @@ Embeddings par API et routage E1 (règle permissive, `train-router`), appariemen
 réutilisation stricte des verdicts (signature identique, bandes de valeurs validées,
 jamais en N4), fiches de référence (dont INSEE automatique), péremption et
 revalidation, profils de traitement versionnés et forçages de niveau, budgets par
-niveau, évaluation E3. Voir [fact-check.md](fact-check.md#lot-4--v1--embeddings-groupes-réutilisation-profils).
+niveau, évaluation E3. Voir [fact-check.md](fact-check.md#lot-4--v1--embeddings-groupes-réutilisation).
 **Reste** : bascule de la base Railway sur une image avec pgvector, appels réels
 (embeddings, arbitre) et mesure du regroupement sur un vrai corpus.
 
@@ -49,7 +49,7 @@ E2 (dissimilarité, canari, audit), ordonnanceur E4 singleton (promotion confirm
 rétrogradation, quota de brouillons), vérification légère E5, voie rapide des N3/N4 et
 des vagues, récits et mode vague (paliers watch/surge/alert, quota et TTL de vague,
 échantillonnage, nouveautés), signaux de coordination informatifs, commandes
-`/narrative`. Voir [fact-check.md](fact-check.md#lot-5--v2--flux-de-masse-ordonnanceur-récits-et-vagues).
+`/narrative`. Voir [fact-check.md](fact-check.md#lot-5--v2--flux-de-masse-extraction-en-micro-lots).
 **Reste** : coût de masse au-dessus de la cible sous doublures (0,0000155 $ par post
 une fois l'allocation gratuite épuisée), rattachement aux récits et échantillonnage non
 exercés sans vrais embeddings, appels réels. Mesures :

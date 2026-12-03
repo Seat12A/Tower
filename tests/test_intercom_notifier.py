@@ -248,8 +248,6 @@ def test_every_notification_card_is_public_and_has_an_icon() -> None:
     events = [
         ev("1", "incident.reopened", {"code": "TWR-X-001"}),
         ev("2", "extension_filters.published", {"version": 3}),
-        ev("3", "narrative.surge_detected", {"narrative_id": CASE, "tier": "surge"}),
-        ev("4", "narrative.surge_ended", {"narrative_id": CASE}),
     ]
     for event in events:
         out = format_event(event, "fr")

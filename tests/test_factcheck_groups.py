@@ -244,17 +244,11 @@ async def test_split_moves_claims_to_a_new_group_without_verdict(db: Database, h
 
     state = {r[0]: r for r in await group_rows(db)}
     assert state[group][4] == verdict  # the source keeps its verdict
-    assert state[new.id][1] == "queued" and state[new.id][4] is None
+    assert state[new.id][1] == "dormant" and state[new.id][4] is None
     assert state[new.id][2] == state[group][2]  # same level
     assert await active_members(db, new.id) != [] and len(await active_members(db, group)) == 1
-    # the verdict did not propagate: the moved claim is investigated on its own
-    assert await scalar(db, "SELECT count(*) FROM investigations") == investigations + 1
-    inv = (
-        await rows(
-            db, "SELECT claim_group_id, content_id FROM investigations ORDER BY id DESC LIMIT 1"
-        )
-    )[0]
-    assert inv[0] == new.id and inv[1] is not None
+    # the verdict did not propagate, and no investigation is requested automatically
+    assert await scalar(db, "SELECT count(*) FROM investigations") == investigations
     event = (await events_of(db, names.CLAIM_GROUP_SPLIT))[0]
     assert event["group_id"] == str(await public_id(db, group))
     assert event["new_group_id"] == str(new.public_id)

@@ -76,7 +76,7 @@ async def test_gate_resolves_a_prefix(
     assert r.status_code == 200 and r.json() == {"kind": "case", "id": str(built.case)}
     r = await client.get(f"/v1/ids/draft/{str(built.verdict)[:6]}", headers=headers)
     assert r.status_code == 200 and r.json()["id"] == str(built.verdict)
-    missing = await client.get("/v1/ids/narrative/ffffffff", headers=headers)
+    missing = await client.get("/v1/ids/group/ffffffff", headers=headers)
     assert missing.status_code == 404 and missing.json()["error"]["code"] == "TWR-GEN-002"
     bad = await client.get("/v1/ids/group/abc", headers=headers)
     assert bad.status_code == 422

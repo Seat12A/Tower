@@ -643,3 +643,15 @@ historique.
 Toutes les questions ouvertes ont reçu une réponse le 2026-12-03 (voir les lignes
 ci-dessus). Les propositions sans objection de Jules sont adoptées et restent
 modifiables.
+
+## Session 1 de la refonte : simplification (2026-12-03)
+
+| Décision | Raison |
+|---|---|
+| Le code retiré est **supprimé** directement (pas désactivé par configuration) ; les tables et colonnes ne sont plus écrites et partent en session 2 (contract) | Plan de refonte ; moins de code à adapter ensuite ; schéma compatible avec le code déployé |
+| Seule la demande explicite de l'équipe (`factcheck.request`, `/factcheck`, `POST /v1/factcheck/requests`) lance une enquête ; l'extraction des comptes suivis et du flux de masse crée des groupes `dormant` (regroupement et réutilisation des verdicts conservés) | Grand modèle sur demande seulement |
+| La colonne `level` reste comme **voie de traitement interne** (N1 flux de masse, N3 ciblé ou demande, N4 demande renforcée) pour les budgets et les clés d'idempotence ; plus de niveau visible, de forçage, de profil ni de promotion | Évite une migration lourde ; nettoyage avec le contract |
+| Profil fixe `default_profile(settings)` ; plus de lecture de `processing_profiles` | Profils retirés |
+| Une demande sur un contenu déjà rapproché garde les indications E3 (`outdated`, `external_factchecks`) dans les drapeaux de l'enquête | Ne pas perdre l'information de l'appariement |
+| Cases `moderation` : création refusée (`TWR-DOS-009`), valeur conservée pour les lignes existantes ; contrainte `CHECK` inchangée jusqu'au contract | Modération hors périmètre |
+| `profiles:read`, `profiles:manage`, `levels:override` : dépréciées, ni accordables ni dans les rôles | Fonctions retirées ; anciennes attributions toujours lisibles |

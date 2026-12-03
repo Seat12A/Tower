@@ -100,6 +100,7 @@ Format : `TWR-<DOMAINE>-<NNN>`. Un code n'est jamais renuméroté ni réutilisé
 | `TWR-DOS-006` | Priority out of bounds (-100..100) | 422 | info | non | non |  |
 | `TWR-DOS-007` | Invalid Discord thread id | 422 | info | non | non |  |
 | `TWR-DOS-008` | Invalid case search | 422 | info | non | non | Check the date range (since <= until) and the page depth (page * per_page). |
+| `TWR-DOS-009` | Case kind cannot be created | 422 | info | non | non | Moderation cases are out of scope for now; only fact_check cases can be opened. |
 
 ## EVT : Bus d'événements
 
@@ -141,10 +142,10 @@ Format : `TWR-<DOMAINE>-<NNN>`. Un code n'est jamais renuméroté ni réutilisé
 | `TWR-FCK-026` | Invalid reference fact | 422 | info | non | non |  |
 | `TWR-FCK-027` | Reference fact not validated by a reviewer | 409 | info | non | non | A reference fact serves only once validated (POST /v1/reference-facts/{id}/validate). |
 | `TWR-FCK-028` | Value band cannot be validated (no validated fact, no band, or no outcome) | 422 | info | non | non |  |
-| `TWR-FCK-029` | Processing profile version not found | 404 | info | non | non |  |
-| `TWR-FCK-030` | Processing profile outside the safety bounds | 422 | info | non | non | See the bounds in docs/fact-check.md (Profils et niveaux). |
-| `TWR-FCK-031` | Invalid level override | 422 | info | non | non |  |
-| `TWR-FCK-032` | Level override not found | 404 | info | non | non |  |
+| `TWR-FCK-029` | ~~Processing profile version not found~~ (obsolète) | 404 | info | non | non |  |
+| `TWR-FCK-030` | ~~Processing profile outside the safety bounds~~ (obsolète) | 422 | info | non | non | See the bounds in docs/fact-check.md (Profils et niveaux). |
+| `TWR-FCK-031` | ~~Invalid level override~~ (obsolète) | 422 | info | non | non |  |
+| `TWR-FCK-032` | ~~Level override not found~~ (obsolète) | 404 | info | non | non |  |
 | `TWR-FCK-033` | Embedding request failed | 500 | warning | oui | oui |  |
 | `TWR-FCK-034` | Pair arbiter failed: the pair is treated as different | 500 | warning | oui | oui | Safe default: no grouping and no reuse without the arbiter. |
 | `TWR-FCK-035` | PostgreSQL extension pgvector (>= 0.8) is not available | 500 | critical | non | non | Use a PostgreSQL image that ships pgvector (Railway: pgvector template). |
@@ -153,14 +154,14 @@ Format : `TWR-<DOMAINE>-<NNN>`. Un code n'est jamais renuméroté ni réutilisé
 | `TWR-FCK-038` | Automatic reference fact feed failed (INSEE) | 500 | warning | oui | oui |  |
 | `TWR-FCK-039` | Batch extraction output invalid (missing or unknown post ids) | 500 | warning | oui | oui | Missing posts are replayed alone. |
 | `TWR-FCK-040` | Batch extraction contamination detected (canary or foreign figure) | 500 | error | oui | non | The batch is replayed post by post; lower TOWER_FC_BATCH_SIZE if it repeats. |
-| `TWR-FCK-041` | Light check (E5) failed: the group keeps its priority without signal | 500 | warning | oui | oui |  |
-| `TWR-FCK-042` | Promotion not confirmed by the platform (metrics read failed or below threshold) | 500 | info | non | non |  |
-| `TWR-FCK-043` | Narrative not found | 404 | info | non | non |  |
-| `TWR-FCK-044` | Invalid narrative operation (closed narrative, same narrative, unknown groups) | 422 | info | non | non |  |
-| `TWR-FCK-045` | Scheduler held work back: queue at capacity | 500 | info | non | non |  |
-| `TWR-FCK-046` | Not enough reviewed data to fit a model (threshold not reached): nothing produced | 422 | info | non | non | Confidence: 200 reviews for the reduced model, 100 refusals for the full one; E1 distillation: 200 labelled cases. |
-| `TWR-FCK-047` | Calibration model not found | 404 | info | non | non |  |
-| `TWR-FCK-048` | Candidate model not activated: its measurement does not beat the current one | 409 | info | non | non |  |
+| `TWR-FCK-041` | ~~Light check (E5) failed: the group keeps its priority without signal~~ (obsolète) | 500 | warning | oui | oui |  |
+| `TWR-FCK-042` | ~~Promotion not confirmed by the platform (metrics read failed or below threshold)~~ (obsolète) | 500 | info | non | non |  |
+| `TWR-FCK-043` | ~~Narrative not found~~ (obsolète) | 404 | info | non | non |  |
+| `TWR-FCK-044` | ~~Invalid narrative operation (closed narrative, same narrative, unknown groups)~~ (obsolète) | 422 | info | non | non |  |
+| `TWR-FCK-045` | ~~Scheduler held work back: queue at capacity~~ (obsolète) | 500 | info | non | non |  |
+| `TWR-FCK-046` | ~~Not enough reviewed data to fit a model (threshold not reached): nothing produced~~ (obsolète) | 422 | info | non | non | Confidence: 200 reviews for the reduced model, 100 refusals for the full one; E1 distillation: 200 labelled cases. |
+| `TWR-FCK-047` | ~~Calibration model not found~~ (obsolète) | 404 | info | non | non |  |
+| `TWR-FCK-048` | ~~Candidate model not activated: its measurement does not beat the current one~~ (obsolète) | 409 | info | non | non |  |
 | `TWR-FCK-049` | Invalid manual note | 422 | info | non | non | details.field names the field; see docs/fact-check.md (Notes manuelles). |
 | `TWR-FCK-050` | Invalid verdict index bucket (4 lowercase hex characters) or platform | 422 | info | non | non | Bucket = first 4 hex characters of sha256(UTF-8 native id); see docs/extension-api.md. |
 

@@ -43,8 +43,6 @@ async def serve(settings: Settings, stop: asyncio.Event, *, dry_run: bool = Fals
         "incidents": settings.discord_channel_incidents,
         "budget": settings.discord_channel_budget,
         "cases": None if forum_id else settings.discord_channel_cases,
-        "narratives": settings.discord_channel_narratives
-        or (None if forum_id else settings.discord_channel_cases),
         "admin": settings.discord_channel_admin,
     }
 
@@ -143,7 +141,6 @@ def _build_client(
         cursor_name=settings.intercom_cursor_name,
         locale=default_locale,
         send_draft=send_draft,
-        alert_role_id=settings.discord_alert_role_id,
         forum=forum,
     )
     return client

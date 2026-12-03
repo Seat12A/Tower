@@ -14,6 +14,7 @@ from tower.core.domain.cases import (
     CaseKind,
     CaseStatus,
     check_transition,
+    ensure_creatable,
     parse_publication_url,
 )
 from tower.core.domain.errors import Conflict, InvalidInput, NotFound
@@ -53,6 +54,7 @@ async def open_case(
     reason: str | None = None,
 ) -> Case:
     actor.require(Permission.CASE_CREATE)
+    ensure_creatable(kind)
     if not -100 <= priority <= 100:
         raise InvalidInput("Priority out of range (-100..100)", code=ec.DOS_BAD_PRIORITY)
     case = Case(

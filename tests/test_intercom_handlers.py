@@ -637,22 +637,11 @@ async def test_registry_buttons_and_long_domains() -> None:
     assert (await rh.registry_show(gate, 1, "en", "x")).buttons == ()
 
 
-async def test_level_form_rejects_a_bad_duration() -> None:
-    from tower.intercom.handlers import profiles as ph
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        raise AssertionError("gate must not be called")
-
-    r = await ph.level_set_form(mock_gate(handler), 1, "en", "content", "x:1", "N2", "soon", "r")
-    assert r.accent == "warning" and "hours" in r.text
-
-
 def test_modals_build_with_their_components() -> None:
     import asyncio
 
     from tower.intercom import commands
     from tower.intercom.commands import cases as cd
-    from tower.intercom.commands import profiles as cp
     from tower.intercom.commands import registry as cr
     from tower.intercom.commands import watchlist as cw
 
@@ -663,10 +652,9 @@ def test_modals_build_with_their_components() -> None:
             cw._kit(ctx)[3]("00000000", "en"),
             cd._kit(ctx)[1]("p", "en"),
             cd._kit(ctx)[2]("p", "fr"),
-            cp._kit(ctx)[5]("fr"),
             cr._kit(ctx)[1]("example.org", "en"),
         ]
         return [len(m.children) for m in modals]
 
     counts = asyncio.run(build())
-    assert counts == [5, 5, 1, 2, 5, 3]
+    assert counts == [5, 5, 1, 2, 3]

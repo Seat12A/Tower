@@ -10,14 +10,14 @@ from typing import Any
 FC_FAST = "fc-fast"
 FC_DEEP = "fc-deep"
 FC_BULK = "fc-bulk"
-# Fast lane: N3/N4 work and the investigation of a surging narrative jump the queues
+# Fast lane: N3/N4 work (targeted extraction, team requests) jumps the queues
 # (one worker serves several queues in priority order; mass-flow jobs keep priority 0).
 FAST_LANE_PRIORITY = 10
 
 
 def job_priority(level: str | None, flags: Mapping[str, Any] | None = None) -> int:
     """Queue priority of a fact-check job from the level and flags of its work."""
-    if level in ("N3", "N4") or (flags or {}).get("wave"):
+    if level in ("N3", "N4"):
         return FAST_LANE_PRIORITY
     return 0
 
@@ -36,10 +36,6 @@ JOB_INSEE_REFRESH = "factcheck.insee_refresh"
 
 # Lot 5 jobs (queue fc-bulk unless stated)
 JOB_EXTRACT_BATCH = "factcheck.extract_batch"
-JOB_LIGHT_CHECK = "factcheck.light_check"
-JOB_ATTACH_NARRATIVE = "factcheck.attach_narrative"
-JOB_NARRATIVE_TITLE = "factcheck.narrative_title"
-JOB_PROMOTION_CHECK = "factcheck.promotion_check"  # platform read confirming N2 metrics
 
 # Lot 6: service ``atlas`` (dedicated hangar replica, queue ``atlas``)
 ATLAS_QUEUE = "atlas"
@@ -76,13 +72,6 @@ VERDICT_REUSED = "verdict.reused"
 VERDICT_EXPIRED = "verdict.expired"
 REFERENCE_FACT_VALIDATED = "reference_fact.validated"
 VERDICT_BAND_VALIDATED = "verdict_band.validated"
-PROCESSING_PROFILE_ACTIVATED = "processing_profile.activated"
-LEVEL_OVERRIDE_CREATED = "level_override.created"
-# Lot 5
-NARRATIVE_SURGE_DETECTED = "narrative.surge_detected"
-NARRATIVE_SURGE_ENDED = "narrative.surge_ended"
-NARRATIVE_MERGED = "narrative.merged"
-NARRATIVE_SPLIT = "narrative.split"
 # Lot 6
 SOURCE_REGISTRY_CHANGED = "source_registry.changed"
 COUNTRY_REGISTRY_CHANGED = "country_registry.changed"
@@ -106,8 +95,6 @@ ROLE_TRANSLATE = "translate"
 ROLE_PAIR_ARBITER = "pair_arbiter"
 ROLE_EMBED = "embed"
 ROLE_EXTRACT_BATCH = "extract_batch"
-ROLE_LIGHT_CHECK = "light_check"
-ROLE_NARRATIVE_TITLE = "narrative_title"
 """Prompt id = role, except the reinforced roles which reuse ``frame`` and ``judge``."""
 
 PROMPT_OF_ROLE = {
@@ -168,22 +155,6 @@ def extract_batch_key(content_ids: list[int], prompt_version: str) -> str:
 
     digest = hashlib.sha256(",".join(map(str, sorted(content_ids))).encode()).hexdigest()[:16]
     return f"extb:{digest}:{prompt_version}"
-
-
-def light_check_key(group_id: int, profile_version: int) -> str:
-    return f"light:{group_id}:{profile_version}"
-
-
-def attach_key(group_id: int) -> str:
-    return f"narr:{group_id}"
-
-
-def title_key(narrative_id: int) -> str:
-    return f"title:{narrative_id}"
-
-
-def promotion_key(group_id: int, hour: str) -> str:
-    return f"promo:{group_id}:{hour}"
 
 
 def legi_sync_key(day: str) -> str:

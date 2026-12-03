@@ -15,7 +15,6 @@ from tower.core.domain.security import Actor, Permission
 from tower.core.models.badges import BadgeAffiliation, BadgeOrgKey, BadgeReport, BadgeRequest
 from tower.core.models.cases import Case
 from tower.core.models.factcheck import Claim, ClaimGroup, Verdict
-from tower.core.models.factcheck_v2 import Narrative
 
 __all__ = ["KINDS", "resolve_id"]
 
@@ -23,7 +22,6 @@ KINDS: dict[str, Any] = {
     "case": Case,
     "group": ClaimGroup,
     "claim": Claim,
-    "narrative": Narrative,
     "draft": Verdict,
     "affiliation": BadgeAffiliation,
     "badge_request": BadgeRequest,

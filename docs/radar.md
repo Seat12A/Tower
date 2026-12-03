@@ -2,7 +2,7 @@
 
 Le radar lit les nouveaux posts des comptes de la liste de suivi par l'**API officielle**
 de la plateforme et les donne à l'ingestion générique (source `radar`). Il ne publie
-rien et ne fait aucun scraping. Seul X est branché ; rien n'est propre à X hors de
+rien et ne fait aucun scraping. Les posts ingérés des comptes suivis sont ensuite extraits et regroupés par le service `factcheck` ; aucune enquête n'est lancée automatiquement (voir [fact-check.md](fact-check.md)). Seul X est branché ; rien n'est propre à X hors de
 l'adaptateur (`core/adapters/x_client.py`) et du choix du client par plateforme.
 
 **Service hangar `radar`**, et non processus dédié : un processus de plus coûte environ

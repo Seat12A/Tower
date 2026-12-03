@@ -121,6 +121,8 @@ async def request_investigation(
         flags=dict(flags or {}),
     )
     session.add(investigation)
+    if group.state == ClaimGroupState.DORMANT.value:
+        group.state = ClaimGroupState.QUEUED.value  # woken up by an explicit request
     await session.flush()
     await publish(
         session,
@@ -335,27 +337,10 @@ async def _after_join(
     claim: Claim,
     content: ContentItem,
     level: str,
-    requested_by: str,
     profile: Profile | None,
-    flags: Mapping[str, Any],
-    language_not_processed: bool,
-    record: ExtractionRecord,
-    investigate: bool = True,
 ) -> None:
     """What happens to a claim that joined ``group`` (every member is covered by the
-    group verdict: joining is direct reuse)."""
-    if level == "N4":
-        investigation = await promote_to_n4(
-            session,
-            actor,
-            group=group,
-            content=content,
-            requested_by=requested_by,
-            language_not_processed=language_not_processed,
-        )
-        if investigation is not None:
-            record.investigation_ids.append(investigation.id)
-        return
+    group verdict: joining is direct reuse). Never requests an investigation."""
     verdict = (
         await session.get(Verdict, group.active_verdict_id)
         if group.active_verdict_id is not None
@@ -390,22 +375,6 @@ async def _after_join(
             actor=actor.label,
         )
         return
-    if not investigate:
-        return
-    if await _has_open_work(session, group):
-        return
-    if ClaimType(claim.claim_type) in UNVERIFIABLE_CLAIM_TYPES:
-        return
-    investigation = await request_investigation(
-        session,
-        actor,
-        group=group,
-        content=content,
-        level=level,
-        requested_by=requested_by,
-        flags=flags,
-    )
-    record.investigation_ids.append(investigation.id)
 
 
 async def _try_band_inheritance(
@@ -485,12 +454,10 @@ async def record_extraction(
     prompt_version: str,
     thread_context: str | None,
     absence_reason: str | None = None,
-    language_not_processed: bool = False,
     matches: Sequence[MatchDecision] | None = None,
     post_date: date | None = None,
     profile: Profile | None = None,
     current_period_days: int = 31,
-    investigate: bool = True,
     extraction_status: ExtractionStatus | None = ExtractionStatus.EXTRACTED,
     batch_id: int | None = None,
     position: int | None = None,
@@ -504,8 +471,9 @@ async def record_extraction(
     nothing when work is under way), or creates a group that may inherit a verdict
     through a validated value band.
 
-    ``investigate=False`` (N1 mass flow): new groups are ``dormant`` and no investigation is
-    requested (the scheduler decides); joins and verdict reuse are unchanged.
+    This never requests an investigation: new groups are ``dormant`` (an investigation only
+    runs on explicit team request, see ``promote_for_request``); joins and verdict reuse
+    are unchanged.
 
     ``extraction_status`` (default ``extracted``; ``None`` writes nothing) upserts the
     ``content_extractions`` row of the content: ``no_claim`` when no claim was kept.
@@ -526,8 +494,6 @@ async def record_extraction(
     if post_date is None and content.created_at_platform is not None:
         post_date = content.created_at_platform.date()
 
-    base_flags: dict[str, Any] = {"language_not_processed": True} if language_not_processed else {}
-    new_state = ClaimGroupState.QUEUED if investigate else ClaimGroupState.DORMANT
     claim_rows: list[Claim] = []
     group_rows: list[ClaimGroup] = []
     created_in_call: list[tuple[NormalizedSignature, Claim, ClaimGroup]] = []
@@ -582,7 +548,7 @@ async def record_extraction(
                 public_id=uuid.uuid4(),
                 representative_claim_id=claim.id,
                 level=level,
-                state=new_state.value,
+                state=ClaimGroupState.DORMANT.value,
                 reach=_impressions(content),
             )
             session.add(group)
@@ -590,17 +556,6 @@ async def record_extraction(
             session.add(ClaimGroupMember(group_id=group.id, claim_id=claim.id))
             group_rows.append(group)
             record.group_ids.append(group.id)
-            if investigate and ClaimType(claim.claim_type) not in UNVERIFIABLE_CLAIM_TYPES:
-                investigation = await request_investigation(
-                    session,
-                    actor,
-                    group=group,
-                    content=content,
-                    level=level,
-                    requested_by=requested_by,
-                    flags=base_flags,
-                )
-                record.investigation_ids.append(investigation.id)
             continue
 
         # ---- E3 decision: join a live group whose signature still matches, else new.
@@ -668,12 +623,7 @@ async def record_extraction(
                 claim=claim,
                 content=content,
                 level=level,
-                requested_by=requested_by,
                 profile=profile,
-                flags=base_flags,
-                language_not_processed=language_not_processed,
-                record=record,
-                investigate=investigate,
             )
             group_rows.append(joined)
             record.group_ids.append(joined.id)
@@ -683,7 +633,7 @@ async def record_extraction(
             public_id=uuid.uuid4(),
             representative_claim_id=claim.id,
             level=level,
-            state=new_state.value,
+            state=ClaimGroupState.DORMANT.value,
             reach=_impressions(content),
             representative_embedding=(
                 list(decision.embedding_pivot or decision.embedding or ()) or None
@@ -761,24 +711,6 @@ async def record_extraction(
             profile=profile,
         ):
             continue
-        if investigate and ClaimType(claim.claim_type) not in UNVERIFIABLE_CLAIM_TYPES:
-            flags = dict(base_flags)
-            if decision.outdated:
-                flags["outdated"] = True
-            if fact_public is not None:
-                flags["reference_fact_id"] = str(fact_public)
-            if decision.external_factchecks:
-                flags["external_factchecks"] = [dict(e) for e in decision.external_factchecks]
-            investigation = await request_investigation(
-                session,
-                actor,
-                group=group,
-                content=content,
-                level=level,
-                requested_by=requested_by,
-                flags=flags,
-            )
-            record.investigation_ids.append(investigation.id)
 
     await publish(
         session,
@@ -829,6 +761,13 @@ async def mark_extraction(
     )
 
 
+def _request_flags(flags: Mapping[str, Any] | None, language_not_processed: bool) -> dict[str, Any]:
+    out = dict(flags or {})
+    if language_not_processed:
+        out["language_not_processed"] = True
+    return out
+
+
 async def promote_to_n4(
     session: AsyncSession,
     actor: Actor,
@@ -837,6 +776,7 @@ async def promote_to_n4(
     content: ContentItem,
     requested_by: str,
     language_not_processed: bool = False,
+    flags: Mapping[str, Any] | None = None,
 ) -> Investigation | None:
     """Group → level N4. Starts a reinforced investigation unless the group already has
     an N4 one that did not fail. Returns the new investigation, if any."""
@@ -866,7 +806,7 @@ async def promote_to_n4(
         content=content,
         level="N4",
         requested_by=requested_by,
-        flags={"language_not_processed": True} if language_not_processed else None,
+        flags=_request_flags(flags, language_not_processed),
     )
 
 
@@ -879,6 +819,7 @@ async def promote_for_request(
     level: str,
     requested_by: str,
     language_not_processed: bool = False,
+    flags: Mapping[str, Any] | None = None,
 ) -> Investigation | None:
     """A team request on content already extracted (``TOWER_FC_REQUEST_LEVEL``). N4: see
     ``promote_to_n4``. N3: the group rises to N3 (never lowers) and a standard
@@ -892,6 +833,7 @@ async def promote_for_request(
             content=content,
             requested_by=requested_by,
             language_not_processed=language_not_processed,
+            flags=flags,
         )
     actor.require(Permission.FACTCHECK_REQUEST)
     await raise_group_level(session, actor, group, level, reason="team request")
@@ -920,5 +862,5 @@ async def promote_for_request(
         content=content,
         level=group.level if group.level == "N4" else level,
         requested_by=requested_by,
-        flags={"language_not_processed": True} if language_not_processed else None,
+        flags=_request_flags(flags, language_not_processed),
     )

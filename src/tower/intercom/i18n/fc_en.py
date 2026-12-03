@@ -149,63 +149,6 @@ MESSAGES: dict[str, str] = {
     "band.detail.band": "Band",
     "band.detail.side": "Side",
     "band.detail.veracity": "Verdict",
-    # --- narratives and waves ----------------------------------------------------------
-    "narrative.list.title": "Narratives",
-    "narrative.list.empty": "No narrative.",
-    "narrative.list.line": (
-        "`{short_id}` {state} · {title} · {groups} group(s) · {share}% · {accounts} accounts"
-    ),
-    "narrative.list.open": "Open a narrative...",
-    "narrative.list.open.label": "Open a narrative",
-    "narrative.show.title": "Narrative",
-    "narrative.show.stats": "{share} of the flow, {accounts} accounts, {platforms} platform(s)",
-    "narrative.show.group": (
-        "`{group_id}` {level} · verdict {verdict} · signal {signal} · reach {reach}"
-    ),
-    "narrative.show.event": "Journal: {kind} by {actor} on {when}",
-    "narrative.detail.id": "Narrative",
-    "narrative.detail.state": "State",
-    "narrative.detail.title_status": "Title",
-    "narrative.detail.last_hour": "Last hour",
-    "narrative.detail.representative": "Representative group",
-    "narrative.detail.previous": "Resurgence of",
-    "narrative.detail.share": "Share of the flow",
-    "narrative.detail.accounts": "Accounts",
-    "narrative.detail.platforms": "Platforms",
-    "narrative.detail.groups": "Groups",
-    "narrative.detail.duration": "Duration",
-    "narrative.detail.posts": "Posts",
-    "narrative.detail.cost": "LLM cost",
-    "narrative.detail.first_draft": "First draft",
-    "narrative.button.open": "Show the narrative",
-    "narrative.button.show": "Show the narrative",
-    "narrative.button.refresh": "Refresh",
-    "narrative.button.titleok": "Validate title",
-    "narrative.button.title": "Edit title",
-    "narrative.button.merge": "Merge",
-    "narrative.button.split": "Split",
-    "narrative.modal.merge.title": "Merge a narrative into this one",
-    "narrative.modal.source": "Narrative id to absorb",
-    "narrative.modal.source.hint": (
-        "The id of the narrative that will be absorbed: full, or its first 6+ characters."
-    ),
-    "narrative.modal.split.title": "Split groups off this narrative",
-    "narrative.modal.groups": "Group ids",
-    "narrative.modal.groups.hint": (
-        "Comma separated, full or short ids; they move to a new narrative."
-    ),
-    "narrative.modal.title.title": "Narrative title",
-    "narrative.modal.title": "Corrected title",
-    "narrative.modal.title.hint": "Leave empty to validate the proposed title.",
-    "narrative.merged.title": "Narratives merged",
-    "narrative.merged": "The groups of the absorbed narrative now belong to the target narrative.",
-    "narrative.split.title": "Narrative split",
-    "narrative.split": "The groups moved to a new narrative.",
-    "narrative.title.title": "Title saved",
-    "notify.narrative.surge.title": "Narrative wave",
-    "notify.narrative.alert.title": "Wave alert",
-    "notify.narrative.alert.footer": "The team is needed.",
-    "notify.narrative.ended.title": "Wave over",
     # --- notifications -----------------------------------------------------------------
     "notify.title.incident.opened": "Incident opened",
     "notify.title.incident.reopened": "Incident reopened",
@@ -259,7 +202,6 @@ MESSAGES: dict[str, str] = {
     "forum.footer.case": "Case `{id}`",
     "forum.footer.draft": "Draft `{id}`",
     "forum.footer.group": "Group `{id}`",
-    "forum.footer.narrative": "Narrative `{id}`",
     "forum.section.evidence": "Evidence",
     "forum.section.checks": "Gaps & checks",
     "forum.section.warnings": "Quality warnings",
@@ -285,7 +227,6 @@ MESSAGES: dict[str, str] = {
     "forum.activity.transitioned": "{who} moved the case to {status}",
     "forum.activity.reason": "reason: {reason}",
     "forum.activity.awaiting_editor": "awaiting an editor",
-    "forum.no_narrative": "This draft has no narrative.",
     "forum.guide.title": "How to review",
     "forum.guide.body": (
         "One post = one case. The first message of a post is its only control panel: "
@@ -293,13 +234,13 @@ MESSAGES: dict[str, str] = {
         "actions** menu for everything else. The thread keeps the essentials, always in "
         "this order: **Evidence** (assertions with their sources), **Gaps & checks**, "
         "**Quality warnings**, **Context**, then one line per action taken. Long details "
-        "(quotes, group, narrative, signals) are behind the buttons under each section: "
+        "(quotes, group, facts) are behind the buttons under each section: "
         "only you see them. Discuss the case in the thread."
     ),
     "forum.guide.tags": (
         "**Tags** (set by the bot, use them as filters): one status, the proposed "
         "verdict, the level (N1 to N4) and up to two signals: *Needs attention* (warnings"
-        " or objection), *Wave* (narrative in a wave), *Post deleted*."
+        " or objection), *Post deleted*."
     ),
     "forum.tag.status.to_review": "To review",
     "forum.tag.status.endorsed": "Endorsed",
@@ -317,14 +258,9 @@ MESSAGES: dict[str, str] = {
     "forum.tag.level.N3": "N3",
     "forum.tag.level.N4": "N4",
     "forum.tag.signal.attention": "Needs attention",
-    "forum.tag.signal.wave": "Wave",
     "forum.tag.signal.post_deleted": "Post deleted",
     "forum.context.group": (
         "**Group** `{id}` · {members} claim(s) · {others} other post(s) · {platforms}"
-    ),
-    "forum.context.narrative": "**Narrative** {title} · {state}",
-    "forum.context.signals": (
-        "{count} coordination signal(s), informative only (never a verdict input)"
     ),
     "forum.context.fact": "**Reference fact** available",
     "forum.context.fact_outdated": "**Reference fact** available · the claimed value is outdated",

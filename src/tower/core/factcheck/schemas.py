@@ -20,7 +20,6 @@ from tower.core.domain.factcheck.values import (
     ContextNeed,
     ContextType,
     EntityRole,
-    LightSignal,
     ObjectionDirection,
     ObjectionType,
     Polarity,
@@ -39,8 +38,6 @@ __all__ = [
     "JudgeAssertion",
     "JudgeCitation",
     "JudgeOutput",
-    "LightCheckOutput",
-    "NarrativeTitleOutput",
     "ObjectionOutput",
     "PairArbiterOutput",
     "PassageOrigin",
@@ -342,23 +339,3 @@ class ExtractBatchOutput(_Out):
     id is replayed alone, an unknown id is ignored)."""
 
     posts: Annotated[list[ExtractOutput], _max_items(12)]
-
-
-# ------------------------------------------------------------------- E5 light check
-
-
-class LightCheckOutput(_Out):
-    signal: LightSignal
-    explanation: Line
-    """One English sentence for the scheduler logs and the team (never published)."""
-    evidence_ids: Annotated[list[Short], _max_items(6)]
-    """Identifiers of the evidence items the signal rests on (copied from the input)."""
-
-
-# -------------------------------------------------------------- narrative titles
-
-
-class NarrativeTitleOutput(_Out):
-    title_fr: Annotated[str, _max_len(120)]
-    """Short neutral title in French (the team's language)."""
-    title_en: Annotated[str, _max_len(120)]

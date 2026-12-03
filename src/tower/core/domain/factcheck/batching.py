@@ -1,7 +1,7 @@
 """E2 micro-batches (lot 5): composition rules, readiness, canary and solo audit.
 
 Pure: standard library only. A batch mixes posts that cannot contaminate each other: no
-two similar posts, no two posts of one narrative. When in doubt a post goes alone.
+two similar posts. When in doubt a post goes alone.
 """
 
 from __future__ import annotations
@@ -88,7 +88,6 @@ class BatchCandidate:
     content_id: int
     tokens: int
     vector: Sequence[float] | None
-    narrative_id: int | None = None
     solo: bool = False
 
 
@@ -109,7 +108,7 @@ def compose(
 
     Each candidate joins the first open batch where it fits: fewer than ``size`` posts
     (never more than 12), token total within ``max_tokens``, no post with cosine above
-    ``dissimilarity`` and no post of the same narrative. ``solo`` candidates, posts above
+    ``dissimilarity``. ``solo`` candidates, posts above
     ``max_tokens`` and posts without a vector go alone. Deterministic.
     """
     cap = max(1, min(size, BATCH_HARD_CAP))
@@ -125,11 +124,7 @@ def compose(
         for i, batch in enumerate(batches):
             if len(batch) >= cap or totals[i] + cand.tokens > max_tokens:
                 continue
-            if any(
-                _similar(cand, other, dissimilarity)
-                or (cand.narrative_id is not None and cand.narrative_id == other.narrative_id)
-                for other in batch
-            ):
+            if any(_similar(cand, other, dissimilarity) for other in batch):
                 continue
             batch.append(cand)
             totals[i] += cand.tokens

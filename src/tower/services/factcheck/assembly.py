@@ -13,7 +13,6 @@ from tower.core.config import Settings
 from tower.core.db.database import Database
 from tower.core.domain import error_codes as ec
 from tower.core.domain.factcheck.confidence import (
-    Coefficients,
     ConfidenceBand,
     band,
     compute_confidence,
@@ -23,7 +22,6 @@ from tower.core.domain.text import content_hash, normalize
 from tower.core.errors import capture
 from tower.core.factcheck import names, runtime
 from tower.core.factcheck.signals import stored_signals
-from tower.core.models.atlas import ConfidenceModel
 from tower.core.models.factcheck import Investigation, Verdict
 from tower.core.ports.platforms import ContentItem as PlatformItem
 from tower.core.ports.platforms import PlatformError, PlatformNotConfigured, UnsupportedOperation
@@ -76,15 +74,9 @@ async def final_confidence(
     claim_type: str,
 ) -> tuple[float, ConfidenceBand]:
     """Confidence of the draft from its valid citations and the stored flags (E10).
-    An active recalibrated model (``confidence_models``, lot 6) replaces the configured
-    coefficients; the thresholds and the cap stay those of the settings."""
+    Static coefficients and thresholds come from the settings."""
     signals = await stored_signals(session, verdict, investigation, claim_type)
     coefficients, thresholds = runtime.confidence_settings(settings)
-    active = await session.scalar(
-        select(ConfidenceModel.coefficients).where(ConfidenceModel.active.is_(True))
-    )
-    if active:
-        coefficients = Coefficients().with_overrides(active)
     confidence = compute_confidence(signals, coefficients, thresholds)
     return confidence, band(confidence, thresholds)
 

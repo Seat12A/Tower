@@ -23,7 +23,6 @@ from typing import Any
 
 from tower.core.config import Settings
 from tower.core.domain.errors import InvalidInput
-from tower.core.domain.factcheck.calibration import expected_calibration_error
 from tower.core.domain.factcheck.profiles import Profile
 from tower.core.domain.factcheck.values import (
     Band,
@@ -136,6 +135,23 @@ class CaseResult:
 
 
 # ----------------------------------------------------------------------------- parsing
+
+
+def expected_calibration_error(
+    pairs: Sequence[tuple[float, int]], *, bins: int = 10
+) -> float | None:
+    """ECE over equal-width bins (``None`` without pairs)."""
+    if not pairs:
+        return None
+    totals = [[0, 0.0, 0] for _ in range(bins)]
+    for p, y in pairs:
+        b = min(int(p * bins), bins - 1)
+        totals[b][0] += 1
+        totals[b][1] += p
+        totals[b][2] += y
+    n = len(pairs)
+    ece = sum(count / n * abs(psum / count - ysum / count) for count, psum, ysum in totals if count)
+    return round(ece, 4)
 
 
 def _fail(line_no: int, field_name: str, message: str) -> InvalidInput:
@@ -908,10 +924,9 @@ async def run_command(
         llm = runtime.get_llm(settings, db)
         atlas = await runtime.get_atlas(settings, db)
         embedder = runtime.get_embedder(settings, db)
-        from tower.core.factcheck.profiles import active_profile
+        from tower.core.factcheck.profiles import default_profile
 
-        async with db.session() as session:
-            profile = await active_profile(session, settings)
+        profile = default_profile(settings)
         run = await run_eval(
             llm,
             atlas,

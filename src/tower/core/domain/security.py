@@ -37,9 +37,9 @@ class Permission(StrEnum):
     GROUPS_MANAGE = "claim_groups:manage"  # merge, split (lot 4)
     FACTS_WRITE = "reference_facts:write"  # create a reference fact
     FACTS_VALIDATE = "reference_facts:validate"  # validate facts and value bands
-    PROFILES_READ = "profiles:read"
-    PROFILES_MANAGE = "profiles:manage"  # activate, roll back (admin only)
-    LEVELS_OVERRIDE = "levels:override"
+    PROFILES_READ = "profiles:read"  # DEPRECATED (processing profiles removed)
+    PROFILES_MANAGE = "profiles:manage"  # DEPRECATED
+    LEVELS_OVERRIDE = "levels:override"  # DEPRECATED (level overrides removed)
     REGISTRY_READ = "registry:read"  # reliability and country registries (lot 6)
     REGISTRY_WRITE = "registry:write"  # edit them (editors)
     BADGES_READ_PUBLIC = "badges:read_public"  # badge lookup (extension, website)
@@ -64,6 +64,12 @@ class ActorKind(StrEnum):
     ANONYMOUS = "anonymous"  # public website
 
 
+DEPRECATED_PERMISSIONS = frozenset(
+    {Permission.PROFILES_READ, Permission.PROFILES_MANAGE, Permission.LEVELS_OVERRIDE}
+)
+"""Kept in the enum so stored grants still parse; no longer used by any code and removed
+from the default role grants."""
+
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.REVIEWER: frozenset(
         {
@@ -73,7 +79,6 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.CASE_REVIEW,
             Permission.WATCHLIST_READ,
             Permission.FACTS_WRITE,
-            Permission.PROFILES_READ,
             Permission.REGISTRY_READ,
             Permission.BADGES_READ,
         }
@@ -93,15 +98,13 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.GROUPS_MANAGE,
             Permission.FACTS_WRITE,
             Permission.FACTS_VALIDATE,
-            Permission.PROFILES_READ,
-            Permission.LEVELS_OVERRIDE,
             Permission.REGISTRY_READ,
             Permission.REGISTRY_WRITE,
             Permission.BADGES_READ,
             Permission.BADGES_MANAGE,
         }
     ),
-    Role.ADMIN: frozenset(Permission),
+    Role.ADMIN: frozenset(Permission) - DEPRECATED_PERMISSIONS,
 }
 
 PUBLIC_PERMISSIONS = frozenset(
@@ -123,7 +126,9 @@ NOT_GRANTABLE = frozenset(
     }
 )
 """Permissions that belong to the service or the public, never to a member."""
-GRANTABLE_PERMISSIONS: frozenset[Permission] = frozenset(Permission) - NOT_GRANTABLE
+GRANTABLE_PERMISSIONS: frozenset[Permission] = (
+    frozenset(Permission) - NOT_GRANTABLE - DEPRECATED_PERMISSIONS
+)
 """Permissions that can be granted individually to a ranked team member."""
 
 

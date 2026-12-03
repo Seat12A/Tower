@@ -23,11 +23,9 @@ MODULES = (
     "cases",
     "incidents",
     "usage",
-    "profiles",
     "registry",
     "badges",
     "factcheck",
-    "narratives",
     "drafts",
 )
 """Order of registration (also the order of the sections of ``/help``)."""

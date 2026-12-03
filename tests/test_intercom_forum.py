@@ -26,12 +26,6 @@ def full_view(**overrides: Any) -> dict[str, Any]:
     view = make_view(
         case={"id": CASE, "status": "received", "discord_thread_id": None},
         group={"id": "8ab7ea0e-b743-485d-8d60-3acfcf7df3c0", "members": 1},
-        narrative={
-            "id": "2024338f-5f51-43a1-895f-4b5e9f5cb48b",
-            "title": None,
-            "state": "active",
-            "groups": 1,
-        },
         rationale=[
             {"assertion": "First", "citations": [cite, dict(cite, label="P5")]},
             {"assertion": "Second", "citations": [dict(cite, label="P3")]},
@@ -75,12 +69,8 @@ def test_post_of_a_pending_draft() -> None:
     assert f"t12a:fc:more:{DRAFT}" in custom_ids(s)
 
 
-def test_post_title_is_the_id_and_a_few_topic_words() -> None:
-    titled = full_view(
-        narrative={"id": "n", "title": "Child trafficking in shipping containers", "state": "watch"}
-    )
-    assert fr.draft_post(titled).name == f"Case {CASE[:8]} · Child trafficking in"
-    assert len(fr.draft_post(titled).name) <= fr.NAME_MAX
+def test_post_title_is_the_case_id_only() -> None:
+    assert fr.draft_post(full_view()).name == f"Case {CASE[:8]}"
 
 
 @pytest.mark.parametrize(
@@ -112,13 +102,11 @@ def test_post_follows_the_case(
     assert_persistent(post.starter)
 
 
-def test_wave_and_deleted_post_signals_are_capped_at_five_tags() -> None:
-    view = full_view(
-        narrative={"id": "n", "state": "alert", "groups": 3}, flags={"post_deleted": True}
-    )
+def test_attention_and_deleted_post_signals_are_capped_at_five_tags() -> None:
+    view = full_view(flags={"post_deleted": True})
     post = fr.draft_post(view)
-    assert len(post.tags) == fr.MAX_TAGS
-    assert "signal.attention" in post.tags and "signal.wave" in post.tags
+    assert len(post.tags) <= fr.MAX_TAGS
+    assert "signal.attention" in post.tags and "signal.post_deleted" in post.tags
 
 
 def test_french_claim_is_tagged() -> None:
@@ -139,7 +127,7 @@ def test_sections_are_ordered_and_sources_listed_once() -> None:
     assert [b.label for b in cards[0].buttons] == ["Show quotes"]
     assert not cards[1].buttons and not cards[2].buttons
     context = cards[3]
-    assert "8ab7ea0e" in context.body and "**Narrative**" in context.body
+    assert "8ab7ea0e" in context.body and "Narrative" not in context.body
     assert [b.label for b in context.buttons] == ["Show details"]
     assert all(not c.ephemeral for c in cards)
     for card in cards:
