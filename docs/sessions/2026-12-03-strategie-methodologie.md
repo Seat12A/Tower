@@ -99,6 +99,5 @@ Questions posées à Jules :
 5. Portée de `ops:execute` (console limitée recommandée, exécution arbitraire laissée à
    Railway).
 
-Ensuite : session 1 de `docs/plan-refonte.md` (simplification). Avant cela : valider la
-méthodologie, écrire la stratégie et la page MCP, reporter les
-décisions, puis planifier la simplification du code.
+Ensuite : faire valider la méthodologie par Jules, puis lancer la session 1 de
+`docs/plan-refonte.md` (simplification).
