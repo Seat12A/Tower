@@ -156,7 +156,8 @@ la fois, il n'y a jamais de conflit à arbitrer.
   Ce sont des **permissions sensibles** : signalées comme telles dans l'interface (comme
   « Administrateur » sur Discord), chaque usage est journalisé et notifié aux
   propriétaires, et elles se refusent comme les autres (« Refusée »).
-- **Pas de contournement de l'anti-escalade, sauf pour les propriétaires** (proposé) :
+- **Pas de contournement de l'anti-escalade, sauf pour les propriétaires** (validé par
+  Jules le 2026-12-03) :
   une permission qui permettrait de donner ce qu'on n'a pas, combinée à
   `permissions:manage_self`, équivaudrait à tout pouvoir. Ce pouvoir reste celui des
   propriétaires. Pour la même raison, pas de permission « Administrateur » qui ignorerait
