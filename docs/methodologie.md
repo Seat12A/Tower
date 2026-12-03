@@ -10,7 +10,8 @@
 
 1. On vérifie des **affirmations**, jamais des personnes ni des intentions.
 2. Le verdict suit les **preuves**, pas le consensus, pas le vote, pas l'équilibre.
-3. La **même exigence de preuve** vaut pour confirmer et pour infirmer.
+3. On instruit **à charge et à décharge**, avec la même exigence de preuve pour
+   confirmer et pour infirmer.
 4. Ce qui la rendrait vraie ou fausse est **décidé avant** de chercher.
 5. Une note juste peut quand même être **orientée** : elle passe un contrôle
    d'orientation avant publication (section 6).
@@ -41,14 +42,21 @@ donné une image fausse de l'état de la science. Le bon critère est celui du *
 dû** (due weight) des règles d'impartialité britanniques : chaque élément reçoit une
 place proportionnée à ses preuves, ni plus ni moins.
 
-### La symétrie d'exigence
+### Instruire à charge et à décharge
 
-Le biais le plus discret n'est pas dans le verdict mais dans **l'effort** : chercher
-plus fort quand on soupçonne déjà une affirmation d'être fausse, se contenter d'une
-source quand elle confirme ce qu'on pense. Règle : le seuil de preuve pour « Exact » est
-le même que pour « Faux », et la recherche se fait **dans les deux sens** (section 3,
-étape 4). Ce biais existe aussi chez les modèles d'IA, qui produisent plus volontiers
-des recherches pour réfuter que pour confirmer ([factcheck/biais.md](factcheck/biais.md)).
+C'est l'obligation du juge d'instruction en France (article 81 du code de procédure
+pénale) : chercher avec le même soin ce qui accuse et ce qui disculpe. On l'applique
+tel quel. Le biais le plus discret n'est pas dans le verdict mais dans **l'effort** :
+chercher plus fort quand on soupçonne déjà une affirmation d'être fausse, se contenter
+d'une source quand elle confirme ce qu'on pense. Règles :
+
+- le seuil de preuve pour « Exact » est le même que pour « Faux » ;
+- le dossier contient **une instruction à charge et une instruction à décharge**, toutes
+  deux écrites (section 3, étape 4). Un dossier sans éléments à décharge cherchés n'est
+  pas relu, il est renvoyé.
+
+Ce biais existe aussi chez les modèles d'IA, qui produisent plus volontiers des
+recherches pour réfuter que pour confirmer ([factcheck/biais.md](factcheck/biais.md)).
 
 ### Le silence n'est pas une validation
 
@@ -120,17 +128,31 @@ préinscription en science : on ne peut plus déplacer les poteaux après avoir 
 résultats. Si ces conditions sont impossibles à écrire, l'affirmation n'est
 probablement pas vérifiable (retour à la section 2).
 
+Les étapes 1 et 2 se font **avant** de lire les réactions au post, les autres
+fact-checks et les conclusions des contributeurs, pour ne pas s'y ancrer (démasquage
+séquentiel, section 11). On peut changer d'avis ensuite, mais le changement est noté.
+
 ### Étape 3 : remonter à l'origine
 
 Trouver la première apparition de l'affirmation et la **source primaire** : la série
 statistique, le texte de loi, la vidéo complète, le rapport original, la déclaration
 intégrale. Un article qui cite un rapport n'est pas le rapport.
 
-### Étape 4 : chercher dans les deux sens
+### Étape 4 : instruire à charge et à décharge
 
-Une série de recherches pour **confirmer**, une série pour **infirmer**. Les deux sont
-notées dans le dossier. Une recherche à sens unique est un défaut de méthode,
-signalé à la relecture.
+1. **Lister les hypothèses**, pas seulement celle qu'on soupçonne : l'affirmation est
+   exacte ; elle est fausse ; elle est exacte mais trompeuse ; elle repose sur une
+   confusion de bonne foi (mauvais chiffre, mauvaise période, homonyme). C'est la méthode
+   des hypothèses concurrentes des analystes du renseignement (section 11).
+2. **Chercher à charge** (ce qui la rend fausse) et **à décharge** (ce qui la rend
+   vraie), avec le même soin. Les deux séries de recherches et leurs résultats sont
+   notées dans le dossier.
+3. **Chercher les preuves qui départagent.** Un élément compatible avec toutes les
+   hypothèses ne prouve rien, même s'il « va dans le sens » de notre intuition. Ce qui
+   compte, c'est ce qui élimine une hypothèse.
+4. **Noter son intuition de départ** en une ligne, avant de chercher. Si le verdict final
+   est presque toujours l'intuition de départ, c'est un signal de vision tunnel, mesuré
+   à l'échelle de l'équipe.
 
 ### Étape 5 : peser les sources
 
@@ -279,7 +301,10 @@ vérifie.
 
 Le test 6 est le plus important, et il est **écrit** : le relecteur formule l'objection
 noir sur blanc dans le dossier, il ne se contente pas de « je ne vois pas de
-problème ». C'est le principe de l'avocat du diable, rendu obligatoire.
+problème ». C'est le principe de l'avocat du diable, rendu obligatoire. Ce n'est pas un
+détail de forme : demander explicitement d'examiner la possibilité inverse corrige
+mieux les jugements biaisés que de demander d'« être juste et impartial » (Lord, Lepper
+et Preston, 1984).
 
 ### Le poids dû, pas l'égalité
 
@@ -370,6 +395,46 @@ registre public des faits établis, avec ses critères et ses sources.
 
 ---
 
+## 11. Ce que font les professionnels de l'enquête
+
+Magistrats, enquêteurs, analystes du renseignement, experts de police scientifique et
+journalistes d'enquête ont tous le même problème que nous : arriver à une conclusion
+juste malgré leurs propres biais. Leur leçon commune est contre-intuitive : **la bonne
+volonté ne suffit pas.** Savoir qu'on a des biais ne les corrige pas ; seules des
+procédures **extérieures et écrites** le font (c'est la conclusion des travaux de Dror
+sur l'expertise judiciaire, reprise en psychiatrie légale en 2025). D'où le parti pris de
+ce document : des étapes obligatoires et des tests écrits, plutôt qu'un appel à
+l'impartialité.
+
+| Métier | Pratique | Ce qu'on en reprend |
+|---|---|---|
+| **Juge d'instruction** | Instruire à charge et à décharge (art. 81 du code de procédure pénale) | Deux instructions écrites dans chaque dossier (étape 4) |
+| **Justice après Outreau** | La commission d'enquête parlementaire de 2006 a fait de la solitude du juge d'instruction une cause centrale du fiasco, et a proposé la **collégialité** et une meilleure **motivation** des décisions | Personne ne publie seul ; chaque verdict est motivé (raisonnement visible dans la fiche) |
+| **Enquêteurs (police britannique)** | Règle « ABC » du College of Policing : *Assume nothing, Believe nothing, Challenge everything* (ne rien supposer, ne rien croire, tout remettre en question), et recherche systématique d'explications alternatives | Liste d'hypothèses obligatoire, y compris l'erreur de bonne foi |
+| **Erreurs judiciaires** | La **vision tunnel** (se fixer sur une hypothèse et filtrer les preuves en conséquence) se retrouve dans presque toutes les condamnations d'innocents étudiées, et l'institution l'aggrave souvent au lieu de la freiner (Findley et Scott, 2006) | Intuition de départ notée et mesurée ; relecteur différent du rédacteur ; un dossier ne se « défend » pas, il se réexamine |
+| **Analystes du renseignement** | **Hypothèses concurrentes** (Heuer, CIA) : tester toutes les hypothèses contre toutes les preuves, chercher à éliminer plutôt qu'à confirmer, privilégier les preuves qui départagent | Étape 4, points 1 et 3 |
+| **Renseignement américain (ICD 203)** | Distinguer les faits, les hypothèses de travail et les jugements ; exprimer l'incertitude avec un **vocabulaire constant** ; dire quels **indicateurs** changeraient l'évaluation | Dans la fiche : « ce qui est établi », « ce que nous en concluons », et **« ce qui changerait ce verdict »** ; vocabulaire d'incertitude fixe (ci-dessous) |
+| **Police scientifique** | **Démasquage séquentiel** (Dror) : l'expert analyse d'abord la trace seule, et ne voit qu'ensuite les informations de contexte qui pourraient l'influencer ; ses changements d'avis après coup sont tracés | Fixer l'affirmation et les conditions de vérité (étapes 1 et 2) **avant** de lire les réactions, les autres fact-checks et les conclusions des contributeurs ; si possible, présenter l'affirmation neutre avant le post et son auteur ; changements d'avis consignés |
+| **Journalisme** | La « discipline de vérification » (Kovach et Rosenstiel) : ne rien ajouter qui n'y était pas, ne jamais tromper le public, être transparent sur ses méthodes et ses motivations, s'appuyer sur son propre travail, rester humble. La Charte de Munich (1971) demande de ne publier que des informations dont l'origine est connue, ou de les assortir de réserves | Règles des notes (section 5), sources primaires, transparence du dossier |
+| **Enquête en sources ouvertes (Bellingcat)** | Méthodes publiées et **reproductibles** : un autre chercheur doit pouvoir refaire le chemin et arriver au même résultat | Test de la fiche : quelqu'un d'extérieur, avec nos liens, peut-il refaire la vérification ? |
+| **Gestion de projet et décision** | **Pré-mortem** (Klein, 2007) : supposer que le projet a déjà échoué et chercher pourquoi ; cela fait remonter des objections que personne n'osait formuler | Avant publication d'un dossier sensible : « dans un mois, cette note est démontée publiquement. Pourquoi ? » |
+
+### Vocabulaire de l'incertitude
+
+Les mêmes mots veulent toujours dire la même chose, dans toutes les notes :
+
+| Terme | Sens |
+|---|---|
+| **établi** | Preuves concordantes et solides, aucune preuve sérieuse contraire |
+| **très probable** | Preuves solides, quelques zones d'ombre qui ne changent pas la conclusion |
+| **probable** | Les preuves penchent nettement d'un côté, sans le trancher |
+| **incertain** | Les preuves sont insuffisantes ou se contredisent |
+
+Jamais de « il semblerait », « selon certains », « des doutes existent » sans dire qui,
+sur quelle base, et avec quel poids.
+
+---
+
 ## Ce que la recherche nous apprend (synthèse)
 
 | Étude | Ce qu'elle montre | Ce qu'on en tire |
@@ -386,6 +451,10 @@ registre public des faits établis, avec ses critères et ses sources.
 | Vallone et al., 1985 | Des partisans opposés voient la même couverture comme hostile à leur camp | Mesurer le processus, pas les plaintes |
 | Debunking Handbook, 2020 ; Ecker et al., 2022 | Consensus de chercheurs sur la façon de corriger ; l'« effet retour » (une correction qui renforce la croyance) est rare | Commencer par le fait, expliquer le mécanisme ; ne pas renoncer à corriger par peur de l'effet retour |
 | Études sur les Community Notes (2025-2026, souvent en prépublication) | Notes lentes, une part des notes affichées perd ensuite son statut, contributeurs concentrés | Validation par les preuves et un éditeur responsable, verdicts stables avec corrections versionnées |
+| Lord, Lepper et Preston, 1984 | Demander d'examiner la possibilité inverse corrige mieux les biais que demander d'être impartial | Test de la meilleure objection, écrit et obligatoire |
+| Findley et Scott, 2006 | La vision tunnel est au cœur des erreurs judiciaires, et les institutions l'aggravent souvent | Intuition de départ mesurée, relecteur distinct |
+| Dror et al., 2015 ; Dror et Kukucka, 2021 | L'ordre dans lequel on reçoit l'information influence la conclusion ; la conscience de ses biais ne suffit pas à les corriger | Fixer l'affirmation avant de lire les avis ; procédures écrites plutôt qu'appel à l'impartialité |
+| Klein, 2007 | Le pré-mortem fait émerger les objections tues | Pré-mortem sur les dossiers sensibles |
 | Code de l'IFCN | Standards du métier : non-partisanerie, transparence des sources, du financement, de la méthode, politique de corrections | Socle minimal ; viser à terme la conformité |
 
 ### Limites de cette synthèse
@@ -396,7 +465,12 @@ registre public des faits établis, avec ses critères et ses sources.
 - La plupart des études portent sur les États-Unis et sur l'anglais. Rien ne garantit
   que les effets soient les mêmes en français ni sur X en 2026.
 - L'application de la distinction demi-vérité / omission pure au fact-checking est notre
-  transposition, pas un résultat de recherche.
+  transposition, pas un résultat de recherche. Il en va de même pour les pratiques de la
+  section 11 : elles ont fait leurs preuves dans leur métier, pas encore dans le nôtre.
+- Le gain chiffré du pré-mortem (environ 30 % de raisons identifiées en plus) vient d'un
+  article de vulgarisation de son auteur ; l'étude d'origine n'a pas été lue.
+- La formulation de la Charte de Munich sur l'origine des informations est citée de
+  mémoire et doit être vérifiée sur le texte officiel avant toute publication.
 
 ### Sources
 
@@ -424,3 +498,19 @@ registre public des faits établis, avec ses critères et ses sources.
   texte de la [règle 10b-5](https://www.law.cornell.edu/cfr/text/17/240.10b-5)
 - Ofcom, [Broadcasting Code, section 5 (due impartiality)](https://www.ofcom.org.uk/tv-radio-and-on-demand/broadcast-codes/broadcast-code/section-five-due-impartiality-accuracy)
 - IFCN, [Code of Principles](https://ifcncodeofprinciples.poynter.org/the-commitments)
+- Code de procédure pénale, article 81 ([Légifrance](https://www.legifrance.gouv.fr/codes/id/LEGIARTI000048442090/2024-09-30)) ;
+  une ordonnance du 19 novembre 2025 réécrit le code, avec une entrée en vigueur prévue
+  en 2029 : la numérotation pourra changer
+- Assemblée nationale, [rapport de la commission d'enquête sur l'affaire d'Outreau](https://www.assemblee-nationale.fr/12/pdf/rap-enq/r3125-t1.pdf) (n° 3125), 2006
+- College of Policing, [Conducting effective investigations](https://www.app.college.police.uk/guidance/conducting-effective-investigations/understanding-process-your-role-and-obligations)
+- Findley et Scott, « [The Multiple Dimensions of Tunnel Vision in Criminal Cases](https://papers.ssrn.com/abstract=911240) », *Wisconsin Law Review*, 2006
+- Heuer, [*Psychology of Intelligence Analysis*](https://www.cia.gov/resources/csi/static/Pyschology-of-Intelligence-Analysis.pdf), chapitre 8, CIA, 1999
+- ODNI, [Intelligence Community Directive 203](https://irp.fas.org/dni/icd/icd-203.pdf), 2015
+- Dror et al., *Journal of Forensic Sciences*, 2015 ([notice](https://www.ojp.gov/ncjrs/virtual-library/abstracts/letter-editor-context-management-toolbox-linear-sequential)) ;
+  Dror et Kukucka, LSU-E, 2021 ([PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC8385162)) ;
+  application à la psychiatrie légale ([JAAPL, 2025](https://jaapl.org/content/53/2/172))
+- Lord, Lepper et Preston, « [Considering the opposite](https://causeweb.org/cause/node/7638) », *JPSP*, 1984
+- Kovach et Rosenstiel, *The Elements of Journalism* ([extrait](https://niemanreports.org/?p=4261))
+- Déclaration des devoirs et des droits des journalistes, Munich, 1971 ([RSF](https://resources.rsf.org/appendix-iii-declaration-of-rights-and-obligations-of-journalists/))
+- Bellingcat, [Editorial Standards & Practices](https://bellingcat.com/about/editorial-standards-practices)
+- Klein, « Performing a Project Premortem », *Harvard Business Review*, 2007 ([synthèse](https://www.Wikipedia.org/wiki/Premortem))

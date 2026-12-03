@@ -28,6 +28,12 @@ traitement du problème de la note exacte mais orientée (une seule facette).
   contrôle d'orientation en six tests (problème de la facette), sélection, participation
   ouverte, trois zones (établi, débattu, valeurs), corrections, synthèse des études et
   leurs limites.
+- Deuxième passe, à la demande de Jules : principe d'instruction **à charge et à
+  décharge** (article 81 du code de procédure pénale) dans les principes et l'étape 4 ;
+  section 11 sur les méthodes des professionnels (juge d'instruction, rapport Outreau,
+  règle ABC de la police britannique, vision tunnel, hypothèses concurrentes, ICD 203,
+  démasquage séquentiel, discipline de vérification, Bellingcat, pré-mortem) et
+  vocabulaire fixe de l'incertitude.
 - `docs/README.md` : page ajoutée au sommaire.
 - Aucun changement de code.
 
