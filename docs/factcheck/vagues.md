@@ -1,5 +1,9 @@
 # Récits et vagues de rumeurs
 
+> **Refonte du 2026-12-03** : la stratégie a changé (l'humain juge, plus de vagues,
+> système simplifié, MCP). Voir [../strategie.md](../strategie.md). Cette page décrit le plan ou le
+> système **existant**, qui sera simplifié.
+
 Une rumeur qui explose ne ressemble pas à un post isolé : ce sont des milliers de
 posts, sur plusieurs plateformes, qui reformulent la même chose avec des variantes
 (chiffres arrondis, image recadrée, traduction, ajout d'une anecdote). Traiter chaque

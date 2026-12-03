@@ -567,3 +567,79 @@ chaque étape, seconde passe du juge) par demande épuiserait le forfait.
 | `TOWER_FC_REQUEST_LEVEL`, `N3` par défaut (`N4` possible) | N3 : profondeur standard (Sonnet), renforcée automatiquement seulement en cas de doute (`TOWER_FC_ESCALATION_THRESHOLD`), plafond de 0,10 $ au lieu de 0,60 $, réutilisation d'un verdict actif permise |
 | Une demande N3 sur un contenu déjà extrait relance une enquête si besoin | Sans cela, une demande sur un post déjà vu par le flux de masse ne produirait rien |
 | Différence de comportement à connaître : en N3, une affirmation jugée non vérifiable ne produit pas de brouillon (en N4, un brouillon « Non vérifiable » allait à l'équipe) | Règle existante du N3, gardée telle quelle |
+
+## Nouvelle stratégie : l'humain juge, l'IA assiste (Jules, 2026-12-03)
+
+Refonte de la stratégie de Seat 12A. Détails : [strategie.md](strategie.md) et
+[methodologie.md](methodologie.md). **Le code n'a pas encore changé.** Ces décisions
+remettent en cause, sur décision de Jules, une partie des décisions antérieures des lots
+3 à 6 (juge automatique, niveaux, vagues) ; celles-ci restent consignées plus haut comme
+historique.
+
+### Décidé par Jules
+
+| Décision | Raison |
+|---|---|
+| Plus de fact-check systématique par de grands modèles : le jugement revient à l'humain ; un grand modèle seulement sur demande ou ponctuellement | Coût trop élevé, même avec des tokens gratuits ; faire payer les utilisateurs est exclu (personne ne paierait, et c'est incompatible avec la posture d'objectivité) |
+| Les petits modèles gardent les tâches automatiques : découpage en affirmations, regroupement, traduction | Peu coûteux et utiles ; le regroupement fait profiter chaque verdict humain à toutes les reprises d'une affirmation |
+| Suppression du système de vagues | Apporte peu |
+| Simplification forte des systèmes (niveaux et réglages actuels jugés incompréhensibles) | Le système doit être compréhensible et utilisable au quotidien |
+| Une méthodologie unique, simple et claire, toujours suivie ; instruction **à charge et à décharge** | Fiabilité et objectivité ; principe repris de l'instruction judiciaire |
+| La neutralité est un idéal impossible, mais on doit s'en approcher le plus possible ; traitement explicite du problème de la note exacte mais orientée (une seule facette) | Demande de Jules ; complète la règle « objectif, pas neutre à mi-chemin » du 2026-11-11 |
+| Participation réellement ouverte au fact-check, mais avec un système **différent des Community Notes** | Sans différence, le projet n'a pas d'intérêt |
+| Un serveur **MCP** : vérification d'une information par l'utilisateur avec son modèle préféré ; outils plus poussés pour l'équipe selon le rôle | Le raisonnement est payé par l'utilisateur, sur son abonnement ; utile au public comme aux vérificateurs |
+| L'agent qui utilise le MCP doit être nettement meilleur qu'un modèle à qui l'on donne seulement le tweet, grâce aux outils et à la méthode | Sans gain réel, le MCP ne sert à rien |
+| Connexion **obligatoire** pour utiliser le MCP, **quotas par personne** | Contrôle des abus et des coûts par compte plutôt que par adresse IP |
+| **Discussions** sur les cases, pour que les gens puissent en débattre | Participation ouverte ; le terme reste « case » (décision du 2026-11-15) |
+| Plus de distinction entre l'équipe et les utilisateurs dans la base : un seul type de compte, toutes les actions (cases comprises) par la même API | Simplicité ; la participation ouverte fait de chacun un acteur potentiel |
+| Système de permissions conservé ; n'importe qui peut recevoir une permission de la part d'une personne autorisée à gérer les permissions | Les droits suivent la confiance accordée, pas un statut |
+| **Rôles comme sur Discord** : créés depuis l'interface par ceux qui ont la permission de gérer les rôles, avec leurs permissions et leurs membres | Gérer les droits sans code ni CLI ; modèle connu de toute l'équipe |
+| **Permissions personnelles** à trois états (Refusée, Héritée, Accordée), réservées aux personnes ; un refus l'emporte sur les rôles | Retirer une permission précise à quelqu'un sans lui retirer son rôle, ou en donner une sans créer de rôle |
+| Des permissions permettent de contourner la hiérarchie (par exemple gérer ses propres permissions, outrepasser la hiérarchie) | Certaines personnes de confiance doivent pouvoir agir sans être placées tout en haut |
+| `staff_members` abandonnée sans reprise de données | Jules est le seul membre actuel ; il reste propriétaire via `TOWER_ADMIN_DISCORD_IDS` |
+| On reprend les noms des permissions actuelles, en ajoutant ou modifiant le nécessaire | Continuité avec le code et la documentation existants |
+| Cases en instruction visibles par défaut, par une permission du rôle de base que l'on peut décocher | Transparence, réglable sans code |
+| Aucune permission codée en dur pour les personnes : même les plus banales viennent d'un rôle et se décochent (seuls les propriétaires et les acteurs non humains gardent des droits fixes) | Tout doit rester réglable depuis l'interface |
+| Permissions de gestion des comptes (`users:manage` en plus de `users:read`, `users:restrict`, `users:ban`) | Demande de Jules |
+| Permission développeur d'exécution de code à distance sur la base et les services (`ops:execute`), critique | Demande de Jules ; portée exacte à valider (voir les propositions) |
+| Permissions critiques protégées par une **session sécurisée** : inaccessibles en connexion normale, ouverture par double authentification (clé de sécurité, code temporaire), expiration à la fermeture de la fenêtre | Une session volée ou laissée ouverte ne doit pas suffire à utiliser une permission critique |
+| Modération de contenus X hors périmètre pour l'instant ; type de case `moderation` retiré | Concentration sur le fact-check |
+| Inscription au choix parmi plusieurs méthodes, puis liaison d'autres méthodes (réseaux sociaux, services) au même compte | Liberté de l'utilisateur |
+| `ops:execute` donne tous les droits (code et requêtes arbitraires sur la base et les services depuis l'application) | Choix de Jules, contre la recommandation d'une console limitée ; d'où la conception renforcée ci-dessous |
+| Quatre verdicts : Exact, Trompeur, Faux, Invérifiable (« plutôt vrai » supprimé) | Choisi par Claude, Jules ayant délégué le choix : les fact-checkers s'accordent peu sur les catégories du milieu ; « Trompeur » encadré par une liste fermée de mécanismes |
+| Le **contexte** est gardé en plus des verdicts | Demande de Jules ; un contenu exact peut tromper ou se comprendre mal sans information complémentaire |
+| **Toutes les actions sont journalisées, même les plus petites** | Traçabilité complète, sécurité, responsabilité de chacun |
+| L'anti-escalade (on ne donne que ce qu'on détient) ne se contourne pas, sauf par les propriétaires ; pas de permission « Administrateur » qui ignorerait les refus | Sinon `permissions:manage_self` + un contournement donnerait tout pouvoir à n'importe quel détenteur ; un refus doit rester fiable (proposition validée par Jules) |
+
+### Proposé, à valider par Jules
+
+| Proposition | Raison |
+|---|---|
+| Positionnement : la communauté instruit, l'équipe tranche selon une méthode publique et signe ; un verdict vaut pour toutes les reprises de l'affirmation | Différence nette avec les Community Notes : preuves plutôt que vote, responsabilité identifiée, unité = affirmation |
+| Méthodologie de [methodologie.md](methodologie.md) (étapes, contrôle d'orientation en six tests, pratiques des professionnels de l'enquête, vocabulaire de l'incertitude) | Fondée sur des études et sur les pratiques des magistrats, enquêteurs, analystes et journalistes |
+| Trois rôles (contributeur, vérificateur, éditeur), file unique triée par un score aveugle à l'auteur, quatre statuts de case | Remplace niveaux, profils et profondeurs |
+| Retrait du juge systématique, du second avis, de l'objection, de l'escalade, de l'ordonnanceur, des signaux de coordination, des niveaux N0 à N4 et des profils de traitement | Conséquence de la décision sur l'IA ; réduit la complexité et la RAM |
+| Simplification en deux temps : désactiver par configuration, puis supprimer le code en expand/contract | Compatible avec le code déployé ; réversible au début |
+| MCP monté dans gate (`/mcp`), chargé seulement s'il est activé ; mêmes cas d'usage que l'API ; authentification OAuth partagée avec le site et l'extension | Pas de nouveau processus (RAM) ; mêmes permissions, audit et événements |
+| Outils du MCP : lecture exacte du post, verdicts existants sur la même affirmation, Atlas, registre des sources, méthode guidée, contrôle des citations, envoi en contribution | Ce qu'un modèle seul n'a pas ; gain à mesurer par un banc d'essai avec et sans MCP |
+| Quotas sur ce qui coûte (lectures X, contrôles de citations, Atlas, petit modèle hors cache, demandes et contributions) ; simple limite de débit sur les lectures en base | Coût maîtrisé sans gêner la consultation |
+| Garde-fous du MCP : verdict Seat 12A et conclusion du modèle toujours distingués ; contribution rattachée à une personne ; contenu des posts balisé comme non fiable ; protections SSRF du contrôle des citations | Éviter qu'un modèle attribue ses conclusions à Seat 12A ; injection de prompt ; sécurité |
+| Discussions : un fil par case ; messages typés (question, élément à charge, élément à décharge, objection de méthode, demande de correction, commentaire) ; un élément sourcé peut être versé au case ; ni vote ni score public ; réponse motivée obligatoire aux objections de méthode et demandes de correction ; droit de réponse de l'auteur du post (compte X lié et vérifié) ; règles publiées, sanctions graduées, quotas, mode lent ; forum Discord gardé comme espace interne | La discussion alimente l'instruction sans devenir un vote déguisé ; même refus de la popularité que pour les verdicts ; contre-pression |
+| Calcul : (permissions des rôles ∪ « Accordée ») − « Refusée » ; rôle de base attribué à tout compte (comme `@everyone`) ; hiérarchie des rôles comme sur Discord, vérifiée par gate ; anti-escalade conservée ; administrateurs codés en dur devenus propriétaires intouchables ; option d'affichage public d'un rôle ; rôles Seat 12A non synchronisés avec ceux du serveur Discord ; suppression de `staff_members` en deux déploiements (plus lue, puis supprimée) | Fidèle au modèle Discord demandé ; gate reste la seule autorité ; pas de verrouillage possible ; compatible avec le code déployé |
+| Catalogue des permissions de [strategie.md](strategie.md) (section 5) : nouvelles `cases:contribute`, `cases:respond`, `queue:manage`, `discussions:post`, `discussions:moderate`, `users:restrict`, `users:ban`, `roles:manage`, `hierarchy:bypass`, `quotas:manage` ; renommées `factcheck:request` → `factcheck:ai_request`, `staff:read` → `users:read` ; retirées `profiles:*`, `levels:override`, `staff:manage` ; anciens noms acceptés pendant la transition | Couvre les nouveaux besoins (participation, discussions, sanctions, rôles) ; les permissions liées aux niveaux et profils disparaissent avec eux |
+| Permissions de contournement : `permissions:manage_self` (existante) et `hierarchy:bypass` (rangs égaux ou supérieurs, jamais les propriétaires) ; permissions sensibles signalées dans l'interface, chaque usage journalisé et notifié aux propriétaires | Contourner la hiérarchie reste exceptionnel et visible |
+| Rôle « Visiteurs » modifiable pour les personnes non connectées, limité à la lecture (et aux demandes et signalements de badges) ; `cases:read_public`, `cases:read`, `discussions:read` (nouvelle), `registry:read`, `badges:read_public`, `badges:submit` attribuables et dans les rôles de départ ; bandeau « En instruction » et verdict proposé masqué avant validation | Applique « tout se décoche » aux anonymes sans rattacher d'écriture à une personne inconnue ; limite le risque de voir citer un travail en cours |
+| Permissions critiques : `roles:manage`, `permissions:manage_others`, `permissions:manage_self`, `hierarchy:bypass`, `users:manage`, `users:ban`, `quotas:manage`, `ops:execute` ; liste fixée dans le code | Ce sont celles qui donnent du pouvoir sur les autres ou sur le système |
+| Session sécurisée : WebAuthn (clé de sécurité, clé d'accès) ; TOTP accepté sauf pour `ops:execute` ; ni SMS ni e-mail ; second jeton côté serveur, cookie `HttpOnly`/`Secure`/`SameSite=Strict` ; signal de présence de la fenêtre (révocation après une à deux minutes sans signal), inactivité courte et durée maximale ; reconfirmation par clé pour `ops:execute`, `users:ban` et suppression de compte ; jamais par le MCP ni par le bot ; alertes aux propriétaires ; journal en ajout seul chaîné par empreintes ; propriétaires soumis aux mêmes règles | WebAuthn résiste au hameçonnage ; un cookie de session est restauré par les navigateurs, d'où le signal de présence ; un agent d'IA ne doit jamais tenir une permission critique |
+| `ops:execute` : exécuteur séparé (service hangar `ops` sur un réplica dédié, seul détenteur des accès élevés) ; chaque commande signée par clé de sécurité (empreinte de la commande dans le défi WebAuthn, vérifiée par l'exécuteur lui-même) ; usage unique, validité d'environ une minute ; écritures d'abord en transaction annulée, puis seconde signature ; quatre yeux dès deux détenteurs ; journal et alerte | Même un gate compromis ne peut pas fabriquer une commande sans la clé physique ; les dégâts possibles restent concentrés sur un seul service |
+| Méthodes de connexion de départ : X, Discord, Google, Apple, GitHub, e-mail vérifié, clé d'accès ; données minimales ; identités stockées par ID ; liaison avec connexion récente, une identité pour un seul compte, dernière méthode non retirable ; quotas progressifs selon l'ancienneté, les contributions acceptées et les méthodes liées ; limite d'inscriptions par IP ; e-mails jetables refusés | Laisser le choix facilite les comptes multiples : les quotas progressifs compensent |
+| Journal unique des actions : toutes les écritures (personnes, services, système), toutes les actions en session sécurisée lectures comprises, les lectures de données personnelles, les tentatives refusées ; pas de journal par personne des consultations de pages publiques (compteurs agrégés) ; écrit dans la transaction de l'action ; rôle PostgreSQL limité à l'insertion, chaînage par empreintes des actions critiques ; consultation avec `audit:read` (critique), chacun voit ses propres actions ; partitionné par mois, durée de conservation à fixer ; reprend `case_events` et les historiques existants | Une entrée par action, infalsifiable par l'application ; minimisation des données (RGPD, règle 9) pour la navigation publique |
+| Contexte : second axe indépendant (aucun, utile, nécessaire) avec les 15 types existants ; la liste des types sert aussi de liste des mécanismes du « Trompeur » ; cohérence : « Trompeur » toujours avec contexte nécessaire, « Exact » jamais ; une note de contexte porte sur l'affirmation, jamais sur l'autre versant du débat, et passe le contrôle d'orientation | Réutilise le système existant ; une seule liste fermée au lieu de deux ; le contexte est le principal point d'entrée du biais de la facette |
+| Les trois rôles proposés (contributeur, vérificateur, éditeur) deviennent de simples rôles créés par défaut, modifiables | Cohérent avec les rôles libres |
+| Ordre : méthodologie, simplification, comptes et OAuth, MCP, outils de participation | La connexion obligatoire fait des comptes un prérequis du MCP |
+
+### Questions tranchées
+
+Toutes les questions ouvertes ont reçu une réponse le 2026-12-03 (voir les lignes
+ci-dessus). Les propositions sans objection de Jules sont adoptées et restent
+modifiables.

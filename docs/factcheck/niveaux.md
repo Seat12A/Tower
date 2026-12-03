@@ -1,5 +1,9 @@
 # Niveaux de traitement
 
+> **Refonte du 2026-12-03** : la stratégie a changé (l'humain juge, plus de vagues,
+> système simplifié, MCP). Voir [../strategie.md](../strategie.md). Cette page décrit le plan ou le
+> système **existant**, qui sera simplifié.
+
 La puissance de calcul dépensée sur un contenu dépend de son **niveau**. Un tweet d'un
 compte anonyme vu 40 fois ne mérite pas le traitement d'une déclaration de ministre ou
 d'une rumeur vue un million de fois. Le niveau est la **clé** des réglages de
