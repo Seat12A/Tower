@@ -44,6 +44,9 @@ traitement du problème de la note exacte mais orientée (une seule facette).
 - Discussions sur les cases (décision de Jules) : section 5 de `strategie.md`, ligne
   dans `decisions.md`, renvoi dans la section 8 de `methodologie.md`. Vocabulaire
   corrigé : « case » partout (et non « dossier »), comme décidé le 2026-11-15.
+- Comptes, rôles et permissions (décision de Jules : un seul type de compte, une seule
+  API, rôles comme sur Discord, permissions personnelles à trois états) : section 5 de
+  `strategie.md`, lignes dans `decisions.md`.
 - `docs/README.md` : pages ajoutées au sommaire.
 - Aucun changement de code.
 

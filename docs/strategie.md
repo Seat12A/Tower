@@ -40,7 +40,7 @@ pour toutes les reprises de la même affirmation.**
 Le regroupement par affirmation est le levier principal : chaque verdict humain
 s'applique à toutes les reprises, reformulations et traductions de l'affirmation.
 
-Le grand modèle sur demande prend surtout la forme du **MCP** (section 6) : c'est le
+Le grand modèle sur demande prend surtout la forme du **MCP** (section 7) : c'est le
 modèle de l'utilisateur, sur son propre abonnement, qui raisonne.
 
 À supprimer du fonctionnement (décidé) : le système de **vagues** (et les récits qui
@@ -88,7 +88,8 @@ doit s'en approcher le plus possible ; objectif ne veut pas dire neutre à mi-ch
 Jules juge le système actuel incompréhensible (niveaux, profils, profondeurs).
 Proposition :
 
-- **Trois rôles** :
+- **Trois rôles de départ** (de simples rôles au sens de la section 5, créés par défaut
+  et modifiables comme les autres) :
   - **contributeur** (toute personne inscrite) : demande un fact-check, apporte des
     preuves ou des contre-preuves, propose une note ;
   - **vérificateur** (contributeur confirmé par ses contributions acceptées) : instruit
@@ -101,7 +102,80 @@ Proposition :
 - Réputation fondée sur la **justesse** (contributions acceptées), pas sur la
   popularité.
 
-## 5. Les discussions sur les cases (décidé : principe ; forme proposée)
+## 5. Comptes, rôles et permissions (décidé ; détails proposés)
+
+### Ce que Jules a décidé
+
+- **Plus de distinction entre l'équipe et les utilisateurs** dans la base : tout le monde
+  a un compte du même type, et toutes les actions (y compris sur les cases) passent par
+  **la même API**.
+- **On garde le système de permissions.** N'importe qui peut recevoir une permission, si
+  une personne qui a le droit de gérer les permissions la lui donne.
+- **Des rôles comme sur Discord** : les personnes qui ont la permission de gérer les
+  rôles peuvent, depuis l'interface, **créer des rôles**, leur **attribuer des
+  permissions** et y **ajouter des personnes**.
+- **Des permissions personnelles** : les mêmes permissions que pour les rôles, mais
+  attribuées à une seule personne, sans créer de rôle pour elle.
+- Les permissions personnelles (et elles seules) ont **trois états**, comme les
+  dérogations d'un salon Discord (coche rouge, barre oblique, coche verte) :
+
+| État (nom proposé) | Valeur d'API | Effet |
+|---|---|---|
+| **Refusée** | `deny` | La personne ne l'a pas, **même si un de ses rôles la donne** |
+| **Héritée** | (aucune ligne) | État par défaut : la personne l'a si un de ses rôles la donne |
+| **Accordée** | `allow` | La personne l'a, même si aucun de ses rôles ne la donne |
+
+Exemple de Jules : un membre du rôle « Staff » abuse de la permission d'exclure des
+gens. On lui met « Refusée » sur cette permission : il garde le rôle et tout le reste.
+
+### Règle de calcul (proposée)
+
+> Permissions effectives = (permissions de tous ses rôles ∪ ses permissions « Accordée »)
+> − ses permissions « Refusée ».
+
+Le refus personnel l'emporte toujours. Comme une permission personnelle n'a qu'un état à
+la fois, il n'y a jamais de conflit à arbitrer.
+
+### Détails proposés
+
+- **Rôle de base, comme `@everyone`** : un rôle que tout compte connecté a d'office ; ses
+  permissions sont celles du contributeur (section 4). Les visiteurs non connectés ont un
+  jeu fixe de lecture publique, non modifiable.
+- **Hiérarchie, comme sur Discord** : les rôles sont ordonnés. On ne gère que les rôles
+  **strictement en dessous** de son rôle le plus haut, et que les personnes dont le rôle
+  le plus haut est strictement en dessous du sien. Cette vérification, aujourd'hui faite
+  par le bot à partir des rôles Discord, passe dans **gate**, seule autorité.
+- **Anti-escalade conservée** : on ne peut donner, refuser ou retirer que des permissions
+  qu'on détient soi-même (règle actuelle, `TWR-STF-006`), que ce soit sur un rôle ou sur
+  une personne.
+- **Propriétaires intouchables** : les administrateurs codés en dur
+  (`TOWER_ADMIN_DISCORD_IDS`) deviennent les propriétaires, comme le propriétaire d'un
+  serveur Discord : toutes les permissions, aucun refus possible, au-dessus de tout rôle.
+  Cela évite qu'une erreur de configuration verrouille tout le monde dehors.
+- **Permissions non attribuables conservées** (celles des services, de l'extension, des
+  organisations).
+- **Rôle affiché publiquement ou non**, au choix, comme l'option Discord d'affichage
+  séparé : utile pour qu'un message d'éditeur dans une discussion soit reconnaissable,
+  et pour que les verdicts soient signés par des personnes identifiées.
+- **Audit** : chaque création de rôle, changement de permissions et attribution est
+  journalisé et publie un événement, comme aujourd'hui.
+- **Rôles Seat 12A distincts des rôles du serveur Discord** : pas de synchronisation
+  automatique au départ. Le bot reste un client de gate qui agit au nom du compte lié à
+  l'ID Discord (jeton du bot ∩ permissions de la personne, comme aujourd'hui).
+- **Nouvelles permissions à prévoir** : gestion des rôles, suspension et exclusion de
+  comptes, modération des discussions, réponse aux objections, etc.
+
+### Passage depuis l'existant (proposé, expand/contract)
+
+1. Créer les comptes, les rôles, les attributions et les permissions personnelles.
+2. Recréer les préréglages actuels (`reviewer`, `editor`) en rôles ; chaque membre de
+   `staff_members` devient un compte lié à son ID Discord, rangé dans le rôle qui
+   correspond à ses permissions, l'écart étant converti en permissions personnelles
+   « Accordée ».
+3. Basculer gate et le bot sur le nouveau calcul, puis retirer `staff_members` dans une
+   migration ultérieure.
+
+## 6. Les discussions sur les cases (décidé : principe ; forme proposée)
 
 Jules a décidé d'intégrer des **discussions** pour que les gens puissent débattre des
 cases. Le terme reste **case** (décision du 2026-11-15). Le défi : un espace de débat
@@ -155,7 +229,7 @@ Table des messages (type, auteur, réponse à, statut de modération), événeme
 publication et de modération, routes de l'API, outils MCP (lire un fil, écrire un
 message typé). Dépend des comptes (connexion obligatoire).
 
-## 6. Le serveur MCP (décidé : principe, connexion, quotas ; conception proposée)
+## 7. Le serveur MCP (décidé : principe, connexion, quotas ; conception proposée)
 
 ### Ce que Jules a décidé
 
@@ -187,6 +261,9 @@ sans MCP, notés sur la justesse du verdict, la validité des citations et l'usa
 sources primaires (réutiliser [factcheck/evaluation.md](factcheck/evaluation.md)).
 
 ### Outils par rôle (proposé)
+
+Les outils visibles dépendent des **permissions effectives** du compte (section 5) ; le
+tableau ci-dessous suppose les trois rôles de départ.
 
 | Rôle | Outils |
 |---|---|
@@ -226,12 +303,13 @@ lui reste ; un quota atteint est expliqué au modèle, pas une erreur muette.
   chaque client évolue vite : à vérifier dans la documentation officielle au moment de
   l'implémentation.
 
-## 7. Ordre de réalisation (proposé)
+## 8. Ordre de réalisation (proposé)
 
 1. Valider la méthodologie et les points ouverts ci-dessous.
 2. **Simplifier** : désactiver par configuration ce qui part (vagues, juge systématique,
    niveaux…), puis supprimer le code en expand/contract. Gain de RAM attendu.
-3. **Comptes et OAuth** (prérequis du MCP, puisque la connexion est obligatoire).
+3. **Comptes, rôles et permissions, OAuth** (prérequis du MCP, puisque la connexion
+   est obligatoire).
 4. **MCP** : outils de lecture et de vérification, contrôle des citations, banc d'essai.
 5. **Participation** : outils de contribution, rôles, file unique, **discussions des
    cases**, puis outils des éditeurs.
@@ -240,7 +318,7 @@ Ce qui reste : gate, hangar, intercom, cases, badges, extension, notes manuelles
 deviennent le circuit principal), Atlas et registre des sources (outils de recherche
 pour les humains et le MCP), découpage et regroupement par petits modèles.
 
-## 8. Questions ouvertes
+## 9. Questions ouvertes
 
 1. **Inscription des contributeurs** : compte X, Discord, e-mail ? C'est la plus urgente :
    elle conditionne les comptes, l'OAuth du MCP et la résistance aux comptes multiples

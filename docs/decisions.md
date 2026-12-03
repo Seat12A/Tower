@@ -591,6 +591,10 @@ historique.
 | L'agent qui utilise le MCP doit être nettement meilleur qu'un modèle à qui l'on donne seulement le tweet, grâce aux outils et à la méthode | Sans gain réel, le MCP ne sert à rien |
 | Connexion **obligatoire** pour utiliser le MCP, **quotas par personne** | Contrôle des abus et des coûts par compte plutôt que par adresse IP |
 | **Discussions** sur les cases, pour que les gens puissent en débattre | Participation ouverte ; le terme reste « case » (décision du 2026-11-15) |
+| Plus de distinction entre l'équipe et les utilisateurs dans la base : un seul type de compte, toutes les actions (cases comprises) par la même API | Simplicité ; la participation ouverte fait de chacun un acteur potentiel |
+| Système de permissions conservé ; n'importe qui peut recevoir une permission de la part d'une personne autorisée à gérer les permissions | Les droits suivent la confiance accordée, pas un statut |
+| **Rôles comme sur Discord** : créés depuis l'interface par ceux qui ont la permission de gérer les rôles, avec leurs permissions et leurs membres | Gérer les droits sans code ni CLI ; modèle connu de toute l'équipe |
+| **Permissions personnelles** à trois états (Refusée, Héritée, Accordée), réservées aux personnes ; un refus l'emporte sur les rôles | Retirer une permission précise à quelqu'un sans lui retirer son rôle, ou en donner une sans créer de rôle |
 
 ### Proposé, à valider par Jules
 
@@ -607,6 +611,8 @@ historique.
 | Quotas sur ce qui coûte (lectures X, contrôles de citations, Atlas, petit modèle hors cache, demandes et contributions) ; simple limite de débit sur les lectures en base | Coût maîtrisé sans gêner la consultation |
 | Garde-fous du MCP : verdict Seat 12A et conclusion du modèle toujours distingués ; contribution rattachée à une personne ; contenu des posts balisé comme non fiable ; protections SSRF du contrôle des citations | Éviter qu'un modèle attribue ses conclusions à Seat 12A ; injection de prompt ; sécurité |
 | Discussions : un fil par case ; messages typés (question, élément à charge, élément à décharge, objection de méthode, demande de correction, commentaire) ; un élément sourcé peut être versé au case ; ni vote ni score public ; réponse motivée obligatoire aux objections de méthode et demandes de correction ; droit de réponse de l'auteur du post (compte X lié et vérifié) ; règles publiées, sanctions graduées, quotas, mode lent ; forum Discord gardé comme espace interne | La discussion alimente l'instruction sans devenir un vote déguisé ; même refus de la popularité que pour les verdicts ; contre-pression |
+| Calcul : (permissions des rôles ∪ « Accordée ») − « Refusée » ; rôle de base attribué à tout compte (comme `@everyone`) ; hiérarchie des rôles comme sur Discord, vérifiée par gate ; anti-escalade conservée ; administrateurs codés en dur devenus propriétaires intouchables ; option d'affichage public d'un rôle ; rôles Seat 12A non synchronisés avec ceux du serveur Discord ; migration de `staff_members` en expand/contract | Fidèle au modèle Discord demandé ; gate reste la seule autorité ; pas de verrouillage possible ; compatible avec le code déployé |
+| Les trois rôles proposés (contributeur, vérificateur, éditeur) deviennent de simples rôles créés par défaut, modifiables | Cohérent avec les rôles libres |
 | Ordre : méthodologie, simplification, comptes et OAuth, MCP, outils de participation | La connexion obligatoire fait des comptes un prérequis du MCP |
 
 ### Questions ouvertes

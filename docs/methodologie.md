@@ -368,7 +368,7 @@ La méthode est la même pour tous. Ce qui change avec l'ouverture :
 - **Discussions** : chaque case a un fil où l'on peut débattre. Un message ne change
   rien à lui seul ; un élément sourcé peut être versé au case et suit alors la méthode.
   Chaque objection de méthode ou demande de correction reçoit une réponse motivée. Ni
-  vote ni score de popularité (détails : [strategie.md](strategie.md), section 5).
+  vote ni score de popularité (détails : [strategie.md](strategie.md), section 6).
 - **Contributions préparées avec une IA** : acceptées, marquées comme telles, soumises
   exactement aux mêmes règles. La personne qui les envoie en est responsable.
 
