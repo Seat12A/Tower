@@ -49,7 +49,8 @@ traitement du problème de la note exacte mais orientée (une seule facette).
   `strategie.md`, lignes dans `decisions.md`. Ajout : permissions de contournement de la
   hiérarchie (décision de Jules) et leurs limites proposées ; catalogue des permissions
   (noms actuels repris, ajouts, renommages, retraits) ; abandon de `staff_members` sans
-  reprise de données (Jules est le seul membre).
+  reprise de données (Jules est le seul membre) ; `users:manage` et `ops:execute` ;
+  permissions critiques derrière une session sécurisée à double authentification.
 - `docs/README.md` : pages ajoutées au sommaire.
 - Aucun changement de code.
 
@@ -91,6 +92,8 @@ Questions posées à Jules :
    personnes.
 3. Échelle à quatre verdicts (suppression de « plutôt vrai »).
 4. Modération de contenus X : dans le périmètre ou non.
+5. Portée de `ops:execute` (console limitée recommandée, exécution arbitraire laissée à
+   Railway).
 
 Ensuite : valider la méthodologie, écrire la stratégie et la page MCP, reporter les
 décisions, puis planifier la simplification du code.

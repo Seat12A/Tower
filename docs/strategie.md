@@ -161,9 +161,10 @@ la fois, il n'y a jamais de conflit à arbitrer.
   | `permissions:manage_self` (existe déjà) | Modifier ses propres rôles et permissions personnelles | Anti-escalade : on ne s'ajoute que ce qu'on détient déjà (utile pour s'attribuer un rôle, se retirer une permission, ou agir sur soi au même titre que sur un autre) |
   | `hierarchy:bypass` | Agir sur des rôles et des personnes de rang égal ou supérieur au sien | Jamais sur les propriétaires ; l'anti-escalade s'applique toujours |
 
-  Ce sont des **permissions sensibles** : signalées comme telles dans l'interface (comme
-  « Administrateur » sur Discord), chaque usage est journalisé et notifié aux
-  propriétaires, et elles se refusent comme les autres (« Refusée »).
+  Ce sont des **permissions critiques** (voir « Permissions critiques et session
+  sécurisée ») : signalées comme telles dans l'interface, utilisables seulement en
+  session sécurisée, chaque usage journalisé et notifié aux propriétaires, et elles se
+  refusent comme les autres (« Refusée »).
 - **Pas de contournement de l'anti-escalade, sauf pour les propriétaires** (validé par
   Jules le 2026-12-03) :
   une permission qui permettrait de donner ce qu'on n'a pas, combinée à
@@ -234,11 +235,12 @@ rôle de départ se décoche.
 |---|---|---|---|
 | `users:read` | **renommée** (ancien `staff:read`) | É | Voir les comptes, leurs rôles et leurs permissions |
 | `users:restrict` | **nouvelle** | É | Suspendre temporairement l'écriture d'un compte (discussions, contributions) |
-| `users:ban` | **nouvelle** | — | Exclure un compte de la plateforme |
-| `roles:manage` | **nouvelle**, remplace `staff:manage` | — | Créer, modifier, ordonner, supprimer des rôles ; leur attribuer des permissions ; y ajouter ou retirer des personnes |
-| `permissions:manage_others` | gardée | — | Modifier les permissions personnelles des autres |
-| `permissions:manage_self` | gardée | — | Modifier ses propres rôles et permissions personnelles (sensible) |
-| `hierarchy:bypass` | **nouvelle** | — | Agir sur des rangs égaux ou supérieurs, jamais sur les propriétaires (sensible) |
+| `users:manage` | **nouvelle** | — | Gérer un compte : modifier son profil, ses comptes liés (X, Discord), révoquer ses sessions, réinitialiser sa double authentification, le supprimer (**critique**) |
+| `users:ban` | **nouvelle** | — | Exclure un compte de la plateforme (**critique**) |
+| `roles:manage` | **nouvelle**, remplace `staff:manage` (**critique**) | — | Créer, modifier, ordonner, supprimer des rôles ; leur attribuer des permissions ; y ajouter ou retirer des personnes |
+| `permissions:manage_others` | gardée (**critique**) | — | Modifier les permissions personnelles des autres |
+| `permissions:manage_self` | gardée (**critique**) | — | Modifier ses propres rôles et permissions personnelles |
+| `hierarchy:bypass` | **nouvelle** (**critique**) | — | Agir sur des rangs égaux ou supérieurs, jamais sur les propriétaires |
 
 #### Sources, surveillance, badges
 
@@ -258,8 +260,9 @@ rôle de départ se décoche.
 | Permission | Statut | Rôle | Effet |
 |---|---|---|---|
 | `usage:read` | gardée, **élargie** | É | Budgets, allocation gratuite et consommation des quotas |
-| `quotas:manage` | **nouvelle**, remplace `profiles:manage` | — | Régler les quotas par rôle et les budgets |
+| `quotas:manage` | **nouvelle**, remplace `profiles:manage` (**critique**) | — | Régler les quotas par rôle et les budgets |
 | `errors:read`, `errors:manage` | gardées | — | Erreurs et incidents |
+| `ops:execute` | **nouvelle** (demandée par Jules) | — | Exécuter du code ou des requêtes à distance sur la base et les services (**critique**, portée à valider : voir « Permissions critiques ») |
 | `content:ingest`, `events:read` | gardées | NA (services) | Extension et radar ; flux d'événements des services |
 
 #### Retirées (avec la fin des niveaux et des profils)
@@ -267,6 +270,62 @@ rôle de départ se décoche.
 `profiles:read`, `profiles:manage` (remplacée par `quotas:manage`), `levels:override`
 (remplacée par `queue:manage`), `staff:manage` (remplacée par `roles:manage`). Marquées
 dépréciées d'abord, retirées ensuite (expand/contract).
+
+### Permissions critiques et session sécurisée
+
+#### Ce que Jules a décidé
+
+- Les permissions **critiques** doivent être protégées au plus haut niveau.
+- Une connexion normale **ne donne pas accès** aux permissions critiques, même à qui les
+  détient. Il faut ouvrir une **session sécurisée**, qui demande une double
+  authentification (clé de sécurité, code temporaire qui change).
+- La session sécurisée **expire quand on ferme la fenêtre**.
+- Une permission pour les développeurs permet d'**exécuter du code à distance** sur la
+  base et les services (`ops:execute`, critique).
+
+Note d'honnêteté : aucun système n'est « impossible à craquer ». L'objectif réaliste est
+qu'une attaque exige **à la fois** le compte, le facteur physique (clé de sécurité) et une
+fenêtre ouverte à ce moment-là, et que les dégâts possibles restent limités et visibles.
+
+#### Liste des permissions critiques (proposée)
+
+`roles:manage`, `permissions:manage_others`, `permissions:manage_self`,
+`hierarchy:bypass`, `users:manage`, `users:ban`, `quotas:manage`, `ops:execute`. La liste
+est fixée dans le code (un rôle ne peut pas rendre une permission critique « banale »).
+
+#### Fonctionnement de la session sécurisée (proposé)
+
+| Point | Règle |
+|---|---|
+| Ouverture | Bouton « Ouvrir une session sécurisée » ; demande le second facteur, même si l'on vient de se connecter |
+| Facteurs | **Clé de sécurité ou clé d'accès (WebAuthn)** : résiste au hameçonnage, car liée au domaine du site. **Code temporaire (TOTP)** accepté pour les permissions critiques sauf `ops:execute`, qui exige une clé de sécurité. Pas de SMS ni d'e-mail comme second facteur (interceptables) |
+| Séparation | La session sécurisée est un **second jeton**, distinct de la session normale, conservé côté serveur (révocable à tout moment), dans un cookie `HttpOnly`, `Secure`, `SameSite=Strict`, sans durée (cookie de session) |
+| Fin à la fermeture de la fenêtre | Un cookie de session ne suffit pas : les navigateurs le restaurent quand on rouvre avec « reprendre là où j'en étais ». La fenêtre ouverte envoie donc un **signal de présence** régulier ; sans signal pendant une minute ou deux, le serveur révoque la session. S'ajoutent une expiration après une courte inactivité et une durée maximale absolue |
+| Actions les plus graves | Nouvelle confirmation par la clé **à chaque action** pour `ops:execute`, `users:ban` et la suppression d'un compte |
+| Canaux | **Jamais par le MCP ni par le bot Discord** : un agent d'IA exposé à l'injection de prompt ne doit pas pouvoir utiliser une permission critique, et Discord ne permet pas la clé de sécurité. Les permissions critiques ne s'utilisent que depuis l'interface web |
+| Alertes | Chaque ouverture de session sécurisée et chaque action critique sont notifiées aux propriétaires (et à la personne elle-même), avec l'appareil et l'heure |
+| Journal | Journal des actions critiques en **ajout seul** (aucune modification ni suppression, chaînage des entrées par empreinte pour détecter une altération) |
+| Second facteur lui-même | Ajouter ou retirer une clé exige une session sécurisée ; codes de secours à usage unique, donnés une fois ; limitation stricte des essais |
+| Propriétaires | Soumis aux mêmes règles de session sécurisée : être propriétaire ne dispense pas de la double authentification |
+
+#### `ops:execute` : recommandation sur la portée (à valider par Jules)
+
+Une fonction d'exécution de code arbitraire **dans** l'application serait la cible
+idéale : une seule faille d'autorisation, ou un compte compromis malgré tout, donnerait
+toutes les données et tous les services. Elle obligerait aussi gate à détenir des accès
+qu'il n'a pas aujourd'hui (droits élevés sur la base, jeton de l'API Railway). Proposition :
+
+1. **Dans l'application**, une console limitée et auditée :
+   - lecture SQL par un rôle PostgreSQL **en lecture seule**, avec durée et nombre de
+     lignes bornés ;
+   - **commandes prédéfinies** (relancer un job, rejouer un événement, vider un cache,
+     lancer une tâche de maintenance), chacune écrite, testée et journalisée.
+2. **Hors de l'application**, l'exécution arbitraire reste là où elle est déjà protégée :
+   la CLI et le tableau de bord Railway (`railway run`, `railway connect`), derrière leur
+   propre double authentification. Une faille de Tower ne peut pas les atteindre.
+3. Si l'écriture SQL libre doit exister dans l'application : clé de sécurité à chaque
+   requête, aperçu obligatoire, transaction annulée par défaut, et validation par une
+   seconde personne dès que deux personnes détiennent la permission.
 
 ### Passage depuis l'existant (décidé : pas de reprise des membres)
 
@@ -437,3 +496,6 @@ pour les humains et le MCP), découpage et regroupement par petits modèles.
 4. **Modération de contenus X** : toujours dans le périmètre, ou concentration sur le
    fact-check ? (Indépendant de la modération des discussions, qui est nécessaire
    dans tous les cas.)
+5. **Portée de `ops:execute`** : console limitée dans l'application, exécution arbitraire
+   laissée à Railway (recommandé), ou exécution arbitraire dans l'application (section 5,
+   « Permissions critiques »).
