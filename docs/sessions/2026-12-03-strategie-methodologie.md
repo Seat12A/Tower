@@ -87,17 +87,14 @@ principales :
 
 ## Points ouverts / suite
 
-Questions posées à Jules :
+Questions posées à Jules, toutes tranchées en fin de session :
 
-1. Inscription des contributeurs (compte X, Discord, e-mail) : conditionne les comptes,
-   l'OAuth du MCP et la résistance aux comptes multiples.
-2. ~~Cases en instruction publics ou non~~ : tranché, visibles par défaut via une
-   permission du rôle de base, décochable ; aucune permission codée en dur pour les
-   personnes.
-3. Échelle à quatre verdicts (suppression de « plutôt vrai »).
-4. Modération de contenus X : dans le périmètre ou non.
-5. Portée de `ops:execute` (console limitée recommandée, exécution arbitraire laissée à
-   Railway).
+1. Inscription : au choix parmi plusieurs méthodes, puis liaison d'autres méthodes.
+2. Cases en instruction : visibles par défaut, permission décochable.
+3. Échelle : quatre verdicts, choisis par Claude à la demande de Jules.
+4. Modération de contenus X : hors périmètre pour l'instant.
+5. `ops:execute` : tous les droits ; conception renforcée proposée (exécuteur séparé,
+   commandes signées par clé de sécurité).
 
-Ensuite : faire valider la méthodologie par Jules, puis lancer la session 1 de
-`docs/plan-refonte.md` (simplification).
+Ensuite : session 1 de `docs/plan-refonte.md` (simplification). La méthodologie reste
+à relire par Jules, mais ne bloque pas la session 1.

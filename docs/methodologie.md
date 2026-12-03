@@ -181,7 +181,8 @@ sans cette relecture.
 
 ## 4. L'échelle des verdicts
 
-Proposition : quatre verdicts, chacun avec une définition opérationnelle.
+Quatre verdicts (choisis le 2026-12-03, Jules ayant délégué le choix), chacun avec une
+définition opérationnelle.
 
 | Verdict | Définition | Exemple |
 |---|---|---|

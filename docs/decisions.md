@@ -603,6 +603,10 @@ historique.
 | Permissions de gestion des comptes (`users:manage` en plus de `users:read`, `users:restrict`, `users:ban`) | Demande de Jules |
 | Permission développeur d'exécution de code à distance sur la base et les services (`ops:execute`), critique | Demande de Jules ; portée exacte à valider (voir les propositions) |
 | Permissions critiques protégées par une **session sécurisée** : inaccessibles en connexion normale, ouverture par double authentification (clé de sécurité, code temporaire), expiration à la fermeture de la fenêtre | Une session volée ou laissée ouverte ne doit pas suffire à utiliser une permission critique |
+| Modération de contenus X hors périmètre pour l'instant ; type de case `moderation` retiré | Concentration sur le fact-check |
+| Inscription au choix parmi plusieurs méthodes, puis liaison d'autres méthodes (réseaux sociaux, services) au même compte | Liberté de l'utilisateur |
+| `ops:execute` donne tous les droits (code et requêtes arbitraires sur la base et les services depuis l'application) | Choix de Jules, contre la recommandation d'une console limitée ; d'où la conception renforcée ci-dessous |
+| Quatre verdicts : Exact, Trompeur, Faux, Invérifiable (« plutôt vrai » supprimé) | Choisi par Claude, Jules ayant délégué le choix : les fact-checkers s'accordent peu sur les catégories du milieu ; « Trompeur » encadré par une liste fermée de mécanismes |
 | **Toutes les actions sont journalisées, même les plus petites** | Traçabilité complète, sécurité, responsabilité de chacun |
 | L'anti-escalade (on ne donne que ce qu'on détient) ne se contourne pas, sauf par les propriétaires ; pas de permission « Administrateur » qui ignorerait les refus | Sinon `permissions:manage_self` + un contournement donnerait tout pouvoir à n'importe quel détenteur ; un refus doit rester fiable (proposition validée par Jules) |
 
@@ -612,7 +616,6 @@ historique.
 |---|---|
 | Positionnement : la communauté instruit, l'équipe tranche selon une méthode publique et signe ; un verdict vaut pour toutes les reprises de l'affirmation | Différence nette avec les Community Notes : preuves plutôt que vote, responsabilité identifiée, unité = affirmation |
 | Méthodologie de [methodologie.md](methodologie.md) (étapes, contrôle d'orientation en six tests, pratiques des professionnels de l'enquête, vocabulaire de l'incertitude) | Fondée sur des études et sur les pratiques des magistrats, enquêteurs, analystes et journalistes |
-| Quatre verdicts : Exact, Trompeur, Faux, Invérifiable (« plutôt vrai » supprimé) ; un « Trompeur » nomme son mécanisme dans une liste fermée | Les fact-checkers s'accordent peu sur les catégories du milieu |
 | Trois rôles (contributeur, vérificateur, éditeur), file unique triée par un score aveugle à l'auteur, quatre statuts de case | Remplace niveaux, profils et profondeurs |
 | Retrait du juge systématique, du second avis, de l'objection, de l'escalade, de l'ordonnanceur, des signaux de coordination, des niveaux N0 à N4 et des profils de traitement | Conséquence de la décision sur l'IA ; réduit la complexité et la RAM |
 | Simplification en deux temps : désactiver par configuration, puis supprimer le code en expand/contract | Compatible avec le code déployé ; réversible au début |
@@ -627,15 +630,14 @@ historique.
 | Rôle « Visiteurs » modifiable pour les personnes non connectées, limité à la lecture (et aux demandes et signalements de badges) ; `cases:read_public`, `cases:read`, `discussions:read` (nouvelle), `registry:read`, `badges:read_public`, `badges:submit` attribuables et dans les rôles de départ ; bandeau « En instruction » et verdict proposé masqué avant validation | Applique « tout se décoche » aux anonymes sans rattacher d'écriture à une personne inconnue ; limite le risque de voir citer un travail en cours |
 | Permissions critiques : `roles:manage`, `permissions:manage_others`, `permissions:manage_self`, `hierarchy:bypass`, `users:manage`, `users:ban`, `quotas:manage`, `ops:execute` ; liste fixée dans le code | Ce sont celles qui donnent du pouvoir sur les autres ou sur le système |
 | Session sécurisée : WebAuthn (clé de sécurité, clé d'accès) ; TOTP accepté sauf pour `ops:execute` ; ni SMS ni e-mail ; second jeton côté serveur, cookie `HttpOnly`/`Secure`/`SameSite=Strict` ; signal de présence de la fenêtre (révocation après une à deux minutes sans signal), inactivité courte et durée maximale ; reconfirmation par clé pour `ops:execute`, `users:ban` et suppression de compte ; jamais par le MCP ni par le bot ; alertes aux propriétaires ; journal en ajout seul chaîné par empreintes ; propriétaires soumis aux mêmes règles | WebAuthn résiste au hameçonnage ; un cookie de session est restauré par les navigateurs, d'où le signal de présence ; un agent d'IA ne doit jamais tenir une permission critique |
-| `ops:execute` : dans l'application, console limitée (SQL en lecture seule par un rôle PostgreSQL dédié, commandes prédéfinies) ; exécution arbitraire laissée à la CLI et au tableau de bord Railway ; écriture SQL libre seulement avec clé à chaque requête, aperçu, annulation par défaut et seconde personne | Une exécution arbitraire dans l'application ferait d'une seule faille une compromission totale et obligerait gate à détenir des accès élevés |
+| `ops:execute` : exécuteur séparé (service hangar `ops` sur un réplica dédié, seul détenteur des accès élevés) ; chaque commande signée par clé de sécurité (empreinte de la commande dans le défi WebAuthn, vérifiée par l'exécuteur lui-même) ; usage unique, validité d'environ une minute ; écritures d'abord en transaction annulée, puis seconde signature ; quatre yeux dès deux détenteurs ; journal et alerte | Même un gate compromis ne peut pas fabriquer une commande sans la clé physique ; les dégâts possibles restent concentrés sur un seul service |
+| Méthodes de connexion de départ : X, Discord, Google, Apple, GitHub, e-mail vérifié, clé d'accès ; données minimales ; identités stockées par ID ; liaison avec connexion récente, une identité pour un seul compte, dernière méthode non retirable ; quotas progressifs selon l'ancienneté, les contributions acceptées et les méthodes liées ; limite d'inscriptions par IP ; e-mails jetables refusés | Laisser le choix facilite les comptes multiples : les quotas progressifs compensent |
 | Journal unique des actions : toutes les écritures (personnes, services, système), toutes les actions en session sécurisée lectures comprises, les lectures de données personnelles, les tentatives refusées ; pas de journal par personne des consultations de pages publiques (compteurs agrégés) ; écrit dans la transaction de l'action ; rôle PostgreSQL limité à l'insertion, chaînage par empreintes des actions critiques ; consultation avec `audit:read` (critique), chacun voit ses propres actions ; partitionné par mois, durée de conservation à fixer ; reprend `case_events` et les historiques existants | Une entrée par action, infalsifiable par l'application ; minimisation des données (RGPD, règle 9) pour la navigation publique |
 | Les trois rôles proposés (contributeur, vérificateur, éditeur) deviennent de simples rôles créés par défaut, modifiables | Cohérent avec les rôles libres |
 | Ordre : méthodologie, simplification, comptes et OAuth, MCP, outils de participation | La connexion obligatoire fait des comptes un prérequis du MCP |
 
-### Questions ouvertes
+### Questions tranchées
 
-1. Mode d'inscription des contributeurs (compte X, Discord, e-mail).
-2. ~~Cases en instruction publics ou non~~ : tranché (visibles par défaut, permission décochable).
-3. Échelle à quatre verdicts.
-4. Modération de contenus X dans le périmètre ou non.
-5. Portée de `ops:execute` : console limitée dans l'application (recommandé) ou exécution arbitraire.
+Toutes les questions ouvertes ont reçu une réponse le 2026-12-03 (voir les lignes
+ci-dessus). Les propositions sans objection de Jules sont adoptées et restent
+modifiables.

@@ -73,7 +73,8 @@ saillants :
 
 - instruction **à charge et à décharge** (demande explicite de Jules) ;
 - conditions de vérité écrites avant de chercher ;
-- quatre verdicts (proposé) : Exact, Trompeur, Faux, Invérifiable ;
+- quatre verdicts : Exact, Trompeur, Faux, Invérifiable (choisis le 2026-12-03, Jules
+  ayant délégué ce choix) ;
 - contrôle d'orientation des notes (le problème de la note exacte mais qui ne montre
   qu'une facette) ;
 - pratiques reprises des professionnels de l'enquête (magistrats, police, renseignement,
@@ -310,24 +311,57 @@ est fixée dans le code (un rôle ne peut pas rendre une permission critique « 
 | Second facteur lui-même | Ajouter ou retirer une clé exige une session sécurisée ; codes de secours à usage unique, donnés une fois ; limitation stricte des essais |
 | Propriétaires | Soumis aux mêmes règles de session sécurisée : être propriétaire ne dispense pas de la double authentification |
 
-#### `ops:execute` : recommandation sur la portée (à valider par Jules)
+#### `ops:execute` : tous les droits (décidé par Jules)
 
-Une fonction d'exécution de code arbitraire **dans** l'application serait la cible
-idéale : une seule faille d'autorisation, ou un compte compromis malgré tout, donnerait
-toutes les données et tous les services. Elle obligerait aussi gate à détenir des accès
-qu'il n'a pas aujourd'hui (droits élevés sur la base, jeton de l'API Railway). Proposition :
+Jules a choisi l'exécution **complète** : code et requêtes arbitraires sur la base et les
+services, depuis l'application. Le risque reste celui décrit plus haut (une compromission
+réussie donne tout) ; la conception doit donc rendre cette compromission aussi difficile
+que possible et la limiter à un seul endroit. Proposition :
 
-1. **Dans l'application**, une console limitée et auditée :
-   - lecture SQL par un rôle PostgreSQL **en lecture seule**, avec durée et nombre de
-     lignes bornés ;
-   - **commandes prédéfinies** (relancer un job, rejouer un événement, vider un cache,
-     lancer une tâche de maintenance), chacune écrite, testée et journalisée.
-2. **Hors de l'application**, l'exécution arbitraire reste là où elle est déjà protégée :
-   la CLI et le tableau de bord Railway (`railway run`, `railway connect`), derrière leur
-   propre double authentification. Une faille de Tower ne peut pas les atteindre.
-3. Si l'écriture SQL libre doit exister dans l'application : clé de sécurité à chaque
-   requête, aperçu obligatoire, transaction annulée par défaut, et validation par une
-   seconde personne dès que deux personnes détiennent la permission.
+1. **Un exécuteur séparé, seul à détenir les accès élevés** : un service hangar `ops` sur
+   un réplica dédié, avec ses propres secrets (accès privilégié à la base, jeton de l'API
+   Railway). Gate et les autres réplicas gardent des droits minimaux et ne peuvent rien
+   exécuter eux-mêmes.
+2. **Chaque commande est signée par la clé de sécurité** : le défi WebAuthn contient
+   l'empreinte de la commande exacte, avec un nonce et une heure. L'exécuteur vérifie
+   **lui-même** la signature avec la clé publique enregistrée du compte, et la permission
+   en base. Résultat : même un gate entièrement compromis ne peut pas fabriquer une
+   commande valide sans la clé physique. Clé de sécurité obligatoire (pas de TOTP).
+3. **Usage unique et validité courte** (de l'ordre d'une minute) : une commande signée ne
+   peut pas être rejouée.
+4. **Écritures en deux temps** : une commande qui modifie des données s'exécute d'abord
+   dans une transaction annulée qui montre son effet ; la validation demande une seconde
+   signature.
+5. **Quatre yeux** dès que deux personnes détiennent la permission : la seconde signe
+   aussi. Tant que Jules est seul, sa signature suffit.
+6. **Journal et alerte** : commande, signataires et résultat (tronqué) en ajout seul,
+   alerte immédiate aux propriétaires.
+
+Limite honnête : si l'ordinateur de la personne est lui-même compromis au moment où elle
+signe, l'attaquant peut lui faire signer autre chose que ce qu'elle croit. L'affichage
+clair de la commande avant signature réduit ce risque sans l'annuler.
+
+### Connexion et méthodes de connexion (décidé par Jules ; détails proposés)
+
+Les personnes **choisissent** comment s'inscrire, parmi plusieurs méthodes, puis peuvent
+**lier d'autres méthodes** à leur compte (autres réseaux sociaux ou services).
+
+Détails proposés :
+
+- **Méthodes de départ** : X, Discord, Google, Apple, GitHub, e-mail (lien de connexion,
+  adresse vérifiée) et clé d'accès. La liste est extensible.
+- **Données minimales** : on ne demande à chaque fournisseur que l'identifiant et le
+  strict nécessaire (jamais l'accès aux posts ou aux messages). Une identité externe est
+  stockée par son **ID** chez le fournisseur, jamais par pseudo.
+- **Liaison** : lier ou retirer une méthode exige une connexion récente ; une identité
+  externe ne peut être liée qu'à un seul compte ; impossible de retirer la dernière
+  méthode.
+- **Comptes multiples** : laisser le choix rend plus facile la création de comptes en
+  série pour multiplier les quotas. Parade : quotas plus bas pour un compte récent, qui
+  montent avec l'ancienneté, les contributions acceptées et la liaison d'une méthode
+  difficile à créer en masse (X ou Discord anciens, par exemple) ; limitation des
+  inscriptions par adresse IP ; refus des adresses e-mail jetables.
+- **Compte X lié** : sert aussi au droit de réponse de l'auteur d'un post (section 6).
 
 ### Journal des actions
 
@@ -519,20 +553,19 @@ Ce qui reste : gate, hangar, intercom, cases, badges, extension, notes manuelles
 deviennent le circuit principal), Atlas et registre des sources (outils de recherche
 pour les humains et le MCP), découpage et regroupement par petits modèles.
 
-## 9. Questions ouvertes
+## 9. Questions tranchées le 2026-12-03
 
-1. **Inscription des contributeurs** : compte X, Discord, e-mail ? C'est la plus urgente :
-   elle conditionne les comptes, l'OAuth du MCP et la résistance aux comptes multiples
-   (une inscription par simple e-mail permet de multiplier les quotas).
-2. ~~Cases en instruction publics ou non~~ : **tranché** par Jules, visibles par
-   défaut via une permission du rôle de base, décochable (section 5). Proposé pour
-   limiter le risque de voir citer un travail en cours : bandeau « En instruction, pas un
-   verdict », et le verdict proposé n'est pas affiché avant sa validation (seuls les
-   éléments, les sources et la discussion le sont).
-3. **Échelle à quatre verdicts** (suppression de « plutôt vrai ») ?
-4. **Modération de contenus X** : toujours dans le périmètre, ou concentration sur le
-   fact-check ? (Indépendant de la modération des discussions, qui est nécessaire
-   dans tous les cas.)
-5. **Portée de `ops:execute`** : console limitée dans l'application, exécution arbitraire
-   laissée à Railway (recommandé), ou exécution arbitraire dans l'application (section 5,
-   « Permissions critiques »).
+1. **Inscription** : au choix parmi plusieurs méthodes, puis liaison d'autres méthodes
+   (section 5, « Connexion et méthodes de connexion »).
+2. **Cases en instruction** : visibles par défaut via une permission du rôle de base,
+   décochable ; bandeau « En instruction, pas un verdict » et verdict proposé masqué
+   avant validation (proposé).
+3. **Échelle** : quatre verdicts, choisis par Claude à la demande de Jules.
+4. **Modération de contenus X** : hors périmètre pour l'instant ; le type de case
+   `moderation` est retiré en session 1. La modération des discussions reste nécessaire.
+5. **`ops:execute`** : tous les droits, avec un exécuteur séparé et des commandes signées
+   par clé de sécurité (section 5).
+
+Les autres propositions de cette page (hiérarchie, propriétaires, rôle « Visiteurs »,
+pas de synchronisation avec les rôles Discord, catalogue des permissions, journal sans
+historique de navigation) sont **adoptées faute d'objection** et restent modifiables.

@@ -7,12 +7,12 @@
 
 ## Vue d'ensemble
 
-| Session | Lot | Résultat visible | À trancher avant |
+| Session | Lot | Résultat visible | Décisions utiles |
 |---|---|---|---|
-| **1** | Simplification | Plus de vagues, de niveaux ni de juge systématique ; processus plus légers | Modération de contenus X gardée ou non |
+| **1** | Simplification | Plus de vagues, de niveaux ni de juge systématique ; processus plus légers ; plus de type de case « modération » | Modération hors périmètre |
 | **2** | Comptes, rôles, permissions, journal | Rôles façon Discord, permissions personnelles à trois états, journal de toutes les actions | — |
-| **3** | Connexion et session sécurisée | Connexion des utilisateurs, OAuth, double authentification, permissions critiques protégées, console d'exploitation | Mode d'inscription ; portée de `ops:execute` |
-| **4** | Nouveau circuit des cases | Méthode dans le produit : instruction à charge et à décharge, contributions, relecture, verdicts, corrections | Échelle à quatre verdicts |
+| **3** | Connexion et session sécurisée | Connexion des utilisateurs, OAuth, double authentification, permissions critiques protégées, console d'exploitation | Inscription au choix ; `ops:execute` complet |
+| **4** | Nouveau circuit des cases | Méthode dans le produit : instruction à charge et à décharge, contributions, relecture, verdicts, corrections | Quatre verdicts |
 | **5** | Discussions | Fil de discussion typé par case, réponses obligatoires, droit de réponse, modération | — |
 | **6** | MCP | Serveur MCP pour tous les comptes, outils par permission, contrôle des citations, banc d'essai | — |
 
@@ -33,7 +33,8 @@ entre deux sessions** (au moins les sessions 1, 2 et 4).
 reste.
 
 - **Retiré** : vagues, récits et signaux de coordination ; niveaux N0 à N4, profils de
-  traitement, ordonnanceur et vérification légère ; enquête automatique (cadrage, juge,
+  traitement, ordonnanceur et vérification légère ; type de case `moderation`
+  (modération hors périmètre pour l'instant) ; enquête automatique (cadrage, juge,
   second avis, objection, escalade, seconde passe) déclenchée par le flux ; recalibrage
   et distillation liés au juge automatique. Côté gate : routes `levels`, `narratives`,
   `profiles`. Côté bot : `/narratives`, `/profiles` et les boutons associés.
@@ -83,9 +84,10 @@ que le public puisse se connecter.
 **Objectif** : que tout le monde puisse se connecter, et que les permissions critiques
 soient réellement protégées.
 
-- **Connexion** des utilisateurs selon le mode d'inscription choisi par Jules, sessions
-  normales, révocation, liaison des comptes X et Discord (le compte X lié sert au droit
-  de réponse et à la résistance aux comptes multiples).
+- **Connexion** au choix : X, Discord, Google, Apple, GitHub, e-mail vérifié, clé
+  d'accès ; liaison d'autres méthodes au même compte ; sessions normales, révocation ;
+  quotas progressifs contre les comptes multiples (le compte X lié sert aussi au droit de
+  réponse).
 - **Serveur d'autorisation OAuth** pour le MCP et les autres clients : vérifier au moment
   de l'implémentation la version en vigueur de la spécification MCP sur l'autorisation
   et ce que les clients (Claude, ChatGPT) acceptent, dans leur documentation officielle.
@@ -94,8 +96,10 @@ soient réellement protégées.
   inactivité et durée maximale, reconfirmation par clé pour les actions les plus graves,
   alertes aux propriétaires, refus des permissions critiques hors session sécurisée et
   par le MCP ou le bot.
-- **Console d'exploitation** (`ops:execute`), selon la portée choisie par Jules ; par
-  défaut : SQL en lecture seule par un rôle PostgreSQL dédié et commandes prédéfinies.
+- **Exécution à distance** (`ops:execute`, tous les droits) : service hangar `ops` sur un
+  réplica dédié, seul détenteur des accès élevés ; commandes signées par clé de sécurité
+  et vérifiées par l'exécuteur lui-même ; usage unique ; écritures en deux temps ; quatre
+  yeux dès deux détenteurs.
 - **Quotas par compte** : le mécanisme commun (compteurs par compte, par rôle, par jour),
   réutilisé ensuite par les discussions et le MCP.
 - **Tests de sécurité** : jeton volé sans second facteur, rejeu, session restaurée par le
@@ -117,7 +121,7 @@ soient réellement protégées.
   (rang, indépendance, compétence, intérêt), changements d'avis tracés.
 - **Contributions** (`cases:contribute`) : éléments et propositions de note, marqués
   « préparé avec une IA » au besoin.
-- **Verdicts** : échelle validée par Jules ; « Trompeur » avec mécanisme obligatoire ;
+- **Verdicts** : Exact, Trompeur, Faux, Invérifiable ; « Trompeur » avec mécanisme obligatoire ;
   « ce qui changerait ce verdict » ; vocabulaire d'incertitude fixe.
 - **Relecture** : contrôle d'orientation en six tests et meilleure objection écrite,
   relecteur distinct du rédacteur, validation par un éditeur ; pré-mortem proposé sur les
@@ -188,6 +192,6 @@ permissions (session 2), mais **pas** les permissions critiques, réservées au 
   (gate, bot) et « pipeline », pas en laissant du code mort branché.
 - **Sécurité (session 3)** : c'est la session où une erreur coûte le plus cher ; elle
   n'est pas déléguée et ses tests de sécurité sont obligatoires.
-- **Questions ouvertes** : chacune bloque une session précise (tableau du haut) ; sans
-  réponse, la session concernée part sur la proposition par défaut et le note dans
-  `decisions.md`.
+- **Exécution à distance (session 3)** : c'est la permission la plus dangereuse ; sa
+  conception (exécuteur séparé, signature par clé) ne doit pas être simplifiée en cours
+  de route.
