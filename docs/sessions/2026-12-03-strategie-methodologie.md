@@ -34,13 +34,24 @@ traitement du problème de la note exacte mais orientée (une seule facette).
   règle ABC de la police britannique, vision tunnel, hypothèses concurrentes, ICD 203,
   démasquage séquentiel, discipline de vérification, Bellingcat, pré-mortem) et
   vocabulaire fixe de l'incertitude.
-- `docs/README.md` : page ajoutée au sommaire.
+- `docs/strategie.md` : toute la discussion sur la stratégie (rôle de l'IA, différence
+  avec les Community Notes, rôles, file, MCP, quotas, garde-fous, ordre de réalisation),
+  en séparant ce qui est décidé de ce qui est proposé.
+- `docs/decisions.md` : section du 2026-12-03 (décidé par Jules, proposé, questions
+  ouvertes).
+- Bandeau de renvoi vers la stratégie dans `roadmap.md`, `factcheck/README.md`,
+  `factcheck/niveaux.md` et `factcheck/vagues.md`.
+- `docs/README.md` : pages ajoutées au sommaire.
 - Aucun changement de code.
 
 ## Décisions
 
-Aucune décision durable reportée dans `docs/decisions.md` : tout est encore au stade de
-proposition. Pistes discutées avec Jules (non validées) :
+Reportées dans `docs/decisions.md` (section du 2026-12-03), en deux tableaux : ce que
+Jules a décidé (humain juge, grands modèles sur demande seulement, petits modèles pour
+découpage, regroupement et traduction, fin des vagues, simplification, méthode unique à
+charge et à décharge, participation ouverte différente des Community Notes, MCP avec
+connexion obligatoire et quotas par personne) et ce qui reste proposé. Propositions
+principales :
 
 - La communauté instruit, l'équipe tranche selon une méthode publique ; un verdict vaut
   pour toutes les reprises d'une même affirmation.

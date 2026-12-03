@@ -1,5 +1,9 @@
 # Fact-check : plan d'implémentation
 
+> **Refonte du 2026-12-03** : la stratégie a changé (l'humain juge, plus de vagues,
+> système simplifié, MCP). Voir [../strategie.md](../strategie.md). Cette page décrit le plan ou le
+> système **existant**, qui sera simplifié.
+
 Plan concret d'intégration du fact-checker dans 12A Tower, rédigé le 2026-11-10. Il part
 du plan de Fable (cascade E0 à E8, affirmations plutôt que posts, verdict aveugle,
 profils, budgets) et le rend **implémentable** dans le socle existant. Il intègre les

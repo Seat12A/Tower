@@ -567,3 +567,49 @@ chaque étape, seconde passe du juge) par demande épuiserait le forfait.
 | `TOWER_FC_REQUEST_LEVEL`, `N3` par défaut (`N4` possible) | N3 : profondeur standard (Sonnet), renforcée automatiquement seulement en cas de doute (`TOWER_FC_ESCALATION_THRESHOLD`), plafond de 0,10 $ au lieu de 0,60 $, réutilisation d'un verdict actif permise |
 | Une demande N3 sur un contenu déjà extrait relance une enquête si besoin | Sans cela, une demande sur un post déjà vu par le flux de masse ne produirait rien |
 | Différence de comportement à connaître : en N3, une affirmation jugée non vérifiable ne produit pas de brouillon (en N4, un brouillon « Non vérifiable » allait à l'équipe) | Règle existante du N3, gardée telle quelle |
+
+## Nouvelle stratégie : l'humain juge, l'IA assiste (Jules, 2026-12-03)
+
+Refonte de la stratégie de Seat 12A. Détails : [strategie.md](strategie.md) et
+[methodologie.md](methodologie.md). **Le code n'a pas encore changé.** Ces décisions
+remettent en cause, sur décision de Jules, une partie des décisions antérieures des lots
+3 à 6 (juge automatique, niveaux, vagues) ; celles-ci restent consignées plus haut comme
+historique.
+
+### Décidé par Jules
+
+| Décision | Raison |
+|---|---|
+| Plus de fact-check systématique par de grands modèles : le jugement revient à l'humain ; un grand modèle seulement sur demande ou ponctuellement | Coût trop élevé, même avec des tokens gratuits ; faire payer les utilisateurs est exclu (personne ne paierait, et c'est incompatible avec la posture d'objectivité) |
+| Les petits modèles gardent les tâches automatiques : découpage en affirmations, regroupement, traduction | Peu coûteux et utiles ; le regroupement fait profiter chaque verdict humain à toutes les reprises d'une affirmation |
+| Suppression du système de vagues | Apporte peu |
+| Simplification forte des systèmes (niveaux et réglages actuels jugés incompréhensibles) | Le système doit être compréhensible et utilisable au quotidien |
+| Une méthodologie unique, simple et claire, toujours suivie ; instruction **à charge et à décharge** | Fiabilité et objectivité ; principe repris de l'instruction judiciaire |
+| La neutralité est un idéal impossible, mais on doit s'en approcher le plus possible ; traitement explicite du problème de la note exacte mais orientée (une seule facette) | Demande de Jules ; complète la règle « objectif, pas neutre à mi-chemin » du 2026-11-11 |
+| Participation réellement ouverte au fact-check, mais avec un système **différent des Community Notes** | Sans différence, le projet n'a pas d'intérêt |
+| Un serveur **MCP** : vérification d'une information par l'utilisateur avec son modèle préféré ; outils plus poussés pour l'équipe selon le rôle | Le raisonnement est payé par l'utilisateur, sur son abonnement ; utile au public comme aux vérificateurs |
+| L'agent qui utilise le MCP doit être nettement meilleur qu'un modèle à qui l'on donne seulement le tweet, grâce aux outils et à la méthode | Sans gain réel, le MCP ne sert à rien |
+| Connexion **obligatoire** pour utiliser le MCP, **quotas par personne** | Contrôle des abus et des coûts par compte plutôt que par adresse IP |
+
+### Proposé, à valider par Jules
+
+| Proposition | Raison |
+|---|---|
+| Positionnement : la communauté instruit, l'équipe tranche selon une méthode publique et signe ; un verdict vaut pour toutes les reprises de l'affirmation | Différence nette avec les Community Notes : preuves plutôt que vote, responsabilité identifiée, unité = affirmation |
+| Méthodologie de [methodologie.md](methodologie.md) (étapes, contrôle d'orientation en six tests, pratiques des professionnels de l'enquête, vocabulaire de l'incertitude) | Fondée sur des études et sur les pratiques des magistrats, enquêteurs, analystes et journalistes |
+| Quatre verdicts : Exact, Trompeur, Faux, Invérifiable (« plutôt vrai » supprimé) ; un « Trompeur » nomme son mécanisme dans une liste fermée | Les fact-checkers s'accordent peu sur les catégories du milieu |
+| Trois rôles (contributeur, vérificateur, éditeur), file unique triée par un score aveugle à l'auteur, quatre statuts de dossier | Remplace niveaux, profils et profondeurs |
+| Retrait du juge systématique, du second avis, de l'objection, de l'escalade, de l'ordonnanceur, des signaux de coordination, des niveaux N0 à N4 et des profils de traitement | Conséquence de la décision sur l'IA ; réduit la complexité et la RAM |
+| Simplification en deux temps : désactiver par configuration, puis supprimer le code en expand/contract | Compatible avec le code déployé ; réversible au début |
+| MCP monté dans gate (`/mcp`), chargé seulement s'il est activé ; mêmes cas d'usage que l'API ; authentification OAuth partagée avec le site et l'extension | Pas de nouveau processus (RAM) ; mêmes permissions, audit et événements |
+| Outils du MCP : lecture exacte du post, verdicts existants sur la même affirmation, Atlas, registre des sources, méthode guidée, contrôle des citations, envoi en contribution | Ce qu'un modèle seul n'a pas ; gain à mesurer par un banc d'essai avec et sans MCP |
+| Quotas sur ce qui coûte (lectures X, contrôles de citations, Atlas, petit modèle hors cache, demandes et contributions) ; simple limite de débit sur les lectures en base | Coût maîtrisé sans gêner la consultation |
+| Garde-fous du MCP : verdict Seat 12A et conclusion du modèle toujours distingués ; contribution rattachée à une personne ; contenu des posts balisé comme non fiable ; protections SSRF du contrôle des citations | Éviter qu'un modèle attribue ses conclusions à Seat 12A ; injection de prompt ; sécurité |
+| Ordre : méthodologie, simplification, comptes et OAuth, MCP, outils de participation | La connexion obligatoire fait des comptes un prérequis du MCP |
+
+### Questions ouvertes
+
+1. Mode d'inscription des contributeurs (compte X, Discord, e-mail).
+2. Dossiers en instruction publics ou non.
+3. Échelle à quatre verdicts.
+4. Modération de contenus X dans le périmètre ou non.
