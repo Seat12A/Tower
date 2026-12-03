@@ -262,6 +262,7 @@ rôle de départ se décoche.
 | `usage:read` | gardée, **élargie** | É | Budgets, allocation gratuite et consommation des quotas |
 | `quotas:manage` | **nouvelle**, remplace `profiles:manage` (**critique**) | — | Régler les quotas par rôle et les budgets |
 | `errors:read`, `errors:manage` | gardées | — | Erreurs et incidents |
+| `audit:read` | **nouvelle** (**critique**) | — | Consulter le journal des actions (il révèle l'activité de chaque compte) |
 | `ops:execute` | **nouvelle** (demandée par Jules) | — | Exécuter du code ou des requêtes à distance sur la base et les services (**critique**, portée à valider : voir « Permissions critiques ») |
 | `content:ingest`, `events:read` | gardées | NA (services) | Extension et radar ; flux d'événements des services |
 
@@ -290,7 +291,8 @@ fenêtre ouverte à ce moment-là, et que les dégâts possibles restent limité
 #### Liste des permissions critiques (proposée)
 
 `roles:manage`, `permissions:manage_others`, `permissions:manage_self`,
-`hierarchy:bypass`, `users:manage`, `users:ban`, `quotas:manage`, `ops:execute`. La liste
+`hierarchy:bypass`, `users:manage`, `users:ban`, `quotas:manage`, `ops:execute`,
+`audit:read`. La liste
 est fixée dans le code (un rôle ne peut pas rendre une permission critique « banale »).
 
 #### Fonctionnement de la session sécurisée (proposé)
@@ -326,6 +328,46 @@ qu'il n'a pas aujourd'hui (droits élevés sur la base, jeton de l'API Railway).
 3. Si l'écriture SQL libre doit exister dans l'application : clé de sécurité à chaque
    requête, aperçu obligatoire, transaction annulée par défaut, et validation par une
    seconde personne dès que deux personnes détiennent la permission.
+
+### Journal des actions
+
+#### Ce que Jules a décidé
+
+**Toutes les actions sont journalisées, même les plus petites.**
+
+#### Mise en œuvre (proposée)
+
+- **Ce qui est journalisé** :
+  - toute écriture, quelle qu'elle soit (un message de discussion, une réaction de
+    relecture, un changement de rôle, une demande de fact-check…), par une personne, un
+    service ou le système ;
+  - toute action faite en session sécurisée, **lectures comprises** (consultation d'un
+    compte, requête SQL de la console) ;
+  - les lectures sensibles hors session sécurisée (données personnelles d'un compte) ;
+  - les **tentatives refusées** (permission manquante, second facteur faux) : c'est souvent
+    le premier signe d'une attaque.
+- **Ce qui ne l'est pas, par personne** (proposé) : la simple consultation des pages
+  publiques. La journaliser compte par compte créerait un historique de navigation de
+  chaque utilisateur, contraire à la minimisation des données (RGPD) et à la règle « rien
+  sur l'utilisateur » ; on garde des compteurs agrégés.
+- **Contenu d'une entrée** : qui (compte, ou service, ou système), par quel canal (site,
+  bot, MCP, CLI, job), quelle action (code stable), sur quoi, l'état avant et après (ou
+  la différence), le motif quand il y en a un, l'identifiant de la requête, la date.
+  Jamais de secret (jeton, code, mot de passe).
+- **Écrit dans la même transaction** que l'action, par le cas d'usage (prolongement de la
+  règle d'architecture n° 2) : pas d'action sans entrée, pas d'entrée sans action.
+- **Impossible à modifier, techniquement** : le rôle PostgreSQL de l'application n'a que
+  le droit d'**insérer** dans la table du journal (ni modification ni suppression). Les
+  entrées des actions critiques sont chaînées par empreinte, ce qui rend visible toute
+  altération faite directement en base.
+- **Consultation** : un « journal des actions » filtrable, comme celui de Discord, avec la
+  permission critique `audit:read`. Chacun peut voir **ses propres** actions.
+- **Volume et durée** : table partitionnée par mois ; durée de conservation à fixer (les
+  données personnelles ne se gardent pas indéfiniment), plus longue pour les actions
+  critiques. L'adresse IP n'est conservée que pour les actions critiques et les
+  tentatives refusées, avec une durée courte.
+- **Remplace les journaux dispersés** : `case_events` et les autres historiques actuels
+  sont repris dans ce journal unique au fil de la refonte (expand/contract).
 
 ### Passage depuis l'existant (décidé : pas de reprise des membres)
 

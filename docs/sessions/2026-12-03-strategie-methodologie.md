@@ -50,7 +50,8 @@ traitement du problème de la note exacte mais orientée (une seule facette).
   hiérarchie (décision de Jules) et leurs limites proposées ; catalogue des permissions
   (noms actuels repris, ajouts, renommages, retraits) ; abandon de `staff_members` sans
   reprise de données (Jules est le seul membre) ; `users:manage` et `ops:execute` ;
-  permissions critiques derrière une session sécurisée à double authentification.
+  permissions critiques derrière une session sécurisée à double authentification ;
+  journalisation de toutes les actions (décision de Jules).
 - `docs/README.md` : pages ajoutées au sommaire.
 - Aucun changement de code.
 
