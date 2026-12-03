@@ -177,6 +177,22 @@ donne seulement le tweet.
 
 ---
 
+## Sessions en parallèle
+
+| Combinaison | Possible ? | Pourquoi |
+|---|---|---|
+| 1 et 2 | **Non** | La session 2 journalise tous les cas d'usage, y compris ceux que la session 1 supprime ; les deux touchent gate, le bot et la chaîne des migrations |
+| 2 et 3 | **Non** | La connexion et la session sécurisée reposent sur les comptes et les permissions de la session 2 |
+| 3 et 4 | **Partiellement** | Le circuit des cases n'a besoin que des comptes et des permissions (session 2) ; mais les deux ajoutent des migrations et touchent les mêmes routes. Possible avec des fichiers bien séparés, déconseillé |
+| 5 et 6 | **Oui** | Après la session 4, discussions et MCP touchent des fichiers différents ; le MCP part sans ses outils de discussion, ajoutés à la fin quand la session 5 est fusionnée |
+| Site, extension (autres dépôts) | **Oui**, à tout moment | Ils ne dépendent que du contrat de l'API, documenté au fil des sessions |
+
+Règles pour deux sessions en parallèle : une branche chacune ; un ordre de fusion fixé à
+l'avance ; la seconde à fusionner raccroche sa migration à la tête de la première
+(Alembic n'accepte qu'une seule tête) ; base de test distincte ; aucun fichier modifié
+par les deux. Chaque session parallèle consomme aussi du forfait : le gain de temps se
+paie en usage.
+
 ## Hors de ce dépôt
 
 Le **site** et l'**extension** sont d'autres projets. Ce plan leur fournit l'API
