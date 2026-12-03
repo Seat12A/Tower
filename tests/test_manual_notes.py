@@ -19,7 +19,7 @@ from tower.core.domain.factcheck.manual import (
     validate_manual_note,
 )
 from tower.core.domain.factcheck.values import ContextNeed, Veracity
-from tower.core.domain.security import Actor, Permission, Role
+from tower.core.domain.security import Actor, Permission
 from tower.core.factcheck import names, runtime
 from tower.core.jobs.queue import PermanentError
 from tower.core.models.events import Event
@@ -31,13 +31,14 @@ from tower.intercom.gate_client import GateClient
 from tower.intercom.handlers import factcheck as fc
 from tower.services.factcheck.jobs import manual
 
+from .actors import person
 from .conftest import TokenFactory
 from .test_factcheck_service import FakePlatform, ctx, jobs_of, platform_item, scalar, set_x_budget
 from .test_gate_factcheck import AddStaff, h
 
 SERVICE = Actor.service("intercom", frozenset(Permission))
-REVIEWER = Actor.staff(1001, frozenset({Role.REVIEWER}), SERVICE)
-EDITOR = Actor.staff(1002, frozenset({Role.EDITOR}), SERVICE)
+REVIEWER = person(1001, "reviewer", via=SERVICE)
+EDITOR = person(1002, "editor", via=SERVICE)
 EXT = "1850000000000000777"
 URL = f"https://x.com/someone/status/{EXT}"
 
@@ -206,7 +207,7 @@ async def test_unknown_post_queues_the_job_once(db: Database) -> None:
 
 
 async def test_permissions_and_bad_post(db: Database) -> None:
-    viewer = Actor.staff(1003, frozenset(), SERVICE)
+    viewer = person(1003, via=SERVICE)
     async with db.transaction() as s:
         with pytest.raises(PermissionDenied):
             await uc.submit_manual_note(s, viewer, note(), url=URL)

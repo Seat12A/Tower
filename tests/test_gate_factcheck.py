@@ -230,7 +230,7 @@ async def test_factchecks_in_progress(client: httpx.AsyncClient, bot: str, db: D
     assert [(q["step"], q["status"], q["external_id"]) for q in body["requests"]] == [
         ("reading", "queued", EXT)
     ]
-    assert body["requests"][0]["requested_by"].startswith(f"staff:{EDITOR}")
+    assert body["requests"][0]["requested_by"].startswith("account:")
     [inv] = body["investigations"]
     assert inv["stage"] == "judging" and inv["cost_usd"] == 0.042
     assert inv["url"] == "https://x.com/i/status/1850000000000000555" and inv["claim"]

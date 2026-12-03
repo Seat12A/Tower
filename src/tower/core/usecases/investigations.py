@@ -187,7 +187,7 @@ async def complete_investigation(
     ``updates``: extra investigation columns (``framing``…); ``flags``: replaces the
     investigation flags. Returns ``None`` when the investigation already reached a final
     stage (replay)."""
-    actor.require(Permission.FACTCHECK_REQUEST)
+    actor.require(Permission.FACTCHECK_AI_REQUEST)
     inv = await _lock(session, investigation)
     if inv.stage in _FINAL_STAGES:
         return None
@@ -300,7 +300,7 @@ async def fail_investigation(
 ) -> bool:
     """Mark the investigation ``failed`` (short error text) and publish
     ``investigation.completed`` with outcome ``failed``. False when already final."""
-    actor.require(Permission.FACTCHECK_REQUEST)
+    actor.require(Permission.FACTCHECK_AI_REQUEST)
     inv = await _lock(session, investigation)
     if inv.stage in _FINAL_STAGES:
         return False

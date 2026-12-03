@@ -16,125 +16,196 @@ from tower.core.domain.errors import InvalidInput, PermissionDenied
 
 
 class Permission(StrEnum):
+    # Cases and fact-check
     CASE_READ_PUBLIC = "cases:read_public"
     CASE_READ = "cases:read"
     CASE_CREATE = "cases:create"
+    CASE_CONTRIBUTE = "cases:contribute"
     CASE_REVIEW = "cases:review"
+    CASE_RESPOND = "cases:respond"
     CASE_DECIDE = "cases:decide"
     CASE_PUBLISH = "cases:publish"
-    EVENTS_READ = "events:read"
-    STAFF_READ = "staff:read"  # list the ranked team and read a member
-    STAFF_MANAGE = "staff:manage"  # rank and unrank members
+    QUEUE_MANAGE = "queue:manage"
+    FACTCHECK_AI_REQUEST = "factcheck:ai_request"
+    GROUPS_MANAGE = "claim_groups:manage"
+    FACTS_WRITE = "reference_facts:write"
+    FACTS_VALIDATE = "reference_facts:validate"
+    # Discussions
+    DISCUSSIONS_READ = "discussions:read"
+    DISCUSSIONS_POST = "discussions:post"
+    DISCUSSIONS_MODERATE = "discussions:moderate"
+    # Accounts, roles and permissions
+    USERS_READ = "users:read"
+    USERS_RESTRICT = "users:restrict"
+    USERS_MANAGE = "users:manage"
+    USERS_BAN = "users:ban"
+    ROLES_MANAGE = "roles:manage"
     PERMISSIONS_MANAGE_OTHERS = "permissions:manage_others"
     PERMISSIONS_MANAGE_SELF = "permissions:manage_self"
-    ERRORS_READ = "errors:read"
-    ERRORS_MANAGE = "errors:manage"
-    CONTENT_INGEST = "content:ingest"
+    HIERARCHY_BYPASS = "hierarchy:bypass"
+    # Sources, watchlist, badges
+    REGISTRY_READ = "registry:read"
+    REGISTRY_WRITE = "registry:write"
     WATCHLIST_READ = "watchlist:read"
     WATCHLIST_WRITE = "watchlist:write"
-    USAGE_READ = "usage:read"
-    FACTCHECK_REQUEST = "factcheck:request"
-    GROUPS_MANAGE = "claim_groups:manage"  # merge, split (lot 4)
-    FACTS_WRITE = "reference_facts:write"  # create a reference fact
-    FACTS_VALIDATE = "reference_facts:validate"  # validate facts and value bands
-    PROFILES_READ = "profiles:read"  # DEPRECATED (processing profiles removed)
-    PROFILES_MANAGE = "profiles:manage"  # DEPRECATED
-    LEVELS_OVERRIDE = "levels:override"  # DEPRECATED (level overrides removed)
-    REGISTRY_READ = "registry:read"  # reliability and country registries (lot 6)
-    REGISTRY_WRITE = "registry:write"  # edit them (editors)
-    BADGES_READ_PUBLIC = "badges:read_public"  # badge lookup (extension, website)
-    BADGES_SUBMIT = "badges:submit"  # submit a badge request or a report
-    BADGES_READ = "badges:read"  # history, requests, reports, affiliations (team)
-    BADGES_MANAGE = "badges:manage"  # grant, revoke, block, affiliate, decide (team)
+    BADGES_READ_PUBLIC = "badges:read_public"
+    BADGES_SUBMIT = "badges:submit"
+    BADGES_READ = "badges:read"
+    BADGES_MANAGE = "badges:manage"
     BADGES_ORG_MANAGE = "badges:org_manage"  # an organisation manages its affiliates
-
-
-class Role(StrEnum):
-    REVIEWER = "reviewer"  # takes a case into review
-    EDITOR = "editor"  # validates, rejects and marks as published
-    ADMIN = "admin"  # everything, including team management
+    # Operations
+    USAGE_READ = "usage:read"
+    QUOTAS_MANAGE = "quotas:manage"
+    ERRORS_READ = "errors:read"
+    ERRORS_MANAGE = "errors:manage"
+    AUDIT_READ = "audit:read"
+    OPS_EXECUTE = "ops:execute"
+    CONTENT_INGEST = "content:ingest"
+    EVENTS_READ = "events:read"
 
 
 class ActorKind(StrEnum):
     SYSTEM = "system"  # internal processes (hangar, radar)
     SERVICE = "service"  # client authenticated by service token (bot…)
-    STAFF = "staff"  # team member, acting via a service (Discord ID)
+    ACCOUNT = "account"  # a person, acting via a service (Discord ID) for now
     INSTALLATION = "installation"  # Chromium extension (anonymous token)
     ORGANIZATION = "organization"  # badged organisation (organisation key)
-    ANONYMOUS = "anonymous"  # public website
+    ANONYMOUS = "anonymous"  # not signed in (website)
 
 
-DEPRECATED_PERMISSIONS = frozenset(
-    {Permission.PROFILES_READ, Permission.PROFILES_MANAGE, Permission.LEVELS_OVERRIDE}
+class RoleKind(StrEnum):
+    BASE = "base"  # every signed-in account holds it implicitly (like @everyone)
+    VISITORS = "visitors"  # people who are not signed in
+    CUSTOM = "custom"
+
+
+class PermissionState(StrEnum):
+    """Personal permission override; no row means "inherited" from the roles."""
+
+    ALLOW = "allow"
+    DENY = "deny"
+
+
+NOT_GRANTABLE = frozenset(
+    {Permission.CONTENT_INGEST, Permission.EVENTS_READ, Permission.BADGES_ORG_MANAGE}
 )
-"""Kept in the enum so stored grants still parse; no longer used by any code and removed
-from the default role grants."""
+"""Permissions of non-person actors (services, extension, organisations)."""
+GRANTABLE_PERMISSIONS: frozenset[Permission] = frozenset(Permission) - NOT_GRANTABLE
+"""Permissions a role or a person can hold."""
 
-ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
-    Role.REVIEWER: frozenset(
-        {
-            Permission.CASE_READ_PUBLIC,
-            Permission.CASE_READ,
-            Permission.CASE_CREATE,
-            Permission.CASE_REVIEW,
-            Permission.WATCHLIST_READ,
-            Permission.FACTS_WRITE,
-            Permission.REGISTRY_READ,
-            Permission.BADGES_READ,
-        }
-    ),
-    Role.EDITOR: frozenset(
-        {
-            Permission.CASE_READ_PUBLIC,
-            Permission.CASE_READ,
-            Permission.CASE_CREATE,
-            Permission.CASE_REVIEW,
-            Permission.CASE_DECIDE,
-            Permission.CASE_PUBLISH,
-            Permission.WATCHLIST_READ,
-            Permission.WATCHLIST_WRITE,
-            Permission.USAGE_READ,
-            Permission.FACTCHECK_REQUEST,
-            Permission.GROUPS_MANAGE,
-            Permission.FACTS_WRITE,
-            Permission.FACTS_VALIDATE,
-            Permission.REGISTRY_READ,
-            Permission.REGISTRY_WRITE,
-            Permission.BADGES_READ,
-            Permission.BADGES_MANAGE,
-        }
-    ),
-    Role.ADMIN: frozenset(Permission) - DEPRECATED_PERMISSIONS,
+CRITICAL_PERMISSIONS = frozenset(
+    {
+        Permission.USERS_MANAGE,
+        Permission.USERS_BAN,
+        Permission.ROLES_MANAGE,
+        Permission.PERMISSIONS_MANAGE_OTHERS,
+        Permission.PERMISSIONS_MANAGE_SELF,
+        Permission.HIERARCHY_BYPASS,
+        Permission.QUOTAS_MANAGE,
+        Permission.AUDIT_READ,
+        Permission.OPS_EXECUTE,
+    }
+)
+"""Their use is chained in the audit log (secure session enforcement: session 3)."""
+
+VISITOR_ALLOWED = frozenset(
+    {
+        Permission.CASE_READ_PUBLIC,
+        Permission.CASE_READ,
+        Permission.DISCUSSIONS_READ,
+        Permission.REGISTRY_READ,
+        Permission.BADGES_READ_PUBLIC,
+        Permission.BADGES_SUBMIT,
+    }
+)
+"""The only permissions the "Visitors" role may carry: reads, plus badge requests and
+reports (already open to anonymous users). No write can be tied to a person without an
+account."""
+
+BASE_ROLE_PERMISSIONS = frozenset(
+    {
+        Permission.CASE_READ_PUBLIC,
+        Permission.CASE_CREATE,
+        Permission.CASE_CONTRIBUTE,
+        Permission.DISCUSSIONS_READ,
+        Permission.DISCUSSIONS_POST,
+        Permission.REGISTRY_READ,
+        Permission.BADGES_READ_PUBLIC,
+        Permission.BADGES_SUBMIT,
+    }
+)
+REVIEWER_PERMISSIONS = frozenset(
+    {
+        Permission.CASE_READ,
+        Permission.CASE_REVIEW,
+        Permission.CASE_RESPOND,
+        Permission.FACTS_WRITE,
+        Permission.WATCHLIST_READ,
+        Permission.BADGES_READ,
+    }
+)
+EDITOR_PERMISSIONS = REVIEWER_PERMISSIONS | {
+    Permission.CASE_DECIDE,
+    Permission.CASE_PUBLISH,
+    Permission.QUEUE_MANAGE,
+    Permission.FACTCHECK_AI_REQUEST,
+    Permission.GROUPS_MANAGE,
+    Permission.FACTS_VALIDATE,
+    Permission.DISCUSSIONS_MODERATE,
+    Permission.USERS_READ,
+    Permission.USERS_RESTRICT,
+    Permission.REGISTRY_WRITE,
+    Permission.WATCHLIST_WRITE,
+    Permission.BADGES_MANAGE,
+    Permission.USAGE_READ,
 }
+VISITORS_ROLE_PERMISSIONS = VISITOR_ALLOWED - {Permission.CASE_READ}
+"""``cases:read`` joins the base and Visitors roles only once proposed verdicts are
+masked before validation (redesign session 4): until then it stays with reviewers."""
 
-PUBLIC_PERMISSIONS = frozenset(
-    {Permission.CASE_READ_PUBLIC, Permission.BADGES_READ_PUBLIC, Permission.BADGES_SUBMIT}
+
+@dataclass(frozen=True, slots=True)
+class DefaultRole:
+    name: str
+    kind: RoleKind
+    position: int
+    permissions: frozenset[Permission]
+    public: bool = False
+
+
+DEFAULT_ROLES: tuple[DefaultRole, ...] = (
+    DefaultRole("Contributors", RoleKind.BASE, 0, BASE_ROLE_PERMISSIONS),
+    DefaultRole("Visitors", RoleKind.VISITORS, 0, VISITORS_ROLE_PERMISSIONS),
+    DefaultRole("Reviewers", RoleKind.CUSTOM, 1, REVIEWER_PERMISSIONS, public=True),
+    DefaultRole("Editors", RoleKind.CUSTOM, 2, EDITOR_PERMISSIONS, public=True),
 )
+"""Roles created by the migration (and re-created by the tests); all editable."""
+
+PUBLIC_PERMISSIONS = VISITORS_ROLE_PERMISSIONS
+"""Fallback for anonymous users when the "Visitors" role cannot be read."""
 INSTALLATION_PERMISSIONS = frozenset(
     {Permission.CONTENT_INGEST, Permission.BADGES_READ_PUBLIC, Permission.BADGES_SUBMIT}
 )
-ORGANIZATION_PERMISSIONS = PUBLIC_PERMISSIONS | {Permission.BADGES_ORG_MANAGE}
-
-NOT_GRANTABLE = frozenset(
+ORGANIZATION_PERMISSIONS = frozenset(
     {
         Permission.CASE_READ_PUBLIC,
-        Permission.CONTENT_INGEST,
-        Permission.EVENTS_READ,
         Permission.BADGES_READ_PUBLIC,
         Permission.BADGES_SUBMIT,
         Permission.BADGES_ORG_MANAGE,
     }
 )
-"""Permissions that belong to the service or the public, never to a member."""
-GRANTABLE_PERMISSIONS: frozenset[Permission] = (
-    frozenset(Permission) - NOT_GRANTABLE - DEPRECATED_PERMISSIONS
-)
-"""Permissions that can be granted individually to a ranked team member."""
+SERVICE_BASE_PERMISSIONS = ORGANIZATION_PERMISSIONS - {Permission.BADGES_ORG_MANAGE}
+"""Added to every service token's scopes (public reads)."""
 
 
+_LEGACY_NAMES = {
+    "staff:read": "users:read",
+    "staff:manage": "roles:manage",
+    "factcheck:request": "factcheck:ai_request",
+}
 _LEGACY_PREFIXES = (("dossiers:", "cases:"),)
-"""Old permission names still accepted (expand step of the dossier -> case rename;
-contract: rewrite the stored names, then drop this alias)."""
+"""Old permission names still accepted (stored service scopes, typed names). Removed
+names (``profiles:*``, ``levels:override``) parse as unknown and are ignored."""
 
 
 def to_permission(value: str) -> Permission | None:
@@ -142,11 +213,14 @@ def to_permission(value: str) -> Permission | None:
     for old, new in _LEGACY_PREFIXES:
         if value.startswith(old):
             value = new + value[len(old) :]
+    value = _LEGACY_NAMES.get(value, value)
     return Permission(value) if value in Permission else None
 
 
-def parse_grantable(values: Iterable[str]) -> frozenset[Permission]:
-    """Validate permission names for an individual grant (``InvalidInput`` otherwise)."""
+def parse_grantable(
+    values: Iterable[str], *, allowed: frozenset[Permission] = GRANTABLE_PERMISSIONS
+) -> frozenset[Permission]:
+    """Validate permission names for a role or a person (``InvalidInput`` otherwise)."""
     out: set[Permission] = set()
     for value in values:
         permission = to_permission(str(value))
@@ -154,9 +228,9 @@ def parse_grantable(values: Iterable[str]) -> frozenset[Permission]:
             raise InvalidInput(
                 "Unknown permission", code=ec.STF_BAD_PERMISSION, permission=str(value)[:64]
             )
-        if permission not in GRANTABLE_PERMISSIONS:
+        if permission not in allowed:
             raise InvalidInput(
-                "Permission cannot be granted to a member",
+                "Permission cannot be granted here",
                 code=ec.STF_BAD_PERMISSION,
                 permission=permission.value,
             )
@@ -164,45 +238,59 @@ def parse_grantable(values: Iterable[str]) -> frozenset[Permission]:
     return frozenset(out)
 
 
-def role_permissions(roles: Iterable[str]) -> frozenset[Permission]:
-    """Union of the permissions of the (known) roles, restricted to grantable ones."""
-    granted: set[Permission] = set()
-    for role in roles:
-        if role in Role:
-            granted |= ROLE_PERMISSIONS[Role(role)]
-    return frozenset(granted) & GRANTABLE_PERMISSIONS
-
-
-def member_permissions(
-    roles: Iterable[str], permissions: Iterable[str], *, is_admin: bool
-) -> frozenset[Permission]:
-    """What a member holds: everything for a hard-coded admin, else the union of the
-    permissions of the roles (presets) and the individual ones."""
-    if is_admin:
-        return GRANTABLE_PERMISSIONS
-    individual = {q for p in permissions if (q := to_permission(p)) is not None}
-    return role_permissions(roles) | (frozenset(individual) & GRANTABLE_PERMISSIONS)
-
-
-def permissions_change_rules(
+def effective_permissions(
+    role_permissions: Iterable[Iterable[str]],
+    allowed: Iterable[str],
+    denied: Iterable[str],
     *,
-    actor_holds: frozenset[Permission],
-    actor_is_admin: bool,
-    current: frozenset[Permission],
-    new: frozenset[Permission],
-) -> tuple[frozenset[Permission], frozenset[Permission]]:
-    """Return ``(added, removed)``; a non-admin actor may only add or remove permissions
-    he holds himself (anti-escalation, ``TWR-STF-006``)."""
-    added, removed = new - current, current - new
-    if not actor_is_admin:
-        forbidden = (added | removed) - actor_holds
-        if forbidden:
-            raise PermissionDenied(
-                "You can only grant or remove permissions you hold yourself",
-                code=ec.STF_ESCALATION,
-                permissions=sorted(p.value for p in forbidden),
-            )
-    return added, removed
+    is_owner: bool,
+) -> frozenset[Permission]:
+    """``(roles ∪ allow) − deny``; everything for an owner (no deny applies)."""
+    if is_owner:
+        return GRANTABLE_PERMISSIONS
+
+    def parse(values: Iterable[str]) -> set[Permission]:
+        return {q for v in values if (q := to_permission(v)) is not None}
+
+    granted: set[Permission] = set()
+    for permissions in role_permissions:
+        granted |= parse(permissions)
+    granted |= parse(allowed)
+    return frozenset(granted - parse(denied)) & GRANTABLE_PERMISSIONS
+
+
+def check_escalation(
+    actor_holds: frozenset[Permission], touched: Iterable[Permission], *, is_owner: bool
+) -> None:
+    """Anti-escalation (``TWR-STF-006``): one only grants, denies or removes permissions
+    one holds. Only owners are exempt; no permission bypasses this rule."""
+    if is_owner:
+        return
+    forbidden = set(touched) - actor_holds
+    if forbidden:
+        raise PermissionDenied(
+            "You can only grant, deny or remove permissions you hold yourself",
+            code=ec.STF_ESCALATION,
+            permissions=sorted(p.value for p in forbidden),
+        )
+
+
+OWNER_RANK = 1 << 30
+"""Rank of an owner: above every role."""
+
+
+def check_rank(actor_rank: int, target_rank: int, *, bypass: bool, target_is_owner: bool) -> None:
+    """Hierarchy: act only on roles or people strictly below one's highest role.
+    ``hierarchy:bypass`` lifts this, never towards an owner."""
+    if target_is_owner and actor_rank < OWNER_RANK:
+        raise PermissionDenied("Owners cannot be modified", code=ec.ACC_OWNER_PROTECTED)
+    if target_rank >= actor_rank and not bypass:
+        raise PermissionDenied(
+            "Target ranks equal to or above your highest role",
+            code=ec.ACC_HIERARCHY,
+            actor_rank=actor_rank,
+            target_rank=target_rank,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,17 +299,22 @@ class Actor:
     id: str | None = None
     permissions: frozenset[Permission] = field(default_factory=frozenset)
     via: str | None = None
-    """Service through which a team member acts (e.g. ``intercom``)."""
+    """Service through which a person acts (e.g. ``intercom``)."""
+    discord_id: int | None = None
+    """Linked Discord ID of an account acting through the bot."""
+    is_owner: bool = False
+    rank: int = 0
+    """Position of the account's highest role (``OWNER_RANK`` for an owner)."""
 
     @property
     def label(self) -> str:
-        """Stable representation for audit logs (``staff:1234@intercom``)."""
+        """Stable representation for audit logs (``account:12@intercom``)."""
         base = f"{self.kind.value}:{self.id}" if self.id else self.kind.value
         return f"{base}@{self.via}" if self.via else base
 
     @property
-    def discord_id(self) -> int | None:
-        return int(self.id) if self.kind is ActorKind.STAFF and self.id else None
+    def account_id(self) -> int | None:
+        return int(self.id) if self.kind is ActorKind.ACCOUNT and self.id else None
 
     def can(self, permission: Permission) -> bool:
         return permission in self.permissions
@@ -235,11 +328,13 @@ class Actor:
     # --- Factories --------------------------------------------------------------
     @classmethod
     def system(cls, name: str) -> Actor:
-        return cls(ActorKind.SYSTEM, name, frozenset(Permission))
+        """Internal process or CLI operator: every permission, above every role."""
+        return cls(ActorKind.SYSTEM, name, frozenset(Permission), is_owner=True, rank=OWNER_RANK)
 
     @classmethod
-    def anonymous(cls) -> Actor:
-        return cls(ActorKind.ANONYMOUS, None, PUBLIC_PERMISSIONS)
+    def anonymous(cls, permissions: frozenset[Permission] = PUBLIC_PERMISSIONS) -> Actor:
+        """Not signed in: the permissions of the "Visitors" role."""
+        return cls(ActorKind.ANONYMOUS, None, permissions & VISITOR_ALLOWED)
 
     @classmethod
     def installation(cls) -> Actor:
@@ -253,28 +348,30 @@ class Actor:
 
     @classmethod
     def service(cls, name: str, scopes: frozenset[Permission]) -> Actor:
-        return cls(ActorKind.SERVICE, name, scopes | PUBLIC_PERMISSIONS)
+        return cls(ActorKind.SERVICE, name, scopes | SERVICE_BASE_PERMISSIONS)
 
     @classmethod
-    def staff(
+    def account(
         cls,
-        discord_id: int,
-        roles: frozenset[Role],
-        via: Actor,
-        permissions: frozenset[Permission] = frozenset(),
+        account_id: int,
+        permissions: frozenset[Permission],
+        via: Actor | None = None,
         *,
-        is_admin: bool = False,
+        discord_id: int | None = None,
+        is_owner: bool = False,
+        rank: int = 0,
     ) -> Actor:
-        """Member acting via a service: rights = (role presets ∪ individual permissions,
-        or everything for a hard-coded admin) ∩ the service's scopes."""
-        granted: set[Permission] = set(permissions)
-        for role in roles:
-            granted |= ROLE_PERMISSIONS[role]
-        if is_admin:
-            granted = set(Permission)
+        """A person. Through a service, rights = effective permissions ∩ the service's
+        scopes (a bot token never widens what the person holds)."""
+        held = GRANTABLE_PERMISSIONS if is_owner else permissions & GRANTABLE_PERMISSIONS
+        if via is not None:
+            held = held & via.permissions
         return cls(
-            ActorKind.STAFF,
-            str(discord_id),
-            frozenset(granted) & via.permissions | PUBLIC_PERMISSIONS,
-            via=via.id,
+            ActorKind.ACCOUNT,
+            str(account_id),
+            held,
+            via=via.id if via is not None else None,
+            discord_id=discord_id,
+            is_owner=is_owner,
+            rank=OWNER_RANK if is_owner else rank,
         )

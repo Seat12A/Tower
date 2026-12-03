@@ -49,7 +49,7 @@ async def inherit_band_verdict(
 ) -> Verdict:
     """Give ``group`` an active verdict inherited from ``band`` (never reviewed again,
     never counted in the draft quota) and publish ``verdict.reused`` (rule ``band``)."""
-    actor.require(Permission.FACTCHECK_REQUEST)
+    actor.require(Permission.FACTCHECK_AI_REQUEST)
     now = now or datetime.now(UTC)
     source = await session.get(Verdict, band.source_verdict_id) if band.source_verdict_id else None
     verdict = Verdict(

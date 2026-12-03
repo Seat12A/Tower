@@ -16,9 +16,17 @@ from tower.core.auth.tokens import hash_token
 from tower.core.db.database import Database
 from tower.core.domain import error_codes as ec
 from tower.core.domain.errors import PermissionDenied, Unauthenticated
-from tower.core.domain.security import Actor, Permission, Role, to_permission
-from tower.core.models.auth import ServiceClient, StaffMember
+from tower.core.domain.security import (
+    PUBLIC_PERMISSIONS,
+    Actor,
+    Permission,
+    RoleKind,
+    to_permission,
+)
+from tower.core.models.auth import Role, ServiceClient
 from tower.core.models.badges import Badge, BadgeOrgKey
+from tower.core.usecases import accounts
+from tower.core.usecases.accounts import AccountView
 
 _MAX_ENTRIES = 1024
 
@@ -37,6 +45,9 @@ class _TTLCache:
     def drop(self, key: Any) -> None:
         self._data.pop(key, None)
 
+    def clear(self) -> None:
+        self._data.clear()
+
     def put(self, key: Any, value: Any) -> None:
         if len(self._data) >= _MAX_ENTRIES:
             self._data.clear()
@@ -50,7 +61,8 @@ class ActorResolver:
         self.db = db
         self.admin_ids = frozenset(admin_ids)
         self._services = _TTLCache(cache_ttl)
-        self._staff_cache = _TTLCache(cache_ttl)
+        self._account_cache = _TTLCache(cache_ttl)
+        self._visitors_cache = _TTLCache(cache_ttl)
         self._orgs = _TTLCache(cache_ttl)
 
     async def resolve(self, token: str | None, acting_discord_id: str | None) -> Actor:
@@ -60,7 +72,7 @@ class ActorResolver:
                     "X-Acting-Discord-Id requires a service token",
                     code=ec.AUTH_ACTING_WITHOUT_TOKEN,
                 )
-            return Actor.anonymous()
+            return Actor.anonymous(await self._visitors())
         service = await self._service(token)
         if acting_discord_id is None:
             return service
@@ -70,16 +82,18 @@ class ActorResolver:
             raise Unauthenticated(
                 "Invalid X-Acting-Discord-Id", code=ec.AUTH_BAD_ACTING_ID
             ) from None
-        is_admin = discord_id in self.admin_ids
-        member = await self._staff(discord_id)
-        if member is None and not is_admin:
-            raise PermissionDenied(
-                "Unknown or inactive member",
-                code=ec.AUTH_UNKNOWN_STAFF,
-                discord_id=str(discord_id),
-            )
-        roles, permissions = member or (frozenset(), frozenset())
-        return Actor.staff(discord_id, roles, service, permissions, is_admin=is_admin)
+        view = await self._account(discord_id, service)
+        if view.status == "banned":
+            raise PermissionDenied("Account is banned", code=ec.ACC_BANNED, account_id=str(view.id))
+        effective = frozenset(q for p in view.effective if (q := to_permission(p)) is not None)
+        return Actor.account(
+            view.id,
+            effective,
+            service,
+            discord_id=discord_id,
+            is_owner=view.is_owner,
+            rank=view.rank,
+        )
 
     async def resolve_organization(self, token: str) -> Actor:
         """Organisation key (``X-Organization-Token``): valid while the key is not revoked
@@ -106,9 +120,11 @@ class ActorResolver:
         self._orgs.put(digest, actor)
         return actor
 
-    def forget(self, discord_id: int) -> None:
-        """Drop the cached entry of a member (after a rank or permission change)."""
-        self._staff_cache.drop(discord_id)
+    def forget_all(self) -> None:
+        """Drop cached accounts and the Visitors role (after a role or permission change
+        on this replica; other replicas catch up within the TTL)."""
+        self._account_cache.clear()
+        self._visitors_cache.clear()
 
     async def _service(self, token: str) -> Actor:
         digest = hash_token(token)
@@ -128,18 +144,31 @@ class ActorResolver:
         self._services.put(digest, actor)
         return actor
 
-    async def _staff(self, discord_id: int) -> tuple[frozenset[Role], frozenset[Permission]] | None:
-        """Roles and individual permissions of an active ranked member, else ``None``."""
-        cached = self._staff_cache.get(discord_id)
+    async def _account(self, discord_id: int, service: Actor) -> AccountView:
+        """The account linked to a Discord ID (created on first use)."""
+        cached = self._account_cache.get(discord_id)
         if cached is not None:
-            return cached or None
-        async with self.db.session() as session:
-            member = await session.get(StaffMember, discord_id)
-        found: tuple[frozenset[Role], frozenset[Permission]] | tuple[()] = ()
-        if member is not None and member.active:
-            found = (
-                frozenset(Role(r) for r in member.roles if r in Role),
-                frozenset(q for p in member.permissions if (q := to_permission(p)) is not None),
+            return cached  # type: ignore[no-any-return]
+        async with self.db.transaction() as session:
+            account, _ = await accounts.provision_discord(
+                session, discord_id, actor_label=service.label
             )
-        self._staff_cache.put(discord_id, found)
-        return found or None
+            view = await accounts.account_view(session, account, self.admin_ids)
+        self._account_cache.put(discord_id, view)
+        return view
+
+    async def _visitors(self) -> frozenset[Permission]:
+        cached = self._visitors_cache.get("visitors")
+        if cached is not None:
+            return cached  # type: ignore[no-any-return]
+        async with self.db.session() as session:
+            stored = await session.scalar(
+                select(Role.permissions).where(Role.kind == RoleKind.VISITORS.value)
+            )
+        found = (
+            PUBLIC_PERMISSIONS
+            if stored is None
+            else frozenset(q for p in stored if (q := to_permission(p)) is not None)
+        )
+        self._visitors_cache.put("visitors", found)
+        return found

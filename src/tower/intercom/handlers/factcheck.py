@@ -1153,12 +1153,19 @@ async def request(gate: GateClient, acting: int, locale: str, url: str) -> Reply
 # --- /factchecks: fact-checks being prepared --------------------------------------------
 
 _STAFF = re.compile(r"^staff:(\d+)")
+_ACCOUNT = re.compile(r"^account:([0-9A-Za-z-]+)")
 
 
 def _who(locale: str, requested_by: object) -> str:
-    """``<@id>`` for a team member, "automatic" for the monitoring flows."""
-    match = _STAFF.match(str(requested_by or ""))
-    return f"<@{match.group(1)}>" if match else t(locale, "progress.auto")
+    """``<@id>`` for an old ``staff:`` row, "account #id" for an account, "automatic" for
+    the monitoring flows."""
+    text = str(requested_by or "")
+    if match := _STAFF.match(text):
+        return f"<@{match.group(1)}>"
+    if match := _ACCOUNT.match(text):
+        ident = match.group(1)
+        return t(locale, "progress.account", id=ident if len(ident) <= 12 else ident[:8])
+    return t(locale, "progress.auto")
 
 
 def _since(value: object) -> str:

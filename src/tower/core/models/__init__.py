@@ -2,7 +2,6 @@
 
 from tower.core.models.atlas import (
     AtlasSyncState,
-    ConfidenceModel,
     DomainIdentity,
     ElectionEntry,
     JurisdictionSource,
@@ -12,7 +11,16 @@ from tower.core.models.atlas import (
     NewsItem,
     SourceRegistryVersion,
 )
-from tower.core.models.auth import ServiceClient, StaffMember
+from tower.core.models.auth import (
+    Account,
+    AccountLink,
+    AccountPermission,
+    AccountRole,
+    AuditEntry,
+    Role,
+    ServiceClient,
+    StaffMember,
+)
 from tower.core.models.badges import (
     Badge,
     BadgeAffiliation,
@@ -47,10 +55,7 @@ from tower.core.models.factcheck import (
 from tower.core.models.factcheck_v1 import (
     ClaimGroupEvent,
     ContentEmbedding,
-    LevelOverride,
-    ProcessingProfile,
     ReferenceFact,
-    RouterModel,
     VerdictBand,
 )
 from tower.core.models.factcheck_v2 import (
@@ -58,12 +63,6 @@ from tower.core.models.factcheck_v2 import (
     EntityRarity,
     ExtractionAudit,
     ExtractionBatch,
-    Narrative,
-    NarrativeEvent,
-    NarrativeGroup,
-    NarrativeNovelty,
-    NarrativeStat,
-    SchedulerRun,
 )
 from tower.core.models.ingestion import (
     ContentItem,
@@ -91,7 +90,12 @@ from tower.core.models.llm import (
 )
 
 __all__ = [
+    "Account",
+    "AccountLink",
+    "AccountPermission",
+    "AccountRole",
     "AtlasSyncState",
+    "AuditEntry",
     "Badge",
     "BadgeAffiliation",
     "BadgeEvent",
@@ -111,7 +115,6 @@ __all__ = [
     "ClaimGroup",
     "ClaimGroupEvent",
     "ClaimGroupMember",
-    "ConfidenceModel",
     "ContentClaim",
     "ContentEmbedding",
     "ContentExtraction",
@@ -143,23 +146,15 @@ __all__ = [
     "LLMRoute",
     "LegalArticle",
     "LegalPortal",
-    "LevelOverride",
     "MediaAsset",
-    "Narrative",
-    "NarrativeEvent",
-    "NarrativeGroup",
-    "NarrativeNovelty",
-    "NarrativeStat",
     "NewsFeed",
     "NewsItem",
     "Observation",
     "ObservationCounter",
     "PlatformAccount",
-    "ProcessingProfile",
     "ReferenceFact",
     "Review",
-    "RouterModel",
-    "SchedulerRun",
+    "Role",
     "ServiceClient",
     "Source",
     "SourceCacheEntry",

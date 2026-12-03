@@ -42,7 +42,7 @@ async def expire_verdicts(
     through a band: it is revalidated like any other group). One ``verdict.expired`` and
     one ``factcheck.revalidate`` job (deduplicated) per verdict, in the same transaction.
     """
-    actor.require(Permission.FACTCHECK_REQUEST)
+    actor.require(Permission.FACTCHECK_AI_REQUEST)
     verdicts = (
         await session.scalars(
             select(Verdict)
@@ -117,7 +117,7 @@ async def expire_provisional_notes(
 ) -> int:
     """Notes of regime ``provisional`` past their ``expires_at`` become ``expired``: they
     are never shown or inherited afterwards. Returns how many."""
-    actor.require(Permission.FACTCHECK_REQUEST)
+    actor.require(Permission.FACTCHECK_AI_REQUEST)
     notes = (
         await session.scalars(
             select(ContextNote)

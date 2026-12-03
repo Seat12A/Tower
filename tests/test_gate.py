@@ -54,9 +54,9 @@ async def test_auth_errors(
     assert r.json()["error"]["code"] == "TWR-AUTH-002"
 
     token = await make_token()
+    # An unknown Discord ID gets an account (base role) on first use.
     r = await client.get("/v1/cases", headers=h(token, STAFF))
-    assert r.status_code == 403
-    assert r.json()["error"]["code"] == "TWR-AUTH-004"
+    assert r.status_code == 200
 
     await add_staff(STAFF, ["reviewer"], active=False)
     assert (await client.get("/v1/cases", headers=h(token, STAFF))).status_code == 403
@@ -119,7 +119,7 @@ async def test_case_lifecycle(
 
     history = (await client.get(f"/v1/cases/{pid}/history", headers=staff)).json()
     assert [e["to_status"] for e in history] == ["received", "in_review", "validated", "published"]
-    assert {e["actor"] for e in history} == {f"staff:{STAFF}@intercom"}
+    assert {e["actor"] for e in history} == {"account:1@intercom"}
 
 
 async def test_reviewer_cannot_validate(
@@ -138,7 +138,7 @@ async def test_reviewer_cannot_validate(
     assert r.status_code == 403 and r.json()["error"]["code"] == "TWR-AUTH-005"
 
 
-async def test_moderation_cases_can_no_longer_be_created(
+async def test_moderation_kind_is_rejected(
     client: httpx.AsyncClient,
     make_token: TokenFactory,
     add_staff: Callable[..., Coroutine[Any, Any, None]],
@@ -146,7 +146,7 @@ async def test_moderation_cases_can_no_longer_be_created(
     token = await make_token()
     await add_staff(STAFF, ["reviewer"])
     r = await client.post("/v1/cases", json={"kind": "moderation"}, headers=h(token, STAFF))
-    assert r.status_code == 422 and r.json()["error"]["code"] == "TWR-DOS-009"
+    assert r.status_code == 422 and r.json()["error"]["code"] == "TWR-GEN-001"
 
 
 async def test_validation_error_format(client: httpx.AsyncClient, make_token: TokenFactory) -> None:

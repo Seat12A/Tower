@@ -75,14 +75,14 @@ async def test_cursor_staff_via_service_uses_service_key(
     add_staff: Callable[..., Coroutine[Any, Any, None]],
 ) -> None:
     token = await make_token("intercom")
-    # editors do not hold events:read; admins (all permissions) do.
     await add_staff(STAFF, ["admin"])
     await client.put("/v1/events/cursors/main", json={"cursor": "7-8"}, headers=h(token))
-    r = await client.get("/v1/events/cursors/main", headers=h(token, STAFF))
+    # events:read belongs to services only: a person acting through the bot is refused.
+    r = await client.get("/v1/events/cursors/main", headers=h(token))
     assert r.status_code == 200 and r.json()["cursor"] == "7-8"
-    r = await client.put("/v1/events/cursors/main", json={"cursor": "9-9"}, headers=h(token, STAFF))
-    assert r.status_code == 200
-    assert (await client.get("/v1/events/cursors/main", headers=h(token))).json()["cursor"] == "9-9"
+    r = await client.get("/v1/events/cursors/main", headers=h(token, STAFF))
+    assert r.status_code == 403
+    assert (await client.get("/v1/events/cursors/main", headers=h(token))).json()["cursor"] == "7-8"
 
 
 async def test_cursor_validation_and_permissions(

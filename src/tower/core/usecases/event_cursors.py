@@ -31,7 +31,7 @@ def _consumer(actor: Actor, name: str) -> str:
     actor.require(Permission.EVENTS_READ)
     if actor.kind is ActorKind.SERVICE and actor.id:
         service = actor.id
-    elif actor.kind is ActorKind.STAFF and actor.via:
+    elif actor.kind is ActorKind.ACCOUNT and actor.via:
         service = actor.via
     else:
         raise PermissionDenied("Event cursors require a service client")

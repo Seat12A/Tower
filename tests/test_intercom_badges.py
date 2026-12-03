@@ -55,7 +55,7 @@ async def test_account_lifecycle(gate: GateClient, locale: str) -> None:
     reply = await h.badge_end(gate, EDITOR, locale, "x", "4242", "unblock")
     assert reply.accent == "neutral"
     reply = await h.badge_history(gate, REVIEWER, locale, "x", "4242")
-    assert len(reply.items) == 3 and "staff:2002@intercom" in reply.text
+    assert len(reply.items) == 3 and "account:" in reply.text and "@intercom" in reply.text
     assert_persistent(reply)
 
 

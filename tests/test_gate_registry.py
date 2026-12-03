@@ -105,8 +105,9 @@ async def test_forbidden_for_reviewer_and_unknown_staff(
         headers=h(bot, REVIEWER),
     )
     assert r.status_code == 403
+    # The registry is public (registry:read in the base and Visitors roles).
     r = await client.get("/v1/registry", headers=h(bot, 9999))
-    assert r.status_code in (401, 403)
+    assert r.status_code == 200
 
 
 async def test_not_found_conflict_invalid(client: httpx.AsyncClient, bot: str) -> None:

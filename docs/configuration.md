@@ -32,7 +32,7 @@ par Railway. Un fichier `.env` est lu en local (voir `.env.example`).
 | `TOWER_SSE_HEARTBEAT_SECONDS` | `15` | Intervalle des commentaires keepalive SSE |
 | `TOWER_SSE_BATCH_SIZE` | `200` | Événements lus par requête SQL |
 | `TOWER_CORS_ORIGINS` | vide | Origines autorisées pour le site (méthodes GET et POST ; en-têtes `Authorization`, `Content-Type`, `X-Installation-Token`), séparées par des virgules. Inutile pour l'extension, dont le service worker n'est pas soumis au CORS (voir [extension.md](extension.md)) |
-| `TOWER_ADMIN_DISCORD_IDS` | vide | IDs Discord des administrateurs codés en dur, séparés par des virgules : toutes les permissions, sans ligne en base, non modifiables (voir [auth.md](auth.md)) |
+| `TOWER_ADMIN_DISCORD_IDS` | vide | IDs Discord des **propriétaires**, séparés par des virgules : toutes les permissions attribuables, aucun refus possible, au-dessus de tout rôle, non modifiables par les autres (voir [auth.md](auth.md)) |
 
 ## hangar
 
@@ -252,6 +252,7 @@ Voir [intercom.md](intercom.md). Le token Discord et le token de gate sont des s
 | `TOWER_JOB_RETENTION_DAYS` | `7` | Purge des jobs terminés |
 | `TOWER_EVENT_RETENTION_DAYS` | `30` | Purge de l'outbox |
 | `TOWER_ERROR_RETENTION_DAYS` | `90` | Purge des erreurs **résolues** |
+| `TOWER_AUDIT_RETENTION_MONTHS` | `24` | Durée de conservation du journal des actions (`audit_log`) : les partitions mensuelles plus anciennes sont supprimées en entier (3 à 120) |
 | `TOWER_ERROR_FLUSH_INTERVAL` | `5` | Vidage du tampon d'erreurs en base (s) |
 
 ## Lues telles quelles (Railway)

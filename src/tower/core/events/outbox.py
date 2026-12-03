@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tower.core.domain import error_codes as ec
 from tower.core.domain.errors import InvalidInput
+from tower.core.events import audit
 from tower.core.events.channels import EVENTS
 
 
@@ -120,6 +121,14 @@ async def publish(
             "actor": actor,
             "channel": EVENTS,
         },
+    )
+    await audit.record(
+        session,
+        topic,
+        actor=actor,
+        target_type=aggregate_type,
+        target_id=None if aggregate_id is None else str(aggregate_id),
+        data=payload,
     )
     return int(result.scalar_one())
 

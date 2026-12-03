@@ -6,6 +6,20 @@
 Format : `TWR-<DOMAINE>-<NNN>`. Un code n'est jamais renuméroté ni réutilisé.
 « Stocké » : l'occurrence est agrégée dans la table `error_reports`.
 
+## ACC : ACC
+
+| Code | Titre | HTTP | Sévérité | Stocké | Relançable | Piste |
+|---|---|---|---|---|---|---|
+| `TWR-ACC-001` | Account not found | 404 | info | non | non |  |
+| `TWR-ACC-002` | Owners cannot be modified | 403 | info | non | non | Owners come from TOWER_ADMIN_DISCORD_IDS: every permission, no deny applies. |
+| `TWR-ACC-003` | Target ranks equal to or above your highest role | 403 | info | non | non | Only roles and people strictly below your highest role can be managed (hierarchy:bypass lifts this, never towards an owner). |
+| `TWR-ACC-004` | Role not found | 404 | info | non | non |  |
+| `TWR-ACC-005` | A role with this name already exists | 409 | info | non | non |  |
+| `TWR-ACC-006` | The base and Visitors roles cannot be deleted, moved or assigned | 409 | info | non | non | Every signed-in account holds the base role; edit its permissions instead. |
+| `TWR-ACC-007` | Account is banned | 403 | info | non | non |  |
+| `TWR-ACC-008` | Invalid audit log filter | 422 | info | non | non |  |
+| `TWR-ACC-009` | Audit log partition maintenance failed | 500 | error | oui | oui | Monthly partitions are created ahead by the hangar maintenance loop; rows land in audit_log_default meanwhile. |
+
 ## ATL : ATL
 
 | Code | Titre | HTTP | Sévérité | Stocké | Relançable | Piste |
@@ -35,7 +49,7 @@ Format : `TWR-<DOMAINE>-<NNN>`. Un code n'est jamais renuméroté ni réutilisé
 | `TWR-AUTH-001` | Service token invalid or revoked | 401 | warning | non | non |  |
 | `TWR-AUTH-002` | X-Acting-Discord-Id provided without service token | 401 | warning | non | non |  |
 | `TWR-AUTH-003` | X-Acting-Discord-Id invalid | 401 | warning | non | non |  |
-| `TWR-AUTH-004` | Staff member unknown or inactive | 403 | warning | non | non | Add the member: tower staff <discord_id> --roles reviewer |
+| `TWR-AUTH-004` | ~~Staff member unknown or inactive~~ (obsolète) | 403 | warning | non | non | Replaced by accounts: a Discord ID acting through the bot gets an account. |
 | `TWR-AUTH-005` | Missing permission | 403 | info | non | non |  |
 
 ## BDG : BDG
@@ -100,7 +114,7 @@ Format : `TWR-<DOMAINE>-<NNN>`. Un code n'est jamais renuméroté ni réutilisé
 | `TWR-DOS-006` | Priority out of bounds (-100..100) | 422 | info | non | non |  |
 | `TWR-DOS-007` | Invalid Discord thread id | 422 | info | non | non |  |
 | `TWR-DOS-008` | Invalid case search | 422 | info | non | non | Check the date range (since <= until) and the page depth (page * per_page). |
-| `TWR-DOS-009` | Case kind cannot be created | 422 | info | non | non | Moderation cases are out of scope for now; only fact_check cases can be opened. |
+| `TWR-DOS-009` | ~~Case kind cannot be created~~ (obsolète) | 422 | info | non | non | Moderation cases are out of scope for now; only fact_check cases can be opened. |
 
 ## EVT : Bus d'événements
 
@@ -250,11 +264,11 @@ Format : `TWR-<DOMAINE>-<NNN>`. Un code n'est jamais renuméroté ni réutilisé
 
 | Code | Titre | HTTP | Sévérité | Stocké | Relançable | Piste |
 |---|---|---|---|---|---|---|
-| `TWR-STF-001` | Member not ranked | 404 | info | non | non |  |
-| `TWR-STF-002` | Member already ranked | 409 | info | non | non |  |
-| `TWR-STF-003` | Hard-coded administrator cannot be ranked, unranked or edited | 409 | info | non | non | Administrators come from TOWER_ADMIN_DISCORD_IDS and hold every permission. |
-| `TWR-STF-004` | You cannot rank or unrank yourself | 403 | info | non | non |  |
-| `TWR-STF-005` | Only ranked members can receive permissions | 409 | info | non | non | Rank the member first (PUT /v1/staff/{discord_id}). |
+| `TWR-STF-001` | ~~Member not ranked~~ (obsolète) | 404 | info | non | non |  |
+| `TWR-STF-002` | ~~Member already ranked~~ (obsolète) | 409 | info | non | non |  |
+| `TWR-STF-003` | ~~Hard-coded administrator cannot be ranked, unranked or edited~~ (obsolète) | 409 | info | non | non | Replaced by TWR-ACC-002 (owners). |
+| `TWR-STF-004` | ~~You cannot rank or unrank yourself~~ (obsolète) | 403 | info | non | non |  |
+| `TWR-STF-005` | ~~Only ranked members can receive permissions~~ (obsolète) | 409 | info | non | non |  |
 | `TWR-STF-006` | A permission you do not hold cannot be granted or removed | 403 | info | non | non |  |
 | `TWR-STF-007` | Unknown or non-grantable permission | 422 | info | non | non |  |
 

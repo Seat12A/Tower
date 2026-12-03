@@ -17,8 +17,7 @@ __all__ = ["MODULES", "Context", "dynamic_items", "register_all"]
 
 MODULES = (
     "help",
-    "team",
-    "permissions",
+    "roles",
     "watchlist",
     "cases",
     "incidents",

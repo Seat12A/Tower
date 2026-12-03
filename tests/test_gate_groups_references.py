@@ -256,14 +256,14 @@ async def test_fact_lifecycle(client: httpx.AsyncClient, bot: str) -> None:
     assert r.status_code == 201, r.text
     fact = r.json()
     assert fact["status"] == "pending" and fact["origin"] == "manual" and fact["unit"] == "percent"
-    assert fact["value"] == "7.3" and fact["created_by"].startswith("staff:")
+    assert fact["value"] == "7.3" and fact["created_by"].startswith("account:")
 
     # Reviewers write facts but only editors validate them.
     r = await client.post(f"/v1/reference-facts/{fact['id']}/validate", headers=h(bot, REVIEWER))
     assert r.status_code == 403
     r = await client.post(f"/v1/reference-facts/{fact['id']}/validate", headers=h(bot, EDITOR))
     assert r.status_code == 200 and r.json()["status"] == "validated"
-    assert r.json()["validated_by"].startswith("staff:")
+    assert r.json()["validated_by"].startswith("account:")
 
     got = await client.get(f"/v1/reference-facts/{fact['id']}", headers=h(bot, REVIEWER))
     assert got.status_code == 200 and got.json()["id"] == fact["id"]

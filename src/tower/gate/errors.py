@@ -21,7 +21,8 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from tower.core.domain import error_codes as ec
-from tower.core.domain.errors import DomainError
+from tower.core.domain.errors import DomainError, PermissionDenied
+from tower.core.domain.security import ActorKind
 from tower.core.errors import capture
 
 _HTTP_CODES = {
@@ -55,8 +56,10 @@ def unexpected_error_response(exc: BaseException) -> JSONResponse:
 
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(DomainError)
-    async def _domain(_: Request, exc: DomainError) -> JSONResponse:
+    async def _domain(request: Request, exc: DomainError) -> JSONResponse:
         fp = capture(exc.error_code, exc, message=exc.message, **_flat(exc.details))
+        if isinstance(exc, PermissionDenied):
+            await _audit_denied(request, exc)
         return JSONResponse(
             error_body(
                 exc.error_code,
@@ -84,6 +87,29 @@ def install_error_handlers(app: FastAPI) -> None:
         return JSONResponse(
             error_body(code, str(exc.detail)), status_code=exc.status_code, headers=exc.headers
         )
+
+
+async def _audit_denied(request: Request, exc: PermissionDenied) -> None:
+    """Log a refused attempt in its own transaction (the action's one rolled back).
+    Anonymous attempts are not logged per person (no browsing history)."""
+    actor = getattr(request.state, "actor", None)
+    if actor is None or actor.kind is ActorKind.ANONYMOUS:
+        return
+    from tower.core.usecases.audit_log import record_denied
+
+    route = request.scope.get("route")
+    path = getattr(route, "path", request.url.path)
+    try:
+        async with request.app.state.db.transaction() as session:
+            await record_denied(
+                session,
+                actor,
+                action=f"{request.method} {path}",
+                code=exc.error_code.code,
+                permission=str(exc.details.get("permission") or "") or None,
+            )
+    except Exception as err:  # the refusal itself must still be returned
+        capture(ec.INT_UNEXPECTED, err, where="audit_denied")
 
 
 def _flat(details: dict[str, object]) -> dict[str, object]:

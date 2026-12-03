@@ -15,7 +15,9 @@ from tower.core.domain.cases import (
     parse_publication_url,
 )
 from tower.core.domain.errors import InvalidInput, InvalidTransition, PermissionDenied
-from tower.core.domain.security import Actor, Permission, Role
+from tower.core.domain.security import Actor, Permission
+
+from .actors import person
 
 ROOT = Path(__file__).resolve().parent.parent
 S = CaseStatus
@@ -90,10 +92,10 @@ def test_publication_url_rejected(url: str) -> None:
 
 def test_staff_permissions_are_capped_by_service_scopes() -> None:
     bot = Actor.service("intercom", frozenset({Permission.CASE_READ, Permission.CASE_REVIEW}))
-    editor = Actor.staff(42, frozenset({Role.EDITOR}), via=bot)
+    editor = person(42, "editor", via=bot)
     assert editor.can(Permission.CASE_REVIEW)
     assert not editor.can(Permission.CASE_PUBLISH)  # the bot does not have this scope
-    assert editor.label == "staff:42@intercom"
+    assert editor.label == "account:42@intercom"
     assert editor.discord_id == 42
     with pytest.raises(PermissionDenied) as info:
         editor.require(Permission.CASE_PUBLISH)
@@ -103,7 +105,13 @@ def test_staff_permissions_are_capped_by_service_scopes() -> None:
 def test_anonymous_is_read_public_only() -> None:
     anon = Actor.anonymous()
     assert anon.permissions == frozenset(
-        {Permission.CASE_READ_PUBLIC, Permission.BADGES_READ_PUBLIC, Permission.BADGES_SUBMIT}
+        {
+            Permission.CASE_READ_PUBLIC,
+            Permission.BADGES_READ_PUBLIC,
+            Permission.BADGES_SUBMIT,
+            Permission.REGISTRY_READ,
+            Permission.DISCUSSIONS_READ,
+        }
     )
 
 

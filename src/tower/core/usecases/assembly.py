@@ -116,7 +116,7 @@ async def store_machine_translations(
 ) -> int:
     """Upsert machine translations ``(lang, text, fact_sheet)`` of a note. A ``human`` or
     ``original`` row is never overwritten. Returns the number of rows written."""
-    actor.require(Permission.FACTCHECK_REQUEST)
+    actor.require(Permission.FACTCHECK_AI_REQUEST)
     written = 0
     for lang, text, fact_sheet in items:
         stmt = pg_insert(ContextNoteTranslation).values(

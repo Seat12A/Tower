@@ -1,9 +1,9 @@
 # Cases
 
 Un case porte sur un contenu X. Seul le type `fact_check` (vérification d'affirmations)
-peut être créé. Le type `moderation` n'existe plus que pour les lignes déjà en base :
-elles restent lisibles, mais `POST /v1/cases` le refuse (`422` `TWR-DOS-009`, aucune
-création de case de modération, ni par l'API ni par le bot).
+existe. Le type `moderation` a été supprimé (migration 0020 : ses lignes ont été converties en
+`fact_check`) ; `POST /v1/cases` le refuse comme toute valeur inconnue (`422` `TWR-GEN-001`).
+Le code `TWR-DOS-009` est conservé, déprécié.
 
 ## Cycle de vie
 

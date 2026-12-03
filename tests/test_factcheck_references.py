@@ -20,16 +20,18 @@ from tower.core.domain.factcheck.values import (
     FactOrigin,
     Veracity,
 )
-from tower.core.domain.security import Actor, Permission, Role
+from tower.core.domain.security import Actor, Permission
 from tower.core.models.events import Event
 from tower.core.models.factcheck import Claim, ClaimGroup, ContextNote, Verdict
 from tower.core.models.factcheck_v1 import ReferenceFact, VerdictBand
 from tower.core.usecases import drafts as drafts_uc
 from tower.core.usecases import references as uc
 
+from .actors import person
+
 SERVICE = Actor.service("intercom", frozenset(Permission))
-REVIEWER = Actor.staff(1001, frozenset({Role.REVIEWER}), SERVICE)
-EDITOR = Actor.staff(1002, frozenset({Role.EDITOR}), SERVICE)
+REVIEWER = person(1001, "reviewer", via=SERVICE)
+EDITOR = person(1002, "editor", via=SERVICE)
 
 Q1 = (date(2026, 1, 1), date(2026, 3, 31))
 Q2 = (date(2026, 4, 1), date(2026, 6, 30))

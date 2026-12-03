@@ -11,7 +11,7 @@ from sqlalchemy import select, text
 from tower.core.db.database import Database
 from tower.core.domain import error_codes as ec
 from tower.core.domain.errors import Conflict, InvalidInput, NotFound, PermissionDenied
-from tower.core.domain.security import Actor, Permission, Role
+from tower.core.domain.security import Actor, Permission
 from tower.core.factcheck import names
 from tower.core.models.atlas import (
     ElectionEntry,
@@ -23,9 +23,11 @@ from tower.core.models.events import Event
 from tower.core.models.factcheck import SourceRegistryEntry
 from tower.core.usecases import registry as uc
 
+from .actors import person
+
 SERVICE = Actor.service("intercom", frozenset(Permission))
-REVIEWER = Actor.staff(1001, frozenset({Role.REVIEWER}), SERVICE)
-EDITOR = Actor.staff(1002, frozenset({Role.EDITOR}), SERVICE)
+REVIEWER = person(1001, "reviewer", via=SERVICE)
+EDITOR = person(1002, "editor", via=SERVICE)
 
 
 @pytest.fixture(autouse=True)
@@ -67,8 +69,8 @@ async def test_permissions(db: Database) -> None:
     async with db.session() as s:
         assert (await uc.get_entry(s, REVIEWER, "example.org")).id == entry.id
         assert len(await uc.list_registry(s, REVIEWER)) == 1
-        with pytest.raises(PermissionDenied):
-            await uc.get_entry(s, Actor.anonymous(), "example.org")
+        # The registry is public by transparency (registry:read in the Visitors role).
+        assert (await uc.get_entry(s, Actor.anonymous(), "example.org")).id == entry.id
     async with db.transaction() as s:
         with pytest.raises(PermissionDenied):
             await uc.update_entry(

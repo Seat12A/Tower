@@ -3,8 +3,8 @@
 `tower intercom` est le bot Discord interne de l'équipe. C'est un **client de gate**
 comme les autres : il n'accède jamais à la base. Il notifie les événements utiles dans
 des salons et offre des commandes slash. Les permissions sont **toujours vérifiées par
-gate** ; le bot ajoute seulement la règle de hiérarchie des rôles Discord (voir
-[Équipe et permissions](#équipe-et-permissions)). Source : `src/tower/intercom/`.
+gate** ; la hiérarchie et l'anti-escalade sont aussi décidées par gate (voir
+[Rôles et permissions](#rôles-et-permissions)). Source : `src/tower/intercom/`.
 
 L'interface suit le kit de design de Moddy : [design/DESIGN.md](design/DESIGN.md)
 (règles), [design/COMPONENTS_V2.md](design/COMPONENTS_V2.md),
@@ -54,11 +54,10 @@ unique d'au moins 6 caractères**.
 
 | Commande | Forme | Permission gate |
 |---|---|---|
-| `/help` | Commandes utilisables par la personne, par domaine | membre de l'équipe |
-| `/team` | Membres rangés (admins en tête) ; menu pour ouvrir les permissions d'un membre | `staff:read` |
-| `/rank membre` | Range un membre ; bouton « Gérer les permissions » | `staff:manage` |
-| `/unrank membre` | Confirmation sur place, puis retrait du rang et de toutes les permissions | `staff:manage` |
-| `/permissions [membre]` | Panneau : un menu à choix multiples par catégorie, enregistrement immédiat ; « Tout retirer » avec confirmation | `permissions:manage_self` (soi) ou `permissions:manage_others` ; voir un autre membre : `staff:read` |
+| `/help` | Commandes utilisables par la personne, par domaine | aucune |
+| `/roles` | Rôles par position décroissante (position, membres, public ou privé) ; menu pour ouvrir un rôle, bouton « Nouveau rôle » (modal : nom). Carte d'un rôle : un menu à choix multiples par catégorie (enregistrement immédiat), Renommer (modal), Position (modal), Public (bascule), Supprimer (confirmation sur place) | `roles:manage` |
+| `/member utilisateur` | Obtient (ou crée) le compte de l'utilisateur Discord, puis affiche statut, rôles, permissions autorisées, refusées et effectives. Menus : ajouter des rôles, retirer des rôles, catégorie de permissions. Une catégorie liste l'état de chaque permission (autorisée, refusée, héritée) et un menu choisit la permission ; trois boutons fixent l'état : **Autoriser**, **Refuser**, **Hérité** | `users:read` ; `roles:manage` ; `permissions:manage_others` (ou `permissions:manage_self` sur soi) |
+| `/audit [utilisateur]` | Les 10 dernières entrées du journal d'audit (date, action, résultat, acteur, cible ; ⚠ pour une action critique), de tous ou d'un compte | `audit:read` |
 | `/watchlist list [plateforme]` | Liste paginée (8 par page), filtre de plateforme, menu « gérer un compte » (carte : modifier, désactiver), bouton « Ajouter » | `watchlist:read` |
 | `/watchlist add` | Modal : plateforme et catégorie (menus), pseudo, priorité, note ; le radar résout l'identifiant ([radar.md](radar.md)) | `watchlist:write` |
 | `/watchlist edit id` / `deactivate id` | Modal (champ vide = inchangé ; verrou optimiste géré par le bot) / confirmation sur place | `watchlist:write` |
@@ -68,7 +67,7 @@ unique d'au moins 6 caractères**.
 | `/incidents show empreinte` | Détail (préfixe de 6 caractères accepté, résolus compris) : statut, sévérité, occurrences, première et dernière occurrence, processus, emplacement, exception, relançable, note de résolution, dernier message, piste du catalogue, dernier contexte (12 clés au plus) et fin de la dernière trace, le tout borné à un message Discord ; boutons « Résoudre » (si ouvert) et retour à la liste | `errors:read` (`errors:manage` pour résoudre) |
 | `/incidents resolve empreinte` | Modal : note facultative | `errors:manage` |
 | `/usage` | Allocation gratuite du jour, dépense du mois par portée ; actualisation | `usage:read` |
-| `/factcheck url` | Demande de fact-check manuelle, **seul déclencheur d'une enquête** (voie `TOWER_FC_REQUEST_LEVEL`, N3 par défaut) : « demandée » ou « déjà demandée » | `factcheck:request` |
+| `/factcheck url` | Demande de fact-check manuelle, **seul déclencheur d'une enquête** (voie `TOWER_FC_REQUEST_LEVEL`, N3 par défaut) : « demandée » ou « déjà demandée » | `factcheck:ai_request` |
 | `/factchecks` | Fact-checks en préparation : demandes en file (lecture du post, extraction ; raison d'attente et prochain essai d'un job reporté, demandes échouées des dernières 24 h) et enquêtes non encore assemblées avec leur étape, niveau, profondeur, coût, affirmation et lien du post, raison d'attente de l'étape ou alerte « aucun job » ; échecs des dernières 24 h | `cases:read` |
 | `/note url veracity claim_type [context_need] [context_types] [note_lang]` | Note manuelle sans IA : les options choisissent le verdict, puis un formulaire demande l'affirmation (fr), la note, les sources (une URL par ligne) et la fiche ; le brouillon arrive dans le salon des cases | `cases:review` |
 | `/group show id` | Carte du groupe : actualiser, fusionner ici (modal), scinder (modal) | `cases:read`, `claim_groups:manage` |
@@ -89,29 +88,43 @@ unique d'au moins 6 caractères**.
 Les droits effectifs sont l'intersection des permissions de la personne et des scopes
 du token du bot ([auth.md](auth.md)). Token du bot : `cases:read cases:create
 cases:review cases:decide cases:publish events:read errors:read errors:manage
-watchlist:read watchlist:write usage:read factcheck:request claim_groups:manage
-reference_facts:write reference_facts:validate registry:read registry:write staff:read staff:manage
-permissions:manage_others permissions:manage_self badges:read badges:manage` (les six
-derniers : à ajouter au token existant). Les permissions `badges:read` et
-`badges:manage` apparaissent dans `/permissions` (catégorie « Badges »). Les comptes des
+watchlist:read watchlist:write usage:read factcheck:ai_request claim_groups:manage
+reference_facts:write reference_facts:validate registry:read registry:write users:read roles:manage
+permissions:manage_others permissions:manage_self audit:read badges:read badges:manage`
+(`users:read`, `roles:manage`, `audit:read` : à ajouter au token existant ; anciens noms
+`staff:read` et `staff:manage` encore acceptés par gate). Les permissions `badges:read` et
+`badges:manage` apparaissent dans les menus de `/roles` et `/member` (catégorie « Badges »). Les comptes des
 commandes `/badge` sont un ID numérique X ou un `@pseudo` : le pseudo est converti une
 fois en ID par gate avec l'API X (`badges:manage`, une lecture facturée), la carte affiche
 le compte trouvé, puis seul l'ID sert (boutons, historique). Règles : [badges.md](badges.md).
 
-### Équipe et permissions
+### Rôles et permissions
 
-- **Admins codés en dur** (`TOWER_ADMIN_DISCORD_IDS`, lu par gate) : toutes les
-  permissions, rangés d'office, ni modifiables ni retirables.
-- **Seuls les membres rangés** (`/rank`) reçoivent des permissions ; `/unrank` retire tout.
-- Permissions détaillées par catégorie (Cases, Fact-check, Liste de suivi, Registre,
-  Badges, Supervision, Équipe) avec une description par permission (`handlers/team.py`).
-- Modifier les permissions des autres (`permissions:manage_others`) et les siennes
-  (`permissions:manage_self`) sont deux permissions distinctes. Un non-admin ne donne ou ne
-  retire que des permissions qu'il possède (gate, `TWR-STF-006`).
-- **Hiérarchie Discord** (vérifiée par le bot, gate ne connaît pas les rôles) : hors
-  admins, on n'agit (rang, retrait, permissions) que sur un membre dont le rôle le plus
-  haut est **strictement inférieur** au sien ; un non-admin n'agit jamais sur un admin. Le
-  bot lit le membre ciblé par REST (`guild.fetch_member`), sans intent `members`.
+Le backend gère des **comptes**, des **rôles** (à la Discord : position, rôle de base,
+rôle Visiteurs, rôles personnalisés) et des **permissions personnelles à trois états**
+(`allow`, `deny`, hérité). Les anciennes routes `/v1/staff` et les commandes `/team`,
+`/rank`, `/unrank` et `/permissions` n'existent plus.
+
+- **Gate est la seule autorité** : hiérarchie des rôles (`TWR-ACC-003`), propriétaires
+  protégés (`TWR-ACC-002`), rôles de base et Visiteurs protégés (`TWR-ACC-006`),
+  anti-escalade (`TWR-STF-006` : on n'accorde, ne refuse ou ne retire que des permissions
+  qu'on détient) et permissions inconnues (`TWR-STF-007`). Le bot ne compare plus les rôles
+  Discord : il affiche les messages d'erreur de gate (carte calme, code en pied).
+- **Compte d'abord** : avant d'agir sur un utilisateur Discord, le bot appelle
+  `PUT /v1/accounts/discord/{id}` (`ensure_discord_account`) pour obtenir l'identifiant du
+  compte, puis utilise les routes `/v1/accounts/{id}/roles` et `/permissions`.
+- **Catégories de permissions** (`handlers/team.py`, une description par permission) : Cases,
+  Fact-check, Discussions, Liste de suivi, Registre, Badges, Supervision, Membres. Un test
+  vérifie qu'elles couvrent exactement `GRANTABLE_PERMISSIONS`. Les menus n'offrent que les
+  permissions détenues par la personne (confort : gate revérifie) ; une valeur forgée est
+  ignorée côté bot.
+- **Trois états** : `/member` envoie `{"changes": {"permission": "allow" | "deny" | null}}`
+  (`null` : retour à « hérité »). Les rôles s'ajoutent et se retirent par
+  `PATCH /v1/accounts/{id}/roles`.
+- **Étiquettes d'acteur** : les charges utiles de gate portent `account:<id>@intercom` ;
+  `/factchecks` affiche « compte n°<id> » (et `<@id>` pour d'anciennes lignes `staff:<id>`).
+- Composants persistants : `t12a:rl:…` (rôles) et `t12a:mb:…` (membres), dans
+  `commands/roles.py` ; logique pure dans `handlers/roles.py`. Tests : `tests/test_intercom_roles.py`.
 
 ## Notifications
 

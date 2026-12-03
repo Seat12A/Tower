@@ -4,19 +4,17 @@ from __future__ import annotations
 
 import sys
 
-from sqlalchemy.dialects.postgresql import insert
-
 from tower.core.auth.tokens import generate_token, hash_token
 from tower.core.config import Settings
 from tower.core.db.database import Database
 from tower.core.domain.errors import InvalidInput
-from tower.core.domain.security import Actor, Permission, Role
+from tower.core.domain.security import Actor, Permission, to_permission
 from tower.core.errors import service as errors_service
-from tower.core.models.auth import ServiceClient, StaffMember
+from tower.core.models.auth import ServiceClient
 
 
 async def create_service_client(settings: Settings, name: str, scopes: list[str]) -> str:
-    unknown = [s for s in scopes if s not in Permission]
+    unknown = [s for s in scopes if to_permission(s) is None]
     if unknown:
         raise InvalidInput(f"Unknown scopes: {unknown} (known: {[p.value for p in Permission]})")
     token = generate_token()
@@ -29,29 +27,46 @@ async def create_service_client(settings: Settings, name: str, scopes: list[str]
     return token
 
 
-async def upsert_staff(
-    settings: Settings, discord_id: int, roles: list[str], name: str | None, active: bool
+async def upsert_account(
+    settings: Settings, discord_id: int, roles: list[str], name: str | None
 ) -> None:
-    unknown = [r for r in roles if r not in Role]
-    if unknown:
-        raise InvalidInput(f"Unknown roles: {unknown}")
+    """Create the account of a Discord ID if needed, set its name, add roles by name."""
+    from sqlalchemy import func, select
+
+    from tower.core.models.auth import Role
+    from tower.core.usecases import accounts
+
+    actor = Actor.system("cli")
     db = Database(settings)
     try:
         async with db.transaction() as session:
-            stmt = insert(StaffMember).values(
-                discord_id=discord_id, roles=roles, display_name=name, active=active
+            account, _ = await accounts.provision_discord(
+                session, discord_id, actor_label=actor.label
             )
-            await session.execute(
-                stmt.on_conflict_do_update(
-                    index_elements=[StaffMember.discord_id],
-                    set_={
-                        "roles": stmt.excluded.roles,
-                        "display_name": stmt.excluded.display_name,
-                        "active": stmt.excluded.active,
-                        "updated_at": stmt.excluded.updated_at,
-                    },
+            if name is not None:
+                account.display_name = name.strip()[:100] or None
+            ids = []
+            for role_name in roles:
+                role_id = await session.scalar(
+                    select(Role.id).where(func.lower(Role.name) == role_name.lower())
                 )
+                if role_id is None:
+                    raise InvalidInput(f"Unknown role: {role_name}")
+                ids.append(role_id)
+            await accounts.set_account_roles(
+                session, actor, account.id, add=ids, admin_ids=settings.admin_discord_ids
             )
+    finally:
+        await db.dispose()
+
+
+async def verify_audit_chain(settings: Settings) -> int | None:
+    from tower.core.events.audit import verify_chain
+
+    db = Database(settings)
+    try:
+        async with db.session() as session:
+            return await verify_chain(session)
     finally:
         await db.dispose()
 

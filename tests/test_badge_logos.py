@@ -227,7 +227,7 @@ async def test_icons_only_sets_missing_icons(db: Database) -> None:
     page.calls.clear()
     assert (await seed_icon(db, row, icons)).status == "icon_skip" and page.calls == []
     # A badge granted by the team is never touched.
-    staff = Actor(ActorKind.STAFF, "1", frozenset(Permission), via="intercom")
+    staff = Actor(ActorKind.ACCOUNT, "1", frozenset(Permission), via="intercom")
     async with db.transaction() as s:
         await uc.grant_badge(
             s, staff, AccountRef(Platform.X, "92"), category="media", handle="Team"

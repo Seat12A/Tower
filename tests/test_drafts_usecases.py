@@ -11,7 +11,7 @@ from tower.core.db.database import Database
 from tower.core.domain import error_codes as ec
 from tower.core.domain.errors import Conflict, InvalidInput, NotFound, PermissionDenied
 from tower.core.domain.factcheck.urls import content_url, parse_content_url
-from tower.core.domain.security import Actor, Permission, Role
+from tower.core.domain.security import Actor, Permission
 from tower.core.factcheck import names
 from tower.core.models.cases import Case
 from tower.core.models.events import Event
@@ -34,9 +34,11 @@ from tower.core.models.ingestion import ContentItem
 from tower.core.models.jobs import Job
 from tower.core.usecases import drafts as uc
 
+from .actors import person
+
 SERVICE = Actor.service("intercom", frozenset(Permission))
-REVIEWER = Actor.staff(1001, frozenset({Role.REVIEWER}), SERVICE)
-EDITOR = Actor.staff(1002, frozenset({Role.EDITOR}), SERVICE)
+REVIEWER = person(1001, "reviewer", via=SERVICE)
+EDITOR = person(1002, "editor", via=SERVICE)
 ANON = Actor.anonymous()
 EXT = "1850000000000000042"
 
@@ -419,7 +421,7 @@ async def test_accept_by_reviewer_is_an_endorsement(db: Database) -> None:
     assert payload["outcome"] == "endorsed" and payload["reviewer"] == REVIEWER.label
     assert payload["case_id"] == str(built.case)
     # a second reviewer may endorse as well; the case is already in review
-    other = Actor.staff(1003, frozenset({Role.REVIEWER}), SERVICE)
+    other = person(1003, "reviewer", via=SERVICE)
     async with db.transaction() as s:
         again = await uc.review_draft(s, other, built.verdict, decision="accept")
     assert again.outcome == "endorsed"

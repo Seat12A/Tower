@@ -334,7 +334,7 @@ async def test_seed_one_respects_team_decisions(db: Database) -> None:
 def _staff() -> Actor:
     from tower.core.domain.security import ActorKind, Permission
 
-    return Actor(ActorKind.STAFF, "1", frozenset(Permission), via="intercom")
+    return Actor(ActorKind.ACCOUNT, "1", frozenset(Permission), via="intercom")
 
 
 async def test_run_seed_dry_run_calls_nothing(

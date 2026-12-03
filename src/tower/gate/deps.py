@@ -49,6 +49,7 @@ async def current_actor(
         if scheme.lower() == "bearer" and value:
             token = value.strip()
     actor: Actor = await request.app.state.resolver.resolve(token, x_acting_discord_id)
+    request.state.actor = actor  # for the audit entry of a denied attempt
     return actor
 
 

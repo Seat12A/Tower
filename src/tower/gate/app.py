@@ -19,6 +19,7 @@ from tower.gate.errors import install_error_handlers
 from tower.gate.middleware import ObservabilityMiddleware
 from tower.gate.ratelimit import TokenBucketLimiter
 from tower.gate.routes import (
+    accounts,
     badges,
     case_views,
     cases,
@@ -32,7 +33,6 @@ from tower.gate.routes import (
     org,
     references,
     registry,
-    staff,
     usage,
     watchlist,
 )
@@ -98,7 +98,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(groups.router)
     app.include_router(references.router)
     app.include_router(registry.router)
-    app.include_router(staff.router)
+    app.include_router(accounts.router)
     app.include_router(ids.router)
     app.include_router(badges.router)
     app.include_router(org.router)

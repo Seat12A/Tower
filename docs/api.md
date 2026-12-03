@@ -172,24 +172,39 @@ reserved_usd_micros, cap_usd_micros}]}`. Même source que `tower llm usage`
 | GET | `/v1/errors/{empreinte}` | `errors:read` (avec trace, `hint` et `retryable` du catalogue) |
 | POST | `/v1/errors/{empreinte}/resolve` `{note?}` | `errors:manage` |
 
-## Équipe
+## Comptes, rôles et journal des actions
 
-Rangs et permissions individuelles : règles dans [auth.md](auth.md#équipe--rangs-administrateurs-et-permissions-individuelles).
-Toutes les routes passent par un token de service ; `/me` et les écritures exigent
-`X-Acting-Discord-Id`. Les IDs Discord sont des **chaînes**.
+Règles (calcul, hiérarchie, anti-escalade, propriétaires) : [auth.md](auth.md#comptes-rôles-et-permissions-personnelles).
+Le bot passe par son token de service et `X-Acting-Discord-Id` ; un ID Discord inconnu
+reçoit un compte au premier usage. Les IDs (comptes, rôles, Discord) sont des **chaînes**.
 
 | Méthode | Chemin | Permission |
 |---|---|---|
-| GET | `/v1/staff/me` | tout membre (administrateur synthétisé) ; renvoie aussi `actor_permissions` (droits effectifs, déjà ∩ scopes du bot) |
-| GET | `/v1/staff?include_inactive=false` | `staff:read` ; `{"items": [StaffOut]}`, administrateurs en tête |
-| GET | `/v1/staff/{discord_id}` | `staff:read`, ou soi-même ; `404 TWR-STF-001` si non classé |
-| PUT | `/v1/staff/{discord_id}` | `staff:manage` ; corps `{"display_name": str\|null}` ; classe ou réactive ; `409 TWR-STF-002` si déjà classé |
-| DELETE | `/v1/staff/{discord_id}` | `staff:manage` ; `204` ; déclasse (vide rôles et permissions) |
-| PUT | `/v1/staff/{discord_id}/permissions` | `permissions:manage_others`, ou `permissions:manage_self` pour soi-même ; corps `{"permissions": [...]}` (liste complète) |
+| GET | `/v1/me` | tout compte ; `MeOut` = `AccountOut` + `actor_permissions` (droits par ce client, déjà ∩ scopes du jeton) |
+| GET | `/v1/accounts?role_id=&after=&limit=` | `users:read` ; `{"items": [AccountOut]}`, par id croissant (`after` = dernier id lu) |
+| GET | `/v1/accounts/{account_id}` | `users:read`, ou soi-même |
+| PUT | `/v1/accounts/discord/{discord_id}` | `users:read`, `roles:manage` ou `permissions:manage_others` ; compte de cet ID Discord, créé au besoin |
+| PATCH | `/v1/accounts/{account_id}/roles` | `roles:manage` (+ `permissions:manage_self` sur soi) ; corps `{"add": [role_id], "remove": [role_id]}` |
+| PATCH | `/v1/accounts/{account_id}/permissions` | `permissions:manage_others`, ou `permissions:manage_self` sur soi ; corps `{"changes": {"perm": "allow" \| "deny" \| null}}` (`null` = héritée) |
+| GET | `/v1/roles` | `roles:manage` ou `users:read` ; `{"items": [RoleOut]}`, du plus élevé au plus bas |
+| POST | `/v1/roles` | `roles:manage` ; `{name, permissions[], public, position?}` → `201` (position par défaut : 1, en bas des rôles personnalisés) |
+| PATCH | `/v1/roles/{role_id}` | `roles:manage` ; `{name?, permissions?, public?, position?}` (déplacer décale les autres rôles) |
+| DELETE | `/v1/roles/{role_id}` | `roles:manage` ; `204` ; rôles personnalisés seulement |
+| GET | `/v1/audit?account_id=&action=&target_type=&target_id=&outcome=&before=&limit=` | `audit:read`, ou `account_id` = soi-même ; du plus récent au plus ancien ; `next_before` pour la page suivante |
 
-`StaffOut` : `discord_id`, `display_name`, `active`, `is_admin`, `roles`, `permissions`
-(liste explicite), `effective_permissions` (rôles ∪ individuelles ; toutes les permissions
-attribuables pour un administrateur), `created_at`, `updated_at`.
+`AccountOut` : `id`, `display_name`, `status` (`active`, `restricted`, `banned`),
+`discord_id`, `is_owner`, `rank` (position de son rôle le plus élevé), `roles`
+(`RoleOut` explicites, le rôle de base est implicite), `allowed`, `denied`,
+`effective_permissions`, `created_at`.
+
+`RoleOut` : `id`, `name`, `kind` (`base`, `visitors`, `custom`), `position`, `public`,
+`permissions`, `members`.
+
+Entrée du journal : `id`, `created_at`, `actor`, `account_id`, `channel`, `action`,
+`outcome` (`done`, `denied`), `target_type`, `target_id`, `data`, `reason`,
+`request_id`, `critical`.
+
+Les routes `/v1/staff` sont **supprimées** (session 2 de la refonte).
 
 ## Ingestion et liste de suivi
 
@@ -210,7 +225,7 @@ brouillon est l'identifiant public du verdict.
 
 | Méthode | Chemin | Accès |
 |---|---|---|
-| POST | `/v1/factcheck/requests` | `factcheck:request` (`202`) ; corps `{url}` ou `{platform, external_id}` ; répond `{platform, external_id, accepted, duplicate}`. Enfile `factcheck.request` (niveau `TOWER_FC_REQUEST_LEVEL`, `N3` par défaut) |
+| POST | `/v1/factcheck/requests` | `factcheck:ai_request` (`202`) ; corps `{url}` ou `{platform, external_id}` ; répond `{platform, external_id, accepted, duplicate}`. Enfile `factcheck.request` (niveau `TOWER_FC_REQUEST_LEVEL`, `N3` par défaut) |
 | GET | `/v1/factcheck/in-progress?limit=` | `cases:read` ; fact-checks en préparation, du plus récent au plus ancien (`limit` ≤ 100, 25 par défaut) : `requests` = demandes de l'équipe pas encore extraites (`step` `reading` ou `extracting`, `status` `queued`, `running` ou `failed` (24 h), `run_at` (prochain essai d'un job reporté), `level`, `platform`, `external_id`, `url`, `requested_by`, `attempts`, `last_error`, `created_at` ; les flux automatiques sont exclus) ; `investigations` = enquêtes pas encore assemblées en brouillon (`id`, `group_id`, `level`, `depth`, `stage`, `round`, `cost_usd`, `claim` en français, `platform`, `external_id`, `url`, `requested_by`, `error`, `created_at`, `updated_at`, et le dernier job de l'enquête : `job_status`, `job_run_at`, `job_attempts`, `job_error` = raison d'un report ou dernière erreur), les échouées restant 24 h |
 | POST | `/v1/factcheck/manual` | `cases:review` + `cases:create` (`202`) ; note écrite par l'équipe, sans modèle : `{url | platform+external_id, claim_text, claim_type, veracity, context_need?, context_types?, note_text?, note_lang?, links?, fact_sheet?}` ; répond `{platform, external_id, status: drafted|queued, draft_id, duplicate}`. Erreur de saisie `TWR-FCK-049`. Voir [fact-check.md](fact-check.md#notes-manuelles-sans-ia) |
 | GET | `/v1/drafts?status=pending&notified=&limit=&before_id=` | `cases:read` ; brouillons en relecture (`drafted_at` posé), du plus récent au plus ancien ; `before_id` = champ `seq` |

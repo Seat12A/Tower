@@ -800,7 +800,7 @@ async def test_watchlist_permissions_and_crud(
     # Audit and events.
     audit = await rows(db, "SELECT action, actor, changes FROM watched_account_events ORDER BY id")
     assert [a.action for a in audit] == ["added", "updated", "updated"]
-    assert all(a.actor == f"staff:{STAFF}@intercom" for a in audit)
+    assert all(a.actor.startswith("account:") for a in audit)
     assert audit[1].changes["priority"] == {"from": 10, "to": -5}
     evs = await rows(db, "SELECT payload FROM events WHERE topic = 'watchlist.changed' ORDER BY id")
     assert [e.payload["action"] for e in evs] == ["added", "updated", "updated"]

@@ -25,7 +25,9 @@ target_metadata = Base.metadata
 
 #: Weekly partitions of ``observations`` are created at runtime by the ingest service:
 #: they are not in the models, so autogenerate must not propose to drop them.
-_PARTITION = re.compile(r"^(observations|content_embeddings)_p\d{8}$")
+_PARTITION = re.compile(
+    r"^((observations|content_embeddings)_p\d{8}|audit_log_(default|y\d{4}m\d{2}))$"
+)
 
 
 def _include_name(name: str | None, type_: str, _parent: object) -> bool:
