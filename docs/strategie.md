@@ -75,6 +75,8 @@ saillants :
 - conditions de vérité écrites avant de chercher ;
 - quatre verdicts : Exact, Trompeur, Faux, Invérifiable (choisis le 2026-12-03, Jules
   ayant délégué ce choix) ;
+- **le contexte**, second axe indépendant du verdict (aucun, utile, nécessaire, avec un
+  type dans une liste fermée), gardé à la demande de Jules ;
 - contrôle d'orientation des notes (le problème de la note exacte mais qui ne montre
   qu'une facette) ;
 - pratiques reprises des professionnels de l'enquête (magistrats, police, renseignement,
@@ -560,7 +562,8 @@ pour les humains et le MCP), découpage et regroupement par petits modèles.
 2. **Cases en instruction** : visibles par défaut via une permission du rôle de base,
    décochable ; bandeau « En instruction, pas un verdict » et verdict proposé masqué
    avant validation (proposé).
-3. **Échelle** : quatre verdicts, choisis par Claude à la demande de Jules.
+3. **Échelle** : quatre verdicts, choisis par Claude à la demande de Jules, **plus le
+   contexte** comme second axe (demande de Jules).
 4. **Modération de contenus X** : hors périmètre pour l'instant ; le type de case
    `moderation` est retiré en session 1. La modération des discussions reste nécessaire.
 5. **`ops:execute`** : tous les droits, avec un exécuteur séparé et des commandes signées

@@ -13,11 +13,13 @@
 3. On instruit **à charge et à décharge**, avec la même exigence de preuve pour
    confirmer et pour infirmer.
 4. Ce qui la rendrait vraie ou fausse est **décidé avant** de chercher.
-5. Une note juste peut quand même être **orientée** : elle passe un contrôle
+5. Chaque fact-check a un **verdict** et un **niveau de contexte** (aucun, utile,
+   nécessaire), deux axes indépendants.
+6. Une note juste peut quand même être **orientée** : elle passe un contrôle
    d'orientation avant publication (section 6).
-6. Choisir quoi vérifier est le **premier biais** : les critères de sélection sont
+7. Choisir quoi vérifier est le **premier biais** : les critères de sélection sont
    publics et aveugles à l'auteur.
-7. Nos erreurs sont **corrigées publiquement**, avec l'historique.
+8. Nos erreurs sont **corrigées publiquement**, avec l'historique.
 
 La neutralité parfaite n'existe pas. On ne la promet pas ; on rend chaque choix
 **visible et contestable** : critères, sources, raisonnement, relecteur, corrections.
@@ -195,16 +197,52 @@ définition opérationnelle.
 
 - **Faux ou Trompeur ?** On regarde la lettre. La lettre est fausse : « Faux ». La lettre
   est vraie mais la conclusion est fausse : « Trompeur ».
-- **« Trompeur » doit nommer son mécanisme**, parmi une liste fermée : omission qui
-  change le sens, période ou point de comparaison choisi, chiffre sans base (absolu sans
-  relatif, ou l'inverse), corrélation présentée comme une cause, citation ou image
-  sortie de son contexte, fausse précision, question ouverte présentée comme tranchée
-  (ou l'inverse). Un « Trompeur » qui ne nomme pas de mécanisme n'est pas publiable.
+- **« Trompeur » doit nommer son mécanisme**, choisi dans la liste fermée des types de
+  contexte (ci-dessous) : période ou point de comparaison choisi, chiffre sans base,
+  corrélation présentée comme une cause, citation tronquée, média recyclé, procédure en
+  cours présentée comme achevée, etc. Un « Trompeur » qui ne nomme pas de mécanisme n'est
+  pas publiable.
 - **« Invérifiable » n'est pas un refuge.** Il ne veut pas dire « on n'a pas eu le
   temps » (c'est « non vérifié ») ni « c'est délicat » : sur un fait établi, l'abstention
   est interdite ([factcheck/objectivite.md](factcheck/objectivite.md)).
 - **Le verdict seul ne suffit pas.** Il est toujours accompagné d'une note : une étiquette
   sans explication corrige moins bien (Walter et al., 2020 ; Amazeen et al., 2018).
+
+### Le contexte : un second axe, indépendant du verdict
+
+Un post n'est pas seulement vrai ou faux : beaucoup de contenus sont exacts mais se
+comprennent mal sans une information de plus. Chaque fact-check porte donc, **en plus du
+verdict**, un niveau de contexte (système déjà en place, détaillé dans
+[factcheck/contexte.md](factcheck/contexte.md)) :
+
+| Contexte | Question | Effet |
+|---|---|---|
+| **Aucun** | Le lecteur comprend correctement sans rien de plus | Pas de note de contexte |
+| **Utile** | Le lecteur comprend correctement, mais une information l'aide à situer l'affirmation | Note de contexte facultative |
+| **Nécessaire** | Sans information complémentaire, le lecteur serait induit en erreur | Note de contexte obligatoire |
+
+Chaque note de contexte indique son **type**, dans une liste fermée (information
+périmée, média recyclé ou retouché, période choisie, chiffre sans base, citation
+tronquée, source déformée, corrélation et causalité, définition, autre territoire ou
+population, procédure en cours, incertitude scientifique, satire, circonstances
+manquantes, situation en cours). Cette même liste sert de liste des mécanismes du
+« Trompeur ».
+
+Règles de cohérence :
+
+| Verdict | Contexte possible |
+|---|---|
+| Exact | Aucun ou Utile (s'il est « nécessaire », c'est que le post trompe : le verdict est « Trompeur ») |
+| Trompeur | Toujours **Nécessaire**, avec au moins un type (son mécanisme) |
+| Faux | Aucun, Utile ou Nécessaire (par exemple : pourquoi l'erreur circule) |
+| Invérifiable | Utile ou Nécessaire : ce que l'on sait, ce qui manque |
+
+Le contexte est l'endroit où le biais de la facette (section 6) s'introduit le plus
+facilement : « ajouter du contexte » peut devenir une façon de répondre au post avec les
+arguments du camp d'en face. D'où une règle stricte : une note de contexte porte sur
+**l'affirmation elle-même** et sur ce qu'il faut savoir pour la comprendre, jamais sur
+l'autre versant du débat. Le contexte « Utile » est le plus exposé : il passe le contrôle
+d'orientation comme les autres notes, et dans le doute on ne l'ajoute pas.
 
 ### Pourquoi quatre et pas cinq ou six
 

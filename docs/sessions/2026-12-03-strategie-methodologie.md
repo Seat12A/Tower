@@ -91,7 +91,8 @@ Questions posées à Jules, toutes tranchées en fin de session :
 
 1. Inscription : au choix parmi plusieurs méthodes, puis liaison d'autres méthodes.
 2. Cases en instruction : visibles par défaut, permission décochable.
-3. Échelle : quatre verdicts, choisis par Claude à la demande de Jules.
+3. Échelle : quatre verdicts, choisis par Claude à la demande de Jules, plus le
+   contexte comme second axe (demande de Jules).
 4. Modération de contenus X : hors périmètre pour l'instant.
 5. `ops:execute` : tous les droits ; conception renforcée proposée (exécuteur séparé,
    commandes signées par clé de sécurité).

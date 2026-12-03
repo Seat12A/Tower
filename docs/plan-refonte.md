@@ -121,7 +121,8 @@ soient réellement protégées.
   (rang, indépendance, compétence, intérêt), changements d'avis tracés.
 - **Contributions** (`cases:contribute`) : éléments et propositions de note, marqués
   « préparé avec une IA » au besoin.
-- **Verdicts** : Exact, Trompeur, Faux, Invérifiable ; « Trompeur » avec mécanisme obligatoire ;
+- **Verdicts** : Exact, Trompeur, Faux, Invérifiable, **plus le contexte** (aucun, utile,
+  nécessaire, types existants ; règles de cohérence avec le verdict) ; « Trompeur » avec mécanisme obligatoire ;
   « ce qui changerait ce verdict » ; vocabulaire d'incertitude fixe.
 - **Relecture** : contrôle d'orientation en six tests et meilleure objection écrite,
   relecteur distinct du rédacteur, validation par un éditeur ; pré-mortem proposé sur les
