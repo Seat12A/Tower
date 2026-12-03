@@ -517,7 +517,7 @@ async def get_active_filters(session: AsyncSession) -> tuple[str | None, dict[st
 async def publish_filters(
     session: AsyncSession, actor: Actor, *, version: str, filters: object
 ) -> ExtensionFilterVersion:
-    actor.require(Permission.STAFF_MANAGE)
+    actor.require(Permission.WATCHLIST_WRITE)
     clean = validate_filters(filters)
     version = version.strip()
     if not 1 <= len(version) <= 64:

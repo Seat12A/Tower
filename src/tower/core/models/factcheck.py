@@ -208,10 +208,6 @@ class ClaimGroup(Base):
     observers_6h: Mapped[int] = mapped_column(Integer, server_default=sa_text("0"))
     velocity: Mapped[float] = mapped_column(Float, server_default=sa_text("0"))
     """Observations of the last hour / previous hour (0 when unknown)."""
-    priority: Mapped[float] = mapped_column(Float, server_default=sa_text("0"))
-    level_changed_at: Mapped[datetime | None] = mapped_column()
-    below_threshold_since: Mapped[datetime | None] = mapped_column()
-    """Start of the period below the N2 entry threshold (demotion after 24 h)."""
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

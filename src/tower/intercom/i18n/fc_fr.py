@@ -16,6 +16,7 @@ MESSAGES: dict[str, str] = {
         "Les brouillons arrivent dans le forum des cases une fois assemblés. "
         "Les enquêtes échouées restent listées 24 h."
     ),
+    "progress.account": "compte n°{id}",
     "progress.auto": "automatique",
     "progress.post": "post",
     "progress.step.reading": "Lecture du post",

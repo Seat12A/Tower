@@ -655,3 +655,21 @@ modifiables.
 | Une demande sur un contenu déjà rapproché garde les indications E3 (`outdated`, `external_factchecks`) dans les drapeaux de l'enquête | Ne pas perdre l'information de l'appariement |
 | Cases `moderation` : création refusée (`TWR-DOS-009`), valeur conservée pour les lignes existantes ; contrainte `CHECK` inchangée jusqu'au contract | Modération hors périmètre |
 | `profiles:read`, `profiles:manage`, `levels:override` : dépréciées, ni accordables ni dans les rôles | Fonctions retirées ; anciennes attributions toujours lisibles |
+
+## Session 2 de la refonte : comptes, rôles, permissions, journal (2026-12-03)
+
+| Décision | Raison |
+|---|---|
+| Contract de la session 1 (migration 0020) : tables `processing_profiles`, `level_overrides`, `router_models`, `confidence_models`, `scheduler_runs`, `narratives*` et colonnes `claim_groups.priority`, `level_changed_at`, `below_threshold_since`, `content_extractions.narrative_id` supprimées ; les cases `moderation` existants deviennent `fact_check` puis la valeur sort du `CHECK` | Session 1 déployée (confirmé par Jules) ; aucune ligne perdue |
+| Un ID Discord inconnu qui agit par le bot reçoit un **compte au premier usage** (rôle de base) au lieu d'un refus | « Tout le monde a un compte » ; le bot reste un client de gate |
+| Journal des actions branché sur `events.publish` (même transaction), plus les refus journalisés par gate ; pas d'ajout par cas d'usage | Mécanisme commun demandé par le plan ; règle n° 2 déjà respectée partout |
+| `content.ingested`, `content.verified`, `claim.extracted` non journalisés quand aucune personne n'en est à l'origine | Le flux de masse doublerait chaque écriture d'ingestion ; déjà dans `events` |
+| Insertion seule par **trigger** (refus de `UPDATE`/`DELETE`) plutôt que par rôle PostgreSQL ; chaînage des actions critiques ; rétention par suppression de partitions | Sur Railway l'application est propriétaire des tables : un `REVOKE` serait sans effet |
+| `id` du journal par séquence, pas par colonne identité | Identité sur table partitionnée : PostgreSQL 17 seulement |
+| Rétention unique de 24 mois (`TOWER_AUDIT_RETENTION_MONTHS`) ; IP non stockée | Rétention différenciée et IP réservées à la session 3 (actions critiques, refus du second facteur) |
+| `cases:read` reste chez les relecteurs : ni dans le rôle de base ni dans Visiteurs avant la session 4 | Le verdict proposé n'est pas encore masqué avant validation ; dans le doute, ne pas exposer |
+| `registry:read` dans Visiteurs dès maintenant | Registre public par transparence (catalogue adopté) |
+| La publication des filtres de l'extension passe de `staff:manage` à `watchlist:write` | `staff:manage` disparaît ; ces filtres relèvent de la surveillance |
+| Personnes privées de `events:read` (non attribuable) : un curseur d'événements n'est plus lisible au nom d'une personne par le bot | Permission propre aux services |
+| `Actor.system` est propriétaire et au-dessus de tous les rôles | CLI et processus internes (création de comptes, attribution de rôles) |
+| `staff:read` → `users:read`, `staff:manage` → `roles:manage`, `factcheck:request` → `factcheck:ai_request` : anciens noms acceptés ; `profiles:*` et `levels:override` retirées de l'énumération (ignorées) | Jetons de service stockés encore valides |

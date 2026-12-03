@@ -470,7 +470,7 @@ async def test_merge_supersedes_the_drafts_of_the_source_and_review_is_refused(
             text("UPDATE verdicts SET status = 'draft', drafted_at = now() WHERE id = :i"),
             {"i": draft},
         )
-    editor = Actor(kind=ActorKind.STAFF, id="1", permissions=frozenset(Permission))
+    editor = Actor(kind=ActorKind.ACCOUNT, id="1", permissions=frozenset(Permission))
     with pytest.raises(Conflict) as err:
         async with db.transaction() as session:
             await review_draft(session, editor, public, decision="accept")

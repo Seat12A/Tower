@@ -656,7 +656,7 @@ async def test_gate_lookup_is_public_and_cacheable(
         "/v1/badges/accounts/x/42", json={"category": "media", "label": "AFP"}, headers=h(token, 1)
     )
     assert r.status_code == 200, r.text
-    assert r.json()["granted_by"] == "staff:1@intercom"
+    assert r.json()["granted_by"] == "account:1@intercom"
     # Legacy "personality" input is accepted and answered as "verified"
     r = await api.put(
         "/v1/badges/accounts/x/45", json={"category": "personality"}, headers=h(token, 1)

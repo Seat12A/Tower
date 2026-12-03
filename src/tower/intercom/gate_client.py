@@ -4,7 +4,7 @@ who acts. Permissions are always checked by gate. httpx is imported lazily."""
 from __future__ import annotations
 
 import json
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
@@ -115,7 +115,7 @@ class GateClient:
                 response.status_code, _UNREACHABLE, "Gate answered a non-JSON body"
             ) from None
 
-    # --- acting as a staff member (X-Acting-Discord-Id) --------------------------
+    # --- acting as an account (X-Acting-Discord-Id) --------------------------
     async def list_watched(
         self,
         acting: int,
@@ -761,46 +761,129 @@ class GateClient:
             ) from None
         raise GateUnavailable(0, _UNREACHABLE, "Event stream closed by gate")
 
-    # --- team ranks and individual permissions (acting as a staff member) -------------
-    async def staff_me(self, acting: int) -> dict[str, Any]:
-        """The acting member, with ``actor_permissions`` (their rights through the bot)."""
-        body: dict[str, Any] = await self._request("GET", "/v1/staff/me", acting)
+    # --- accounts, roles and personal permissions (acting as an account) -------------
+    async def me(self, acting: int) -> dict[str, Any]:
+        """The acting account, with ``actor_permissions`` (its rights through the bot)."""
+        body: dict[str, Any] = await self._request("GET", "/v1/me", acting)
         return body
 
-    async def list_staff(
-        self, acting: int, *, include_inactive: bool = False
-    ) -> list[dict[str, Any]]:
-        body = await self._request(
-            "GET", "/v1/staff", acting, params={"include_inactive": include_inactive}
+    async def ensure_discord_account(self, acting: int, discord_id: int | str) -> dict[str, Any]:
+        """Look up, or create, the account of a Discord user."""
+        body: dict[str, Any] = await self._request(
+            "PUT", f"/v1/accounts/discord/{int(discord_id)}", acting
         )
+        return body
+
+    async def get_account(self, acting: int, account_id: str) -> dict[str, Any]:
+        body: dict[str, Any] = await self._request(
+            "GET", f"/v1/accounts/{quote(str(account_id), safe='')}", acting
+        )
+        return body
+
+    async def list_accounts(
+        self,
+        acting: int,
+        *,
+        role_id: str | None = None,
+        after: str | None = None,
+        limit: int = 50,
+    ) -> list[dict[str, Any]]:
+        params: dict[str, Any] = {"limit": limit}
+        if role_id is not None:
+            params["role_id"] = role_id
+        if after is not None:
+            params["after"] = after
+        body = await self._request("GET", "/v1/accounts", acting, params=params)
         items: list[dict[str, Any]] = body["items"]
         return items
 
-    async def get_staff(self, acting: int, discord_id: int | str) -> dict[str, Any]:
-        body: dict[str, Any] = await self._request("GET", f"/v1/staff/{int(discord_id)}", acting)
-        return body
-
-    async def rank_staff(
-        self, acting: int, discord_id: int | str, *, display_name: str | None = None
+    async def change_account_roles(
+        self,
+        acting: int,
+        account_id: str,
+        *,
+        add: Sequence[str] = (),
+        remove: Sequence[str] = (),
     ) -> dict[str, Any]:
         body: dict[str, Any] = await self._request(
-            "PUT",
-            f"/v1/staff/{int(discord_id)}",
+            "PATCH",
+            f"/v1/accounts/{quote(str(account_id), safe='')}/roles",
             acting,
-            body={"display_name": display_name},
+            body={"add": list(add), "remove": list(remove)},
         )
         return body
 
-    async def unrank_staff(self, acting: int, discord_id: int | str) -> None:
-        await self._request("DELETE", f"/v1/staff/{int(discord_id)}", acting)
-
-    async def set_staff_permissions(
-        self, acting: int, discord_id: int | str, permissions: Sequence[str]
+    async def change_account_permissions(
+        self, acting: int, account_id: str, changes: Mapping[str, str | None]
     ) -> dict[str, Any]:
+        """``changes``: permission -> ``"allow"``, ``"deny"`` or ``None`` (inherited)."""
         body: dict[str, Any] = await self._request(
-            "PUT",
-            f"/v1/staff/{int(discord_id)}/permissions",
+            "PATCH",
+            f"/v1/accounts/{quote(str(account_id), safe='')}/permissions",
             acting,
-            body={"permissions": sorted(set(permissions))},
+            body={"changes": dict(changes)},
         )
+        return body
+
+    async def list_roles(self, acting: int) -> list[dict[str, Any]]:
+        body = await self._request("GET", "/v1/roles", acting)
+        items: list[dict[str, Any]] = body["items"]
+        return items
+
+    async def create_role(
+        self,
+        acting: int,
+        name: str,
+        *,
+        permissions: Sequence[str] = (),
+        public: bool = False,
+        position: int | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "name": name,
+            "permissions": sorted(set(permissions)),
+            "public": public,
+        }
+        if position is not None:
+            payload["position"] = position
+        body: dict[str, Any] = await self._request("POST", "/v1/roles", acting, body=payload)
+        return body
+
+    async def update_role(self, acting: int, role_id: str, **changes: Any) -> dict[str, Any]:
+        """``name``, ``permissions``, ``public`` and/or ``position`` (only those given)."""
+        if "permissions" in changes:
+            changes["permissions"] = sorted(set(changes["permissions"]))
+        body: dict[str, Any] = await self._request(
+            "PATCH", f"/v1/roles/{quote(str(role_id), safe='')}", acting, body=changes
+        )
+        return body
+
+    async def delete_role(self, acting: int, role_id: str) -> None:
+        await self._request("DELETE", f"/v1/roles/{quote(str(role_id), safe='')}", acting)
+
+    async def list_audit(
+        self,
+        acting: int,
+        *,
+        account_id: str | None = None,
+        action: str | None = None,
+        target_type: str | None = None,
+        target_id: str | None = None,
+        outcome: str | None = None,
+        before: str | None = None,
+        limit: int = 10,
+    ) -> dict[str, Any]:
+        """``{"items": [...], "next_before": ...}``, newest first."""
+        params: dict[str, Any] = {"limit": limit}
+        for key, value in (
+            ("account_id", account_id),
+            ("action", action),
+            ("target_type", target_type),
+            ("target_id", target_id),
+            ("outcome", outcome),
+            ("before", before),
+        ):
+            if value is not None:
+                params[key] = value
+        body: dict[str, Any] = await self._request("GET", "/v1/audit", acting, params=params)
         return body

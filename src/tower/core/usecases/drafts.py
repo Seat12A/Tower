@@ -775,7 +775,7 @@ async def request_factcheck(
     url: str | None = None,
 ) -> RequestResult:
     """Queue a manual fact-check of one content (the job reads it and investigates)."""
-    actor.require(Permission.FACTCHECK_REQUEST)
+    actor.require(Permission.FACTCHECK_AI_REQUEST)
     if url:
         plat, ext = parse_content_url(url)
     elif platform and external_id:

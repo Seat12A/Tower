@@ -94,7 +94,8 @@ AUTH_UNKNOWN_STAFF = _define(
     "Staff member unknown or inactive",
     http_status=403,
     severity=_WARN,
-    hint="Add the member: tower staff <discord_id> --roles reviewer",
+    deprecated=True,
+    hint="Replaced by accounts: a Discord ID acting through the bot gets an account.",
 )
 AUTH_FORBIDDEN = _define("TWR-AUTH-005", "Missing permission", http_status=403, severity=_INFO)
 
@@ -138,6 +139,7 @@ DOS_KIND_NOT_CREATABLE = _define(
     http_status=422,
     severity=_INFO,
     hint="Moderation cases are out of scope for now; only fact_check cases can be opened.",
+    deprecated=True,
 )
 
 # --- EVT: event bus ----------------------------------------------------
@@ -907,26 +909,33 @@ FCK_BAD_INDEX_BUCKET = _define(
 )
 
 # --- STF: team ranks and individual permissions -------------------------------
-STF_NOT_RANKED = _define("TWR-STF-001", "Member not ranked", http_status=404, severity=_INFO)
+STF_NOT_RANKED = _define(
+    "TWR-STF-001", "Member not ranked", http_status=404, severity=_INFO, deprecated=True
+)
 STF_ALREADY_RANKED = _define(
-    "TWR-STF-002", "Member already ranked", http_status=409, severity=_INFO
+    "TWR-STF-002", "Member already ranked", http_status=409, severity=_INFO, deprecated=True
 )
 STF_ADMIN_PROTECTED = _define(
     "TWR-STF-003",
     "Hard-coded administrator cannot be ranked, unranked or edited",
     http_status=409,
     severity=_INFO,
-    hint="Administrators come from TOWER_ADMIN_DISCORD_IDS and hold every permission.",
+    deprecated=True,
+    hint="Replaced by TWR-ACC-002 (owners).",
 )
 STF_SELF_FORBIDDEN = _define(
-    "TWR-STF-004", "You cannot rank or unrank yourself", http_status=403, severity=_INFO
+    "TWR-STF-004",
+    "You cannot rank or unrank yourself",
+    http_status=403,
+    severity=_INFO,
+    deprecated=True,
 )
 STF_TARGET_NOT_RANKED = _define(
     "TWR-STF-005",
     "Only ranked members can receive permissions",
     http_status=409,
     severity=_INFO,
-    hint="Rank the member first (PUT /v1/staff/{discord_id}).",
+    deprecated=True,
 )
 STF_ESCALATION = _define(
     "TWR-STF-006",
@@ -936,6 +945,48 @@ STF_ESCALATION = _define(
 )
 STF_BAD_PERMISSION = _define(
     "TWR-STF-007", "Unknown or non-grantable permission", http_status=422, severity=_INFO
+)
+
+# --- ACC: accounts, roles, personal permissions and audit log ----------------------
+ACC_NOT_FOUND = _define("TWR-ACC-001", "Account not found", http_status=404, severity=_INFO)
+ACC_OWNER_PROTECTED = _define(
+    "TWR-ACC-002",
+    "Owners cannot be modified",
+    http_status=403,
+    severity=_INFO,
+    hint="Owners come from TOWER_ADMIN_DISCORD_IDS: every permission, no deny applies.",
+)
+ACC_HIERARCHY = _define(
+    "TWR-ACC-003",
+    "Target ranks equal to or above your highest role",
+    http_status=403,
+    severity=_INFO,
+    hint="Only roles and people strictly below your highest role can be managed "
+    "(hierarchy:bypass lifts this, never towards an owner).",
+)
+ACC_ROLE_NOT_FOUND = _define("TWR-ACC-004", "Role not found", http_status=404, severity=_INFO)
+ACC_ROLE_NAME_TAKEN = _define(
+    "TWR-ACC-005", "A role with this name already exists", http_status=409, severity=_INFO
+)
+ACC_ROLE_PROTECTED = _define(
+    "TWR-ACC-006",
+    "The base and Visitors roles cannot be deleted, moved or assigned",
+    http_status=409,
+    severity=_INFO,
+    hint="Every signed-in account holds the base role; edit its permissions instead.",
+)
+ACC_BANNED = _define("TWR-ACC-007", "Account is banned", http_status=403, severity=_INFO)
+ACC_BAD_AUDIT_FILTER = _define(
+    "TWR-ACC-008", "Invalid audit log filter", http_status=422, severity=_INFO
+)
+ACC_AUDIT_PARTITION_FAILED = _define(
+    "TWR-ACC-009",
+    "Audit log partition maintenance failed",
+    severity=_ERR,
+    store=True,
+    retryable=True,
+    hint="Monthly partitions are created ahead by the hangar maintenance loop; rows "
+    "land in audit_log_default meanwhile.",
 )
 
 # --- BDG: verification badges and affiliations ----------------------------------

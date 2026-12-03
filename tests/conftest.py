@@ -6,7 +6,7 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 os.environ.setdefault("TOWER_DATABASE_URL", "postgresql://postgres@localhost:5433/tower_test")
 os.environ["TOWER_ENV"] = "test"
@@ -15,15 +15,22 @@ os.environ.setdefault("TOWER_LOG_FORMAT", "console")
 from tower.core.auth.tokens import generate_token, hash_token
 from tower.core.config import Settings
 from tower.core.db.database import Database
-from tower.core.domain.security import Permission
+from tower.core.domain.security import GRANTABLE_PERMISSIONS, Permission
 from tower.core.errors import ErrorReporter, set_reporter
 from tower.core.events.channels import EVENTS, JOBS
 from tower.core.events.listener import PgListener
 from tower.core.logging import configure_logging
 from tower.core.migrations import downgrade, upgrade
-from tower.core.models.auth import ServiceClient, StaffMember
+from tower.core.models.auth import AccountPermission, AccountRole, Role, ServiceClient
+from tower.core.usecases.accounts import provision_discord, seed_default_roles
 
 TABLES = [
+    "audit_log",
+    "account_permissions",
+    "account_roles",
+    "account_links",
+    "roles",
+    "accounts",
     "badge_import_runs",
     "badge_x_checks",
     "badge_logos",
@@ -43,23 +50,13 @@ TABLES = [
     "source_registry_versions",
     "atlas_sync_state",
     "domain_identities",
-    "confidence_models",
-    "narrative_novelty",
-    "narrative_stats",
-    "narrative_events",
-    "narrative_groups",
     "content_extractions",
     "extraction_audits",
     "extraction_batches",
-    "scheduler_runs",
     "entity_rarity",
     "verdict_bands",
     "claim_group_events",
-    "narratives",
     "content_embeddings",
-    "level_overrides",
-    "processing_profiles",
-    "router_models",
     "citations",
     "context_note_translations",
     "context_notes",
@@ -152,6 +149,7 @@ async def _clean(request: pytest.FixtureRequest) -> AsyncIterator[None]:
     database: Database = request.getfixturevalue("db")
     async with database.transaction() as session:
         await session.execute(text(f"TRUNCATE {', '.join(TABLES)} RESTART IDENTITY CASCADE"))
+        await seed_default_roles(session)
     reporter = ErrorReporter(database, process="test")
     set_reporter(reporter)
     yield
@@ -204,9 +202,24 @@ def make_token(db: Database) -> TokenFactory:
 
 @pytest.fixture
 def add_staff(db: Database) -> Callable[..., Coroutine[Any, Any, None]]:
+    """Account linked to ``discord_id`` with default roles (``reviewer``, ``editor``);
+    ``admin`` gives every grantable permission as personal ``allow``."""
+
     async def _add(discord_id: int, roles: list[str], active: bool = True) -> None:
+        names = {"reviewer": "Reviewers", "editor": "Editors"}
         async with db.transaction() as session:
-            session.add(StaffMember(discord_id=discord_id, roles=roles, active=active))
+            account, _ = await provision_discord(session, discord_id, actor_label="test")
+            if not active:
+                account.status = "banned"
+            for role in roles:
+                if role == "admin":
+                    for p in GRANTABLE_PERMISSIONS:
+                        session.add(
+                            AccountPermission(account_id=account.id, permission=p, state="allow")
+                        )
+                    continue
+                role_id = await session.scalar(select(Role.id).where(Role.name == names[role]))
+                session.add(AccountRole(account_id=account.id, role_id=role_id))
 
     return _add
 

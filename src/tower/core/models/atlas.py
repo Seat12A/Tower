@@ -42,7 +42,6 @@ from tower.core.models.factcheck import TIERS
 
 __all__ = [
     "AtlasSyncState",
-    "ConfidenceModel",
     "ElectionEntry",
     "JurisdictionSource",
     "LegalArticle",
@@ -313,29 +312,3 @@ class DomainIdentity(Base):
     """ISO 3166-1 alpha-2 of the entity's country, when Wikidata has one."""
     origin: Mapped[str] = mapped_column(Text, server_default=sa_text("'wikidata'"))
     refreshed_at: Mapped[datetime] = mapped_column(server_default=func.now())
-
-
-class ConfidenceModel(Base):
-    """Recalibrated confidence model (pipeline.md E10): produced only above the data
-    thresholds, activated only when its held-out measurement beats the current one."""
-
-    __tablename__ = "confidence_models"
-    __table_args__ = (
-        check_in("kind", ("reduced", "full"), "kind"),
-        Index(
-            "uq_confidence_models_active", "active", unique=True, postgresql_where=sa_text("active")
-        ),
-    )
-
-    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
-    kind: Mapped[str] = mapped_column(Text)
-    """``reduced`` (intercept + 3-4 shrunk coefficients) or ``full``."""
-    coefficients: Mapped[dict[str, Any]] = mapped_column()
-    metrics: Mapped[dict[str, Any]] = mapped_column(server_default=_EMPTY_JSON)
-    """Held-out calibration error (ECE) of the candidate and of the current model."""
-    reviews: Mapped[int] = mapped_column(Integer)
-    refusals: Mapped[int] = mapped_column(Integer)
-    active: Mapped[bool] = mapped_column(Boolean, server_default=sa_text("false"))
-    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    activated_at: Mapped[datetime | None] = mapped_column()
-    activated_by: Mapped[str | None] = mapped_column(Text)

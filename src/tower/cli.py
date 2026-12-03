@@ -65,11 +65,23 @@ def cmd_create_service_token(args: argparse.Namespace) -> None:
     sys.stderr.write("Store this token now: it will never be shown again.\n")
 
 
-def cmd_staff(args: argparse.Namespace) -> None:
+def cmd_account(args: argparse.Namespace) -> None:
     settings = _settings("cli")
-    from tower.core.admin import upsert_staff
+    from tower.core.admin import upsert_account
 
-    asyncio.run(upsert_staff(settings, args.discord_id, args.roles, args.name, not args.disable))
+    asyncio.run(upsert_account(settings, args.discord_id, args.roles, args.name))
+
+
+def cmd_audit(args: argparse.Namespace) -> None:
+    settings = _settings("cli")
+    from tower.core.admin import verify_audit_chain
+
+    broken = asyncio.run(verify_audit_chain(settings))
+    if broken is None:
+        sys.stdout.write("audit chain intact\n")
+        return
+    sys.stdout.write(f"audit chain broken at entry {broken}\n")
+    raise SystemExit(1)
 
 
 def cmd_errors(args: argparse.Namespace) -> None:
@@ -199,12 +211,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--scopes", nargs="+", required=True, help="e.g. cases:read events:read")
     p.set_defaults(func=cmd_create_service_token)
 
-    p = sub.add_parser("staff", help="Add or update a staff member")
+    p = sub.add_parser("account", help="Create the account of a Discord ID, add roles")
     p.add_argument("discord_id", type=int)
-    p.add_argument("--roles", nargs="+", required=True, help="reviewer, editor, admin")
+    p.add_argument("--roles", nargs="*", default=[], help="role names, e.g. Editors")
     p.add_argument("--name")
-    p.add_argument("--disable", action="store_true")
-    p.set_defaults(func=cmd_staff)
+    p.set_defaults(func=cmd_account)
+
+    p = sub.add_parser("audit", help="Action log tools")
+    p.add_argument("action", choices=["verify"], help="verify: check the critical hash chain")
+    p.set_defaults(func=cmd_audit)
 
     p = sub.add_parser("errors", help="Stored errors and the error code catalog")
     p.add_argument("action", choices=["list", "resolve", "catalog"])

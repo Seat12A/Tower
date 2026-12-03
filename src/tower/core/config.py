@@ -75,6 +75,7 @@ class Settings(BaseSettings):
     job_retention_days: int = Field(default=7, ge=1)
     event_retention_days: int = Field(default=30, ge=1)
     error_retention_days: int = Field(default=90, ge=1)
+    audit_retention_months: int = Field(default=24, ge=3, le=120)
     """Retention period for *resolved* errors (open ones are kept)."""
     error_flush_interval: float = Field(default=5.0, gt=0)
     shutdown_grace_seconds: float = Field(default=20.0, ge=0)

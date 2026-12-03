@@ -16,6 +16,7 @@ MESSAGES: dict[str, str] = {
         "Drafts appear in the cases forum once assembled. "
         "Failed investigations stay listed for 24 h."
     ),
+    "progress.account": "account #{id}",
     "progress.auto": "automatic",
     "progress.post": "post",
     "progress.step.reading": "Reading the post",

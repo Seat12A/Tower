@@ -480,7 +480,7 @@ async def record_extraction(
     ``batch_id`` and ``position`` locate a batched post.
 
     No claim (absence reason only) writes no claim."""
-    actor.require(Permission.FACTCHECK_REQUEST)
+    actor.require(Permission.FACTCHECK_AI_REQUEST)
     record = ExtractionRecord()
     if not claims:
         log.info("factcheck.no_claim", content=content.id, reason=absence_reason)
@@ -780,7 +780,7 @@ async def promote_to_n4(
 ) -> Investigation | None:
     """Group → level N4. Starts a reinforced investigation unless the group already has
     an N4 one that did not fail. Returns the new investigation, if any."""
-    actor.require(Permission.FACTCHECK_REQUEST)
+    actor.require(Permission.FACTCHECK_AI_REQUEST)
     group.level = "N4"
     group.updated_at = func.now()
     claim_type = await session.scalar(
@@ -835,7 +835,7 @@ async def promote_for_request(
             language_not_processed=language_not_processed,
             flags=flags,
         )
-    actor.require(Permission.FACTCHECK_REQUEST)
+    actor.require(Permission.FACTCHECK_AI_REQUEST)
     await raise_group_level(session, actor, group, level, reason="team request")
     claim_type = await session.scalar(
         select(Claim.claim_type).where(Claim.id == group.representative_claim_id)

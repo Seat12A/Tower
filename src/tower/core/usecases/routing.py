@@ -40,7 +40,7 @@ class RoutingRow:
 
 async def record_routing(session: AsyncSession, actor: Actor, rows: Sequence[RoutingRow]) -> int:
     """Insert the routing rows of contents that have none yet. Returns how many."""
-    actor.require(Permission.FACTCHECK_REQUEST)
+    actor.require(Permission.FACTCHECK_AI_REQUEST)
     if not rows:
         return 0
     for row in rows:

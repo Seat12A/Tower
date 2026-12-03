@@ -9,11 +9,12 @@ import httpx
 import pytest
 
 from tower.core.db.database import Database
-from tower.core.domain.security import Actor, Permission, Role
+from tower.core.domain.security import Actor, Permission
 from tower.core.usecases import registry as uc
 from tower.intercom.gate_client import GateClient
 from tower.intercom.handlers import registry as h
 
+from .actors import person
 from .conftest import TokenFactory
 from .intercom_ui import assert_persistent
 
@@ -21,7 +22,7 @@ REVIEWER = 1001
 EDITOR = 1002
 AddStaff = Callable[..., Coroutine[Any, Any, None]]
 SERVICE = Actor.service("intercom", frozenset(Permission))
-EDITOR_ACTOR = Actor.staff(EDITOR, frozenset({Role.EDITOR}), SERVICE)
+EDITOR_ACTOR = person(EDITOR, "editor", via=SERVICE)
 
 
 @pytest.fixture

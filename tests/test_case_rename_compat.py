@@ -9,7 +9,7 @@ from tower.core.db.database import Database
 from tower.core.domain.cases import LEGACY_TOPICS, current_topic, with_legacy_topics
 from tower.core.domain.security import (
     Permission,
-    member_permissions,
+    effective_permissions,
     parse_grantable,
     to_permission,
 )
@@ -23,7 +23,7 @@ def test_legacy_permission_names_map_to_cases() -> None:
     assert to_permission("cases:decide") is Permission.CASE_DECIDE
     assert to_permission("dossiers:unknown") is None
     assert parse_grantable(["dossiers:review"]) == {Permission.CASE_REVIEW}
-    held = member_permissions([], ["dossiers:read", "dossiers:publish"], is_admin=False)
+    held = effective_permissions([["dossiers:read", "dossiers:publish"]], [], [], is_owner=False)
     assert {Permission.CASE_READ, Permission.CASE_PUBLISH} <= held
 
 

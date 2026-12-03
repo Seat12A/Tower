@@ -351,7 +351,7 @@ async def test_concurrent_extractions_of_the_same_claim_create_one_group(
     actor = Actor(
         kind=ActorKind.SYSTEM,
         id="test",
-        permissions=frozenset({Permission.FACTCHECK_REQUEST}),
+        permissions=frozenset({Permission.FACTCHECK_AI_REQUEST}),
     )
     first = await make_content(db, "9101", A)
     second = await make_content(db, "9102", A)

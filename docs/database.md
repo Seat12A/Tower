@@ -20,14 +20,14 @@ PostgreSQL 16 (Railway). SQLAlchemy 2 en asynchrone (asyncpg), migrations Alembi
 
 | Table | Rôle |
 |---|---|
-| `cases` | Cases (`kind` : `fact_check` ; `moderation` en lecture seule pour les anciennes lignes), `short_id` (identifiant affiché partout : 8 premiers caractères hexadécimaux de `public_id`, un de plus par collision ; unique, `CHECK` hexadécimal 8 à 32 ; posé par le déclencheur `cases_short_id` à l'insertion et jamais modifié ensuite, migration 0019), statut, post X, assignation, lien de publication, post du forum Discord (`discord_thread_id`, migration 0011), `verdict_id` (brouillon pour lequel le case a été ouvert, unique, FK `verdicts` `ON DELETE SET NULL`, migration 0016), version |
+| `cases` | Cases (`kind` : `fact_check` seul, `CHECK` ; les lignes `moderation` ont été converties en `fact_check`, migration 0020), `short_id` (identifiant affiché partout : 8 premiers caractères hexadécimaux de `public_id`, un de plus par collision ; unique, `CHECK` hexadécimal 8 à 32 ; posé par le déclencheur `cases_short_id` à l'insertion et jamais modifié ensuite, migration 0019), statut, post X, assignation, lien de publication, post du forum Discord (`discord_thread_id`, migration 0011), `verdict_id` (brouillon pour lequel le case a été ouvert, unique, FK `verdicts` `ON DELETE SET NULL`, migration 0016), version |
 | *(vues)* `dossiers`, `dossier_events`, `dossier_claim_groups` | Vues de compatibilité de la migration 0012 (anciens noms de tables et de colonnes) pour le code encore déployé pendant la bascule ; supprimées au contract |
 | `case_events` | Audit immuable : une ligne par transition (de, vers, acteur, motif, données) |
 | `events` | Outbox transactionnelle (topic, agrégat, payload, acteur, `xid` de la transaction) |
 | `event_cursors` | Position de chaque consommateur nommé dans l'outbox |
 | `jobs` | File de travaux (file, type, payload, priorité, statut, tentatives, bail, dédoublonnage) |
 | `service_clients` | Clients machine : nom, empreinte SHA-256 du token, scopes, révocation |
-| `staff_members` | Équipe : ID Discord, rôles (préréglages CLI), `permissions` (`TEXT[]`, liste individuelle explicite ; migration 0010), actif |
+| `staff_members` | **Plus lue** depuis la migration 0021 (remplacée par les comptes) ; supprimée au déploiement suivant |
 | `error_reports` | Erreurs stockées, agrégées par empreinte (voir [error-handling.md](error-handling.md)) |
 
 ## Tables du routeur de modèles (migration 0002)
@@ -120,9 +120,6 @@ paquet `pgvector` (qui tire numpy) : type de colonne `HalfVec` maison dans
 | `claim_group_events` | Journal d'un groupe : `kind` (`created`, `joined`, `merged`, `split`, `level_changed`, `representative_changed`, `fact_linked`), `other_group_id`, `claim_ids bigint[]`, `from_level`, `to_level`, `actor`, `reason`, `data` (règle d'E3, similarité, raison de l'arbitre) |
 | `reference_facts` | Fiche de référence : `indicator` (clé stable, ex. `fr.unemployment_rate`), `label`, `definition_variant`, `subject_qid`, `aliases text[]` (GIN), `value`, `unit`, `unit_scale`, `period_start`, `period_end`, `territory`, `source_url`, `source_name`, `published_at`, `next_publication`, `previous_fact_id`, `status` (`pending`, `validated`, `rejected`, `superseded`), `origin` (`investigation`, `insee`, `manual`), `origin_verdict_id`, `external_key` (unique : idempotence de l'alimentation automatique), `created_by`, `validated_by`, `validated_at`. Ne sert qu'une fois validée |
 | `verdict_bands` | Fiche × bande × côté → issue validée : `band` (`contains`, `within_1_tau`, `within_3_tau`, `beyond`), `side` (`none`, `above`, `below`), `veracity`, `context_need`, `context_types`, `source_verdict_id` (verdict validé montré aux lecteurs des variantes), `status` (`active`, `revoked` ; une seule bande active par fiche, bande et côté), `validated_by/at`, `revoked_by/at` |
-| `processing_profiles` | **Plus écrite** (code supprimé, table à retirer en session 2). Profil de traitement versionné : `version` (unique), `settings` JSONB (réglages par niveau, seuils d'appariement, quota, échantillon E1), `active` (un seul actif, index unique partiel), `based_on_version`, `author`, `reason`, `activated_at/by`. Aucune ligne active : profil par défaut tiré de la configuration (version 0) |
-| `level_overrides` | **Plus écrite** (code supprimé, table à retirer en session 2). Forçage de niveau : `target_type` (`content`, `group`, `account`), `target_id` (clé interne), `level`, `expires_at`, `author`, `reason` (obligatoire), `revoked_at/by` |
-| `router_models` | **Plus écrite** (code supprimé, table à retirer en session 2). Classifieur E1 : `version`, `embedding_model`, `dims`, `weights double precision[]` (CHECK `cardinality = dims`), `bias`, `metrics` JSONB (mesures sur l'échantillon de validation), `sample_size`, `active` (un seul actif), `trained_at`, `activated_at/by` |
 
 Colonnes ajoutées (nullables) :
 
@@ -140,20 +137,17 @@ défaut sur `claim_groups`). Statuts en `TEXT` + `CHECK`.
 | Table | Rôle |
 |---|---|
 | `extraction_batches` | Micro-lot E2 (N1) : `content_ids bigint[]`, `canary_token` (nul sans canari), `status` (`pending`, `done`, `replayed_solo`, `failed`), `fidelity_failures`, `contamination`, `prompt_version`, `cost_usd_micros`, `created_at`, `finished_at` |
-| `content_extractions` | Une ligne par contenu extrait, toute voie et tout niveau confondus (PK `content_id`) : `level`, `status` (`extracted`, `no_claim`, `sampled_out`, `failed`), `batch_id` et `position` (voie par lots), `narrative_id` (non écrit ; contenu écarté par l'échantillonnage d'une vague). Un contenu N1 sans ligne est « en attente de lot » |
+| `content_extractions` | Une ligne par contenu extrait, toute voie et tout niveau confondus (PK `content_id`) : `level`, `status` (`extracted`, `no_claim`, `sampled_out`, `failed`), `batch_id` et `position` (voie par lots), Un contenu N1 sans ligne est « en attente de lot » |
 | `extraction_audits` | Rejeu solo d'un post de lot (audit stratifié par position) : `content_id`, `batch_id`, `position`, `batch_size`, `batch_claims`, `solo_claims`, `discordant` (nombres ou chiffres différents), `details` |
-| `scheduler_runs` | **Plus écrite** (code supprimé, table à retirer en session 2). Une ligne par passe de l'ordonnanceur E4 : `started_at` (index), `finished_at`, `rate_per_hour`, `interval_s`, `stats` JSONB (`promotions`, `demotions`, `passive`, `investigations`, `light_checks`, `held_back`, `held_back_by`, `waves`) |
-| `narratives` | **Plus écrite** (code supprimé, table à retirer en session 2). Récit : `public_id`, `title` (français) et `title_status` (`none`, `draft`, `validated`), `state` (`active`, `watch`, `surge`, `alert`, `closed`), `theme`, `founder_group_id` (médoïde fixe), `medoid_group_ids bigint[]` (au plus 3), `medoids_elected_at`, `previous_narrative_id` (récit fermé repris), `merged_into_id`, `representative_group_id`, `split_suggested`, `state_changed_at`, `surge_started_at`, `below_watch_since`, `opened_at`, `last_activity_at`, `closed_at` |
-| `narrative_groups` | **Plus écrite** (code supprimé, table à retirer en session 2). Appartenance groupe → récit, historisée : `added_at`, `removed_at` (fusion, scission, détachement), `signals` JSONB (signaux et ancres du rattachement), `reason` |
-| `narrative_events` | **Plus écrite** (code supprimé, table à retirer en session 2). Journal d'un récit : `kind` (`created`, `attached`, `detached`, `merged`, `split`, `state_changed`, `medoids_changed`, `title_set`, `closed`), `other_narrative_id`, `group_ids`, `from_state`, `to_state`, `actor`, `reason`, `data` |
-| `narrative_stats` | **Plus écrite** (code supprimé, table à retirer en session 2). Statistiques de vague par fenêtre : `span` (`5m`, `1h`, `6h`), `window_end`, `posts` (observations du récit), `flow_posts` (toutes les observations), `share`, `accounts` (auteurs distincts, comptés seulement), `platforms`, `reach`, `score` (Poisson). Purgées après 30 jours |
-| `narrative_novelty` | **Plus écrite** (code supprimé, table à retirer en session 2). Empreintes de nouveauté des posts écartés par l'échantillonnage : `fingerprint`, `kind` (`number`, `link`, `mention`, `media`, `entity`), `posts`, `accounts`, `account_ids` (10 au plus), `best_content_id`, `best_engagement`, `forced_at`, `first_seen_at`, `last_seen_at` |
 | `entity_rarity` | **Plus écrite** (code supprimé, table à retirer en session 2). Compteur quotidien d'affirmations par entité (`entity_key`, `day`, `count`) : ancre « entité rare » des récits. Purgé après 31 jours |
 
 Colonnes de `claim_groups` qui ne sont **plus écrites** (à retirer en session 2) : `light_signal` (`likely_true`, `likely_false`,
 `uncertain`, `needs_context` ; jamais publié), `light_checked_at`, `light_evidence` JSONB,
-`observers_6h`, `velocity`, `priority`, `below_threshold_since`, `narrative_id`. Le `level` (voie
-de traitement N1, N3, N4) et `level_changed_at` restent utilisés ; index `(level, state)`.
+`observers_6h`, `velocity`. Le `level` (voie
+de traitement N1, N3, N4) reste utilisé ; index `(level, state)`. Les colonnes `priority`,
+`level_changed_at` et `below_threshold_since` ont été supprimées (migration 0020), de même que les tables
+`processing_profiles`, `level_overrides`, `router_models`, `scheduler_runs`, `narratives*` et
+`confidence_models`, et `content_extractions.narrative_id`.
 
 ## Atlas complet, lot 6
 
@@ -173,7 +167,6 @@ changement sur ce schéma.
 | `source_registry_versions` | Instantané de chaque version d'une entrée du registre : `snapshot`, `change`, `reason`, `changed_by` |
 | `domain_identities` | Identité d'un hôte d'après Wikidata (site officiel P856) : `domain` (clé, hôte sans `www.`, recherche par suffixe), `qid`, `kind` (`official`, `academic`, `journal`, `press`), `country` (ISO alpha-2), `origin` (`wikidata`), `refreshed_at` (indexé ; purge après 21 jours). Rempli par `atlas.identity_refresh` ; ce n'est pas une décision de fiabilité, le registre l'emporte |
 | `atlas_sync_state` | Avancement des synchronisations (`legi` : dernière archive appliquée, compteurs) |
-| `confidence_models` | **Plus écrite** (code supprimé, table à retirer en session 2). Modèles de confiance recalibrés : `kind` (`reduced`, `full`), `coefficients`, `metrics` (ECE et Brier hors échantillon, du candidat et des coefficients courants), `reviews`, `refusals`, `active` (un seul, index unique partiel), `activated_at`, `activated_by` |
 
 Colonnes ajoutées à `source_registry` : `aliases`, `qid`, `controlled_by`,
 `controlled_by_qid`, `controlled_by_aliases`, `control_origin` (`wikidata`, `team`,
@@ -204,6 +197,30 @@ pour X) : aucune table ne stocke un compte par pseudo.
 | `badge_import_runs` | Dernier import par portée : `scope`, `started_at`, `listed_at`, `accounts`, `batches` |
 | `badge_x_checks` | Vérifications X par compte : `hinted_at`, `checked_at` (nul = à vérifier ; index partiel), `verified_type` |
 | `badge_logos` | Icônes d'organisation stockées par Tower (migration 0018) : `sha256` (clé, hex), `content_type` (`CHECK` : PNG, ICO, JPEG, GIF, WebP ; jamais SVG), `data` (≤ 200 000 octets, `CHECK`), `width`, `height` (0 si inconnues), `source_url`, `created_at`. Immuable, adressée par son contenu ; servie par `GET /v1/badges/logos/…` |
+
+## Comptes, rôles et journal des actions (migration 0021)
+
+Règles : [auth.md](auth.md#comptes-rôles-et-permissions-personnelles).
+
+| Table | Rôle |
+|---|---|
+| `accounts` | Un compte par personne (équipe et public) : `display_name`, `status` (`active`, `restricted`, `banned`) |
+| `account_links` | Identités liées : `provider` (`discord`, `x`), `external_id` (`BIGINT`) ; unique par fournisseur et identifiant, et par compte et fournisseur |
+| `roles` | Rôles ordonnés : `name` (unique sans casse), `kind` (`base`, `visitors`, `custom` ; un seul `base` et un seul `visitors`), `position` (≥ 0, plus haut = plus élevé), `permissions` (`TEXT[]`), `public` |
+| `account_roles` | Attributions (compte, rôle) ; le rôle de base n'y figure jamais (implicite) |
+| `account_permissions` | Permissions personnelles : (compte, permission) → `state` (`allow`, `deny`) ; absence = héritée |
+
+### Journal des actions
+
+`audit_log` : partitionnée par mois (`RANGE (created_at)`), clé `(id, created_at)`, `id`
+tiré de la séquence `audit_log_id_seq` (une colonne identité sur une table partitionnée
+exige PostgreSQL 17). Colonnes : `actor` (label), `account_id`, `channel`, `action`,
+`outcome` (`done`, `denied`), `target_type`, `target_id`, `data` (`JSONB`), `reason`,
+`request_id`, `critical`, `prev_hash` et `hash` (chaînage des actions critiques).
+Partitions `audit_log_yAAAAmMM` créées par `audit_log_create_partition(date)` et
+`audit_log_default` ; trigger `audit_log_immutable` (refuse `UPDATE` et `DELETE`). Index :
+`(account_id, created_at)`, `(action, created_at)`, `(target_type, target_id)`, `id`
+partiel `WHERE critical`. Fonctionnement : [auth.md](auth.md#journal-des-actions).
 
 ## Index notables
 

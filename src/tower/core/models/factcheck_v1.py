@@ -26,7 +26,7 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy import text as sa_text
-from sqlalchemy.dialects.postgresql import ARRAY, DOUBLE_PRECISION, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from tower.core.db.base import Base
@@ -39,11 +39,9 @@ from tower.core.domain.factcheck.values import (
     FactOrigin,
     FactStatus,
     GroupEventKind,
-    OverrideTarget,
     Veracity,
 )
 from tower.core.models._helpers import check_in
-from tower.core.models.factcheck import LEVELS
 
 _TEXT_ARRAY = ARRAY(Text)
 _EMPTY_ARRAY = sa_text("'{}'::text[]")
@@ -205,78 +203,3 @@ class VerdictBand(Base):
     revoked_by: Mapped[str | None] = mapped_column(Text)
     revoked_at: Mapped[datetime | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
-
-
-class ProcessingProfile(Base):
-    """Versioned per-level settings (niveaux.md); one active version, safety bounds
-    checked by the use case. No active row = the default profile from the settings."""
-
-    __tablename__ = "processing_profiles"
-    __table_args__ = (
-        Index(
-            "uq_processing_profiles_active",
-            "active",
-            unique=True,
-            postgresql_where=sa_text("active"),
-        ),
-    )
-
-    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
-    version: Mapped[int] = mapped_column(Integer, unique=True)
-    settings: Mapped[dict[str, Any]] = mapped_column()
-    active: Mapped[bool] = mapped_column(Boolean, server_default=sa_text("false"))
-    based_on_version: Mapped[int | None] = mapped_column(Integer)
-    author: Mapped[str] = mapped_column(Text)
-    reason: Mapped[str] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    activated_at: Mapped[datetime | None] = mapped_column()
-    activated_by: Mapped[str | None] = mapped_column(Text)
-
-
-class LevelOverride(Base):
-    """Manual level forcing of a content, group or account, with expiry and reason."""
-
-    __tablename__ = "level_overrides"
-    __table_args__ = (
-        check_in("target_type", OverrideTarget, "target_type"),
-        check_in("level", LEVELS, "level"),
-        CheckConstraint("char_length(reason) > 0", name="reason_required"),
-        Index("ix_level_overrides_target", "target_type", "target_id", "expires_at"),
-    )
-
-    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
-    public_id: Mapped[uuid.UUID] = _uuid()
-    target_type: Mapped[str] = mapped_column(Text)
-    target_id: Mapped[int] = mapped_column(BigInteger)
-    """Internal id of ``content_items``, ``claim_groups`` or ``platform_accounts``."""
-    level: Mapped[str] = mapped_column(Text)
-    expires_at: Mapped[datetime] = mapped_column()
-    author: Mapped[str] = mapped_column(Text)
-    reason: Mapped[str] = mapped_column(Text)
-    revoked_at: Mapped[datetime | None] = mapped_column()
-    revoked_by: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
-
-
-class RouterModel(Base):
-    """Weights of the E1 logistic regression (pure Python at inference)."""
-
-    __tablename__ = "router_models"
-    __table_args__ = (
-        Index("uq_router_models_active", "active", unique=True, postgresql_where=sa_text("active")),
-        CheckConstraint("cardinality(weights) = dims", name="weights_dims"),
-    )
-
-    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
-    version: Mapped[int] = mapped_column(Integer, unique=True)
-    embedding_model: Mapped[str] = mapped_column(Text)
-    dims: Mapped[int] = mapped_column(Integer)
-    weights: Mapped[list[float]] = mapped_column(ARRAY(DOUBLE_PRECISION))
-    bias: Mapped[float] = mapped_column(DOUBLE_PRECISION)
-    metrics: Mapped[dict[str, Any]] = mapped_column(server_default=_EMPTY_JSON)
-    """Held-out recall, precision, AUC, sample sizes by stratum."""
-    sample_size: Mapped[int] = mapped_column(Integer)
-    active: Mapped[bool] = mapped_column(Boolean, server_default=sa_text("false"))
-    trained_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    activated_at: Mapped[datetime | None] = mapped_column()
-    activated_by: Mapped[str | None] = mapped_column(Text)
