@@ -46,7 +46,8 @@ traitement du problème de la note exacte mais orientée (une seule facette).
   corrigé : « case » partout (et non « dossier »), comme décidé le 2026-11-15.
 - Comptes, rôles et permissions (décision de Jules : un seul type de compte, une seule
   API, rôles comme sur Discord, permissions personnelles à trois états) : section 5 de
-  `strategie.md`, lignes dans `decisions.md`.
+  `strategie.md`, lignes dans `decisions.md`. Ajout : permissions de contournement de la
+  hiérarchie (décision de Jules) et leurs limites proposées.
 - `docs/README.md` : pages ajoutées au sommaire.
 - Aucun changement de code.
 

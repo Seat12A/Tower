@@ -145,6 +145,22 @@ la fois, il n'y a jamais de conflit à arbitrer.
   **strictement en dessous** de son rôle le plus haut, et que les personnes dont le rôle
   le plus haut est strictement en dessous du sien. Cette vérification, aujourd'hui faite
   par le bot à partir des rôles Discord, passe dans **gate**, seule autorité.
+- **Permissions de contournement** (décidé par Jules) : certaines permissions permettent
+  de passer outre la hiérarchie. Proposition :
+
+  | Permission (nom provisoire) | Effet | Limite proposée |
+  |---|---|---|
+  | `permissions:manage_self` (existe déjà) | Modifier ses propres rôles et permissions personnelles | Anti-escalade : on ne s'ajoute que ce qu'on détient déjà (utile pour s'attribuer un rôle, se retirer une permission, ou agir sur soi au même titre que sur un autre) |
+  | `hierarchy:bypass` | Agir sur des rôles et des personnes de rang égal ou supérieur au sien | Jamais sur les propriétaires ; l'anti-escalade s'applique toujours |
+
+  Ce sont des **permissions sensibles** : signalées comme telles dans l'interface (comme
+  « Administrateur » sur Discord), chaque usage est journalisé et notifié aux
+  propriétaires, et elles se refusent comme les autres (« Refusée »).
+- **Pas de contournement de l'anti-escalade, sauf pour les propriétaires** (proposé) :
+  une permission qui permettrait de donner ce qu'on n'a pas, combinée à
+  `permissions:manage_self`, équivaudrait à tout pouvoir. Ce pouvoir reste celui des
+  propriétaires. Pour la même raison, pas de permission « Administrateur » qui ignorerait
+  les refus : un « Refusée » est toujours respecté, sauf chez un propriétaire.
 - **Anti-escalade conservée** : on ne peut donner, refuser ou retirer que des permissions
   qu'on détient soi-même (règle actuelle, `TWR-STF-006`), que ce soit sur un rôle ou sur
   une personne.
