@@ -1,8 +1,8 @@
 # Récits et vagues de rumeurs
 
-> **Refonte du 2026-12-03** : la stratégie a changé (l'humain juge, plus de vagues,
-> système simplifié, MCP). Voir [../strategie.md](../strategie.md). Cette page décrit le plan ou le
-> système **existant**, qui sera simplifié.
+> **Historique** : depuis la session 1 de la refonte (2026-12-03), les récits, les vagues et les signaux de coordination sont
+> **retirés du code** (voir [../plan-refonte.md](../plan-refonte.md) et
+> [../fact-check.md](../fact-check.md)). Cette page n'est gardée que pour mémoire.
 
 Une rumeur qui explose ne ressemble pas à un post isolé : ce sont des milliers de
 posts, sur plusieurs plateformes, qui reformulent la même chose avec des variantes

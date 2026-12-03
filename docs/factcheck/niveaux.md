@@ -1,8 +1,8 @@
 # Niveaux de traitement
 
-> **Refonte du 2026-12-03** : la stratégie a changé (l'humain juge, plus de vagues,
-> système simplifié, MCP). Voir [../strategie.md](../strategie.md). Cette page décrit le plan ou le
-> système **existant**, qui sera simplifié.
+> **Historique** : depuis la session 1 de la refonte (2026-12-03), les niveaux N0 à N4, les profils de traitement, les forçages, l'ordonnanceur et la vérification légère sont
+> **retirés du code** (voir [../plan-refonte.md](../plan-refonte.md) et
+> [../fact-check.md](../fact-check.md)). Cette page n'est gardée que pour mémoire.
 
 La puissance de calcul dépensée sur un contenu dépend de son **niveau**. Un tweet d'un
 compte anonyme vu 40 fois ne mérite pas le traitement d'une déclaration de ministre ou
