@@ -47,7 +47,9 @@ traitement du problème de la note exacte mais orientée (une seule facette).
 - Comptes, rôles et permissions (décision de Jules : un seul type de compte, une seule
   API, rôles comme sur Discord, permissions personnelles à trois états) : section 5 de
   `strategie.md`, lignes dans `decisions.md`. Ajout : permissions de contournement de la
-  hiérarchie (décision de Jules) et leurs limites proposées.
+  hiérarchie (décision de Jules) et leurs limites proposées ; catalogue des permissions
+  (noms actuels repris, ajouts, renommages, retraits) ; abandon de `staff_members` sans
+  reprise de données (Jules est le seul membre).
 - `docs/README.md` : pages ajoutées au sommaire.
 - Aucun changement de code.
 

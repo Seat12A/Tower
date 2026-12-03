@@ -181,15 +181,92 @@ la fois, il n'y a jamais de conflit à arbitrer.
 - **Nouvelles permissions à prévoir** : gestion des rôles, suspension et exclusion de
   comptes, modération des discussions, réponse aux objections, etc.
 
-### Passage depuis l'existant (proposé, expand/contract)
+### Catalogue des permissions (proposé)
+
+Jules a décidé de **reprendre les noms des permissions actuelles**, en ajoutant ou
+modifiant ce qui est nécessaire. Les anciens noms modifiés restent acceptés en lecture
+pendant la transition (comme `dossiers:*` aujourd'hui, via `to_permission`).
+
+Rôles de départ : **B** = rôle de base (tout compte connecté, le contributeur),
+**V** = vérificateur, **É** = éditeur (qui a aussi tout ce qu'a V), **—** = dans aucun
+rôle de départ (à attribuer explicitement), **NA** = non attribuable.
+
+#### Cases et fact-check
+
+| Permission | Statut | Rôle | Effet |
+|---|---|---|---|
+| `cases:read_public` | gardée | NA (public) | Lire les cases publiés |
+| `cases:read` | gardée | V | Lire tous les cases, y compris en instruction (portée selon la question ouverte n° 2) |
+| `cases:create` | gardée, **élargie** | B | Ouvrir un case, c'est-à-dire demander un fact-check (avec quota) |
+| `cases:contribute` | **nouvelle** | B | Verser un élément à charge ou à décharge, proposer une note |
+| `cases:review` | gardée | V | Prendre un case, l'instruire, proposer un verdict, relire celui d'un autre (avis favorable) |
+| `cases:respond` | **nouvelle** | V | Répondre officiellement aux objections de méthode et demandes de correction |
+| `cases:decide` | gardée | É | Valider ou rejeter un verdict, corriger un case publié |
+| `cases:publish` | gardée | É | Marquer comme publié sur X (lien de la publication) |
+| `queue:manage` | **nouvelle**, remplace `levels:override` | É | Avancer, reculer ou retirer un case de la file, avec un motif journalisé |
+| `factcheck:ai_request` | **renommée** (ancien `factcheck:request`) | É | Lancer une enquête par un grand modèle sur un case (coûteux, budget) |
+| `claim_groups:manage` | gardée | É | Fusionner ou scinder des groupes d'affirmations |
+| `reference_facts:write` | gardée | V | Créer une fiche de référence |
+| `reference_facts:validate` | gardée | É | Valider les fiches et les bandes de valeurs |
+
+#### Discussions
+
+| Permission | Statut | Rôle | Effet |
+|---|---|---|---|
+| `discussions:post` | **nouvelle** | B | Écrire un message typé dans la discussion d'un case |
+| `discussions:moderate` | **nouvelle** | É | Masquer un message (avec motif), mode lent, fermer un fil |
+
+#### Comptes, rôles et permissions
+
+| Permission | Statut | Rôle | Effet |
+|---|---|---|---|
+| `users:read` | **renommée** (ancien `staff:read`) | É | Voir les comptes, leurs rôles et leurs permissions |
+| `users:restrict` | **nouvelle** | É | Suspendre temporairement l'écriture d'un compte (discussions, contributions) |
+| `users:ban` | **nouvelle** | — | Exclure un compte de la plateforme |
+| `roles:manage` | **nouvelle**, remplace `staff:manage` | — | Créer, modifier, ordonner, supprimer des rôles ; leur attribuer des permissions ; y ajouter ou retirer des personnes |
+| `permissions:manage_others` | gardée | — | Modifier les permissions personnelles des autres |
+| `permissions:manage_self` | gardée | — | Modifier ses propres rôles et permissions personnelles (sensible) |
+| `hierarchy:bypass` | **nouvelle** | — | Agir sur des rangs égaux ou supérieurs, jamais sur les propriétaires (sensible) |
+
+#### Sources, surveillance, badges
+
+| Permission | Statut | Rôle | Effet |
+|---|---|---|---|
+| `registry:read` | gardée, **élargie** | B | Lire le registre de fiabilité des sources (public par transparence) |
+| `registry:write` | gardée | É | Modifier le registre |
+| `watchlist:read` | gardée | V | Lire la liste des comptes suivis |
+| `watchlist:write` | gardée | É | Modifier la liste des comptes suivis |
+| `badges:read_public`, `badges:submit` | gardées | NA (public) | Lookup des badges, demandes et signalements |
+| `badges:read` | gardée | V | Historique, demandes, signalements, affiliations |
+| `badges:manage` | gardée | É | Attribuer, retirer, bloquer, affilier, décider |
+| `badges:org_manage` | gardée | NA (organisations) | Une organisation gère ses affiliés |
+
+#### Exploitation
+
+| Permission | Statut | Rôle | Effet |
+|---|---|---|---|
+| `usage:read` | gardée, **élargie** | É | Budgets, allocation gratuite et consommation des quotas |
+| `quotas:manage` | **nouvelle**, remplace `profiles:manage` | — | Régler les quotas par rôle et les budgets |
+| `errors:read`, `errors:manage` | gardées | — | Erreurs et incidents |
+| `content:ingest`, `events:read` | gardées | NA (services) | Extension et radar ; flux d'événements des services |
+
+#### Retirées (avec la fin des niveaux et des profils)
+
+`profiles:read`, `profiles:manage` (remplacée par `quotas:manage`), `levels:override`
+(remplacée par `queue:manage`), `staff:manage` (remplacée par `roles:manage`). Marquées
+dépréciées d'abord, retirées ensuite (expand/contract).
+
+### Passage depuis l'existant (décidé : pas de reprise des membres)
+
+Jules est aujourd'hui le seul membre de l'équipe : **la table `staff_members` est
+abandonnée sans reprise de données**. Jules reste propriétaire au titre de
+`TOWER_ADMIN_DISCORD_IDS` (à vérifier dans la configuration Railway), sans avoir besoin
+d'un rôle. Ordre proposé, pour respecter la règle expand/contract (la migration tourne
+avant le nouveau code, donc l'ancien code lit encore la table pendant le déploiement) :
 
 1. Créer les comptes, les rôles, les attributions et les permissions personnelles.
-2. Recréer les préréglages actuels (`reviewer`, `editor`) en rôles ; chaque membre de
-   `staff_members` devient un compte lié à son ID Discord, rangé dans le rôle qui
-   correspond à ses permissions, l'écart étant converti en permissions personnelles
-   « Accordée ».
-3. Basculer gate et le bot sur le nouveau calcul, puis retirer `staff_members` dans une
-   migration ultérieure.
+2. Basculer gate et le bot sur le nouveau calcul ; plus aucun code ne lit `staff_members`.
+3. Supprimer `staff_members` dans une migration du déploiement suivant.
 
 ## 6. Les discussions sur les cases (décidé : principe ; forme proposée)
 
