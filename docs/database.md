@@ -207,6 +207,8 @@ Règles : [auth.md](auth.md#comptes-rôles-et-permissions-personnelles).
 | `accounts` | Un compte par personne (équipe et public) : `display_name`, `status` (`active`, `restricted`, `banned`) |
 | `account_links` | Identités liées : `provider` (`discord`, `x`), `external_id` (`BIGINT`) ; unique par fournisseur et identifiant, et par compte et fournisseur |
 | `roles` | Rôles ordonnés : `name` (unique sans casse), `kind` (`base`, `visitors`, `custom` ; un seul `base` et un seul `visitors`), `position` (≥ 0, plus haut = plus élevé), `permissions` (`TEXT[]`), `public` |
+| `roles.quotas` | Colonne `JSONB` (défaut `{}`) : limite quotidienne par nom de quota pour les titulaires du rôle (voir [quotas.md](quotas.md)) |
+| `quota_counters` | Compteurs quotidiens : clé primaire (`subject`, `quota`, `day`), `used` ; `subject` = `account:<id>` ou `ip:<hash à clé>` ; purgés après 7 jours |
 | `account_roles` | Attributions (compte, rôle) ; le rôle de base n'y figure jamais (implicite) |
 | `account_permissions` | Permissions personnelles : (compte, permission) → `state` (`allow`, `deny`) ; absence = héritée |
 

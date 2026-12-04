@@ -182,7 +182,7 @@ def error_card(title: str, body: str = "", *, code_: str = "", severity: str = "
     return card(title, body, icon=icon, accent=accent, footer=f"`{code_}`" if code_ else "")
 
 
-_WARNING_CODES = frozenset({"TWR-AUTH-005", "TWR-GEN-003", "TWR-GEN-004"})
+_WARNING_CODES = frozenset({"TWR-AUTH-005", "TWR-AUTH-006", "TWR-GEN-003", "TWR-GEN-004"})
 
 
 def error_reply(locale: str, exc: GateError) -> Reply:

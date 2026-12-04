@@ -20,6 +20,7 @@ BUILTIN_SERVICES: dict[str, str] = {
     "investigate": "tower.services.investigate:service",
     "atlas": "tower.services.atlas:service",
     "badges": "tower.services.badges:service",
+    "ops": "tower.services.ops:service",
     # "moderation": "tower.services.moderation:service",
 }
 

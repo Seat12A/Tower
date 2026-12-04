@@ -151,6 +151,17 @@ data: {"id":"1300-42","topic":"case.transitioned","aggregate_type":"case",...}
 Erreurs : `TWR-EVT-003` (nom invalide), `TWR-EVT-001` (curseur invalide). Voir
 [events.md](events.md#curseurs-stockés-des-clients-de-service).
 
+## Quotas quotidiens
+
+| Méthode | Chemin | Permission |
+|---|---|---|
+| GET | `/v1/me/quotas` → `{items: [{quota, limit, used, remaining, resets_at}]}` | compte connecté (sinon `401`/`403`) |
+| GET | `/v1/quotas` → `{items: [{quota, default_limit}]}` (catalogue) | `usage:read` |
+| PUT | `/v1/roles/{role_id}/quotas` `{limits: {<quota>: <entier 0..1000000>}}` → `{role_id, limits}` (remplace) | `quotas:manage` (critique : session sécurisée) |
+
+Quota atteint sur un endpoint mesuré : `429` `TWR-QTA-001` (`details` : `quota`, `limit`,
+`resets_at`). Nom inconnu ou limite invalide : `422` `TWR-QTA-002`. Voir [quotas.md](quotas.md).
+
 ## Usage et budgets
 
 | Méthode | Chemin | Permission |

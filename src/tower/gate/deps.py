@@ -6,10 +6,12 @@ from typing import Annotated
 from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tower.core.auth.secrets import ACCESS_PREFIX
 from tower.core.db.database import Database
 from tower.core.domain import error_codes as ec
 from tower.core.domain.errors import Unauthenticated
 from tower.core.domain.security import Actor
+from tower.gate.cookies import SAFE_METHODS, SECURE_COOKIE, WEB_COOKIE, check_origin
 
 
 def get_db(request: Request) -> Database:
@@ -25,6 +27,22 @@ async def read_session(db: Annotated[Database, Depends(get_db)]) -> AsyncIterato
 async def write_session(db: Annotated[Database, Depends(get_db)]) -> AsyncIterator[AsyncSession]:
     async with db.transaction() as session:
         yield session
+
+
+async def _log_secure_read(request: Request, actor: Actor) -> None:
+    """Every action in a secure session is logged, reads included (docs/auth.md)."""
+    from tower.core.events import audit
+
+    db: Database = request.app.state.db
+    async with db.transaction() as session:
+        await audit.record(
+            session,
+            "secure.read",
+            actor=actor.label,
+            target_type="path",
+            target_id=request.url.path[:200],
+            data={"session_id": str(actor.session_id)},
+        )
 
 
 async def current_actor(
@@ -48,7 +66,28 @@ async def current_actor(
         scheme, _, value = authorization.partition(" ")
         if scheme.lower() == "bearer" and value:
             token = value.strip()
-    actor: Actor = await request.app.state.resolver.resolve(token, x_acting_discord_id)
+    resolver = request.app.state.resolver
+    web_cookie = request.cookies.get(WEB_COOKIE)
+    actor: Actor
+    if token and token.startswith(ACCESS_PREFIX):
+        if x_acting_discord_id:
+            raise Unauthenticated(
+                "X-Acting-Discord-Id requires a service token",
+                code=ec.AUTH_ACTING_WITHOUT_TOKEN,
+            )
+        actor = await resolver.resolve_access_token(token)
+    elif token is None and web_cookie and not x_acting_discord_id:
+        check_origin(
+            request.method,
+            request.headers.get("origin"),
+            request.headers.get("referer"),
+            request.app.state.settings,
+        )
+        actor = await resolver.resolve_web(web_cookie, request.cookies.get(SECURE_COOKIE))
+        if actor.secure and request.method in SAFE_METHODS:
+            await _log_secure_read(request, actor)
+    else:
+        actor = await resolver.resolve(token, x_acting_discord_id)
     request.state.actor = actor  # for the audit entry of a denied attempt
     return actor
 

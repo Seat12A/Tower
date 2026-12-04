@@ -76,7 +76,13 @@ async def _actor(db: Database, account_id: int, admin_ids: tuple[int, ...] = ())
         view = await uc.get_account(s, SYSTEM, account_id, admin_ids)
     perms = frozenset(P(p) for p in view.effective)
     return Actor.account(
-        account_id, perms, discord_id=view.discord_id, is_owner=view.is_owner, rank=view.rank
+        account_id,
+        perms,
+        discord_id=view.discord_id,
+        is_owner=view.is_owner,
+        rank=view.rank,
+        channel="web",
+        secure_factor="webauthn",  # secure session: critical permissions usable
     )
 
 

@@ -87,6 +87,7 @@ identifiant d'événement.
 | `account.roles_changed` | `set_account_roles` (seulement s'il y a un changement) | `account_id`, `added`, `removed` (ids de rôles) ; agrégat `account` |
 | `account.permissions_changed` | `set_account_permissions` (seulement s'il y a un changement) | `account_id`, `changes` {permission: {`before`, `after`}} (`allow`, `deny` ou `null` = héritée) ; agrégat `account` |
 | `role.created` | `create_role` | `role_id`, `name`, `position`, `public`, `permissions` ; agrégat `role` |
+| `role.quotas_updated` | `set_role_quotas` | `role_id`, `name`, `before`, `after` (limites par quota) |
 | `role.updated` | `update_role` (seulement s'il y a un changement) | `role_id`, `name`, `changes` (`name`, `permissions` {`added`, `removed`}, `public`, `position` : avant et après) |
 | `role.deleted` | `delete_role` | `role_id`, `name`, `permissions`, `members` (comptes qui l'avaient) |
 | `staff.*` | **plus publiés** (session 2 de la refonte) | anciens événements des rangs de l'équipe |

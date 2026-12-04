@@ -51,5 +51,11 @@ class Conflict(DomainError):
     default_code = ec.GEN_CONFLICT
 
 
+class QuotaExceeded(DomainError):
+    """A per-account daily quota is used up (HTTP 429)."""
+
+    default_code = ec.QTA_EXCEEDED
+
+
 class InvalidInput(DomainError):
     default_code = ec.GEN_INVALID_INPUT

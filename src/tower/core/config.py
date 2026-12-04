@@ -13,6 +13,8 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from tower.core.domain.auth import SecurePolicy
+
 Env = Literal["dev", "test", "prod"]
 LogFormat = Literal["json", "console"]
 
@@ -61,8 +63,63 @@ class Settings(BaseSettings):
     cors_origins: str = ""
     """Allowed origins, comma-separated (public site, extension)."""
     admin_discord_ids: Annotated[list[int], NoDecode] = Field(default_factory=list)
-    """Hard-coded administrators (Discord ids, comma-separated): every permission, always,
-    without a ``staff_members`` row; they cannot be ranked, unranked or edited."""
+    """Owners (Discord ids, comma-separated): every permission, above every role; they
+    cannot be ranked, unranked or edited. Critical permissions still need a secure
+    session, like everyone."""
+
+    # --- sign-in and sessions (docs/auth.md) -------------------------------------
+    public_url: str = ""
+    """Public base URL of gate (``https://api.example.org``): OAuth issuer and the
+    provider callbacks (``/v1/auth/callback/<provider>``)."""
+    web_url: str = ""
+    """Website base URL: default return address after sign-in."""
+    auth_cookie_domain: str = ""
+    """Cookie ``Domain`` (empty: host-only cookie on gate's host)."""
+    auth_cookie_secure: bool = True
+    """``Secure`` attribute of the session cookies (disable only for local http)."""
+    auth_session_days: int = Field(default=30, ge=1, le=365)
+    auth_recent_login_seconds: int = Field(default=600, ge=60)
+    """Linking or removing a sign-in method, or adding the first second factor, needs a
+    sign-in at most this old."""
+    auth_secure_presence_seconds: int = Field(default=120, ge=30, le=600)
+    auth_secure_idle_seconds: int = Field(default=900, ge=60)
+    auth_secure_max_seconds: int = Field(default=3600, ge=300, le=43_200)
+    auth_encryption_key: SecretStr | None = None
+    """Base64 of 32 random bytes: encrypts TOTP secrets and keys the IP hashes."""
+    auth_signups_per_ip_per_day: int = Field(default=5, ge=1)
+    auth_factor_failures_per_day: int = Field(default=10, ge=3)
+    webauthn_rp_id: str = ""
+    """WebAuthn relying party (registrable domain of the site, e.g. ``seat12a.fr``)."""
+    webauthn_rp_name: str = "Seat 12A"
+    webauthn_origins: str = ""
+    """Origins allowed in WebAuthn ceremonies, comma-separated (default: CORS origins)."""
+    auth_x_client_id: str = ""
+    auth_x_client_secret: SecretStr | None = None
+    auth_discord_client_id: str = ""
+    auth_discord_client_secret: SecretStr | None = None
+    auth_google_client_id: str = ""
+    auth_google_client_secret: SecretStr | None = None
+    auth_github_client_id: str = ""
+    auth_github_client_secret: SecretStr | None = None
+    auth_apple_client_id: str = ""
+    """Apple Services ID; the client secret is a JWT signed with the key below."""
+    auth_apple_team_id: str = ""
+    auth_apple_key_id: str = ""
+    auth_apple_private_key: SecretStr | None = None
+    """PEM of the Apple ``.p8`` key (ES256)."""
+    smtp_url: SecretStr | None = None
+    """``smtp://user:password@host:587`` (STARTTLS) or ``smtps://…:465``: sign-in links."""
+    smtp_from: str = ""
+    oauth_access_ttl: int = Field(default=3600, ge=60, le=86_400)
+    oauth_refresh_days: int = Field(default=30, ge=1, le=365)
+
+    # --- remote execution (ops:execute, docs/ops.md) -------------------------------
+    ops_signing_key: SecretStr | None = None
+    """Ops executor secret (dedicated replica only): authenticates trusted keys."""
+    ops_database_url: SecretStr | None = None
+    """Privileged database URL of the executor (default: TOWER_DATABASE_URL)."""
+    ops_command_ttl: int = Field(default=60, ge=15, le=600)
+    ops_timeout: float = Field(default=30.0, gt=0, le=600)
 
     # --- hangar (worker) -------------------------------------------------------
     services: str = "ping"
@@ -321,6 +378,8 @@ class Settings(BaseSettings):
     discord_forum_cases: int | None = None
     """Forum of cases: one post per case (preferred over the text channel)."""
     discord_channel_admin: int | None = None
+    discord_security_channel_id: int | None = None
+    """Owners' alert channel for security events (ip shown there only); None = disabled."""
     gate_url: str = "http://localhost:8000"
     gate_token: SecretStr | None = None
     """Service token of the bot (scopes: see docs/intercom.md)."""
@@ -381,6 +440,36 @@ class Settings(BaseSettings):
         return [lang.lower() for lang in _split(self.fc_reference_langs)]
 
     @property
+    def web_origin_set(self) -> frozenset[str]:
+        """Trusted website origins: CORS with credentials, cookie writes, return URLs."""
+        origins = {o.rstrip("/").lower() for o in self.cors_origin_list}
+        if self.web_url:
+            from urllib.parse import urlsplit
+
+            parts = urlsplit(self.web_url)
+            origins.add(f"{parts.scheme}://{parts.netloc}".lower())
+        return frozenset(origins)
+
+    @property
+    def secure_policy(self) -> SecurePolicy:
+        return SecurePolicy(
+            presence=self.auth_secure_presence_seconds,
+            idle=self.auth_secure_idle_seconds,
+            max_age=self.auth_secure_max_seconds,
+        )
+
+    @property
+    def api_audiences(self) -> tuple[str, ...]:
+        """Audiences accepted on the REST API for OAuth access tokens."""
+        base = self.public_url.rstrip("/")
+        return (base,) if base else ()
+
+    @property
+    def webauthn_origin_list(self) -> list[str]:
+        raw = self.webauthn_origins or ",".join(sorted(self.web_origin_set))
+        return [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
+
+    @property
     def cors_origin_list(self) -> list[str]:
         return _split(self.cors_origins)
 
@@ -388,6 +477,11 @@ class Settings(BaseSettings):
     def sqlalchemy_url(self) -> str:
         """URL for SQLAlchemy (asyncpg driver), without parameters asyncpg does not know."""
         scheme, rest = _normalized(self.database_url)
+        return f"postgresql+asyncpg{rest}" if scheme else rest
+
+    def sqlalchemy_url_for(self, url: str) -> str:
+        """Same normalisation for another database URL (ops executor)."""
+        scheme, rest = _normalized(url)
         return f"postgresql+asyncpg{rest}" if scheme else rest
 
     @property

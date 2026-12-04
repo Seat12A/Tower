@@ -24,6 +24,7 @@ from typing import Any
 from tower.core.domain import error_codes as ec
 from tower.core.domain.cases import LEGACY_TOPICS, current_topic, with_legacy_topics
 from tower.core.errors import capture
+from tower.core.events.audit import ALERT_TOPICS
 from tower.core.factcheck.names import (
     DRAFT_READY,
     DRAFT_REVIEWED,
@@ -33,7 +34,7 @@ from tower.intercom.forum import CaseForum
 from tower.intercom.gate_client import GateClient, GateError, SseEvent
 from tower.intercom.handlers import Accent, Reply, card, case_short, code, fmt_usd, short
 from tower.intercom.handlers.factcheck import SendDraft, post_draft, reconcile_drafts
-from tower.intercom.i18n import t
+from tower.intercom.i18n import has, t
 from tower.intercom.ui import emojis
 
 __all__ = ["TOPIC_CHANNELS", "Notifier", "Sender", "format_event"]
@@ -53,6 +54,10 @@ TOPIC_CHANNELS: dict[str, str] = {
     "watchlist.changed": "admin",
     "extension_filters.published": "admin",
 }
+
+SECURITY_CHANNEL = "security"
+SECURITY_TOPICS = frozenset(ALERT_TOPICS)
+"""Security events, sent to the owners' alert channel only (``ip`` is shown there)."""
 
 FORUM_TOPICS = frozenset({"case.opened", "case.transitioned", DRAFT_READY, DRAFT_REVIEWED})
 """Topics handled by the forum of cases when it is configured."""
@@ -93,8 +98,29 @@ def _detail(locale: str, name: str, value: object) -> tuple[str, str]:
     return t(locale, f"notify.label.{name}"), code(value)
 
 
+def _security_card(event: SseEvent, locale: str) -> Reply:
+    """Alert card of a security event: account, topic-specific summary, timestamp."""
+    p = _payload(event)
+    details: list[tuple[str, str]] = [_detail(locale, "account", p.get("account_id", "?"))]
+    for key in ("factor", "provider", "status", "command_id", "session_id", "role", "user_agent"):
+        if p.get(key):
+            details.append(_detail(locale, key, short(str(p[key]), 80)))
+    if p.get("ip"):
+        details.append(_detail(locale, "ip", p["ip"]))
+    created = event.data.get("created_at")
+    if created:
+        details.append(_detail(locale, "at", created))
+    title_key = f"security.title.{event.topic}"
+    title = t(locale, title_key) if has(locale, title_key) else event.topic
+    return card(
+        title, "", icon=emojis.WARNING, accent="error", details=tuple(details), ephemeral=False
+    )
+
+
 def format_event(event: SseEvent, locale: str) -> tuple[str, Reply] | None:
     """``(channel key, card)`` of an event, or ``None`` when it is not notified."""
+    if event.topic in SECURITY_TOPICS:
+        return SECURITY_CHANNEL, _security_card(event, locale)
     channel = TOPIC_CHANNELS.get(event.topic)
     if channel is None or event.topic == DRAFT_READY:  # drafts are rendered by the notifier
         return None
@@ -200,8 +226,11 @@ class Notifier:
         initial_backoff: float = 1.0,
         send_draft: SendDraft | None = None,
         forum: CaseForum | None = None,
+        security_alerts: bool = False,
     ) -> None:
-        """``forum``: forum of cases; ``None`` = cards in the cases channel."""
+        """``forum``: forum of cases; ``None`` = cards in the cases channel.
+        ``security_alerts``: also read the security events (alert channel configured)."""
+        self._security_alerts = security_alerts
         self._gate = gate
         self._send = send
         self._cursor_name = cursor_name
@@ -245,6 +274,8 @@ class Notifier:
     def topics(self) -> list[str]:
         """Topics read from gate's stream."""
         topics = list(TOPIC_CHANNELS)
+        if self._security_alerts:
+            topics.extend(sorted(SECURITY_TOPICS))
         if self._forum is not None:
             topics.append(DRAFT_REVIEWED)
         return with_legacy_topics(topics)

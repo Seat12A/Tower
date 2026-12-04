@@ -255,3 +255,65 @@ def test_every_notification_card_is_public_and_has_an_icon() -> None:
         reply = out[1]
         assert not reply.ephemeral and reply.icon and reply.title
         assert_persistent(reply)
+
+
+def alert(event_id: str, topic: str, payload: dict[str, Any]) -> SseEvent:
+    return SseEvent(
+        event_id,
+        topic,
+        {"topic": topic, "payload": payload, "created_at": "2026-12-03T10:00:00+00:00"},
+    )
+
+
+def test_security_alerts_route_to_the_security_channel_with_ip_only_there() -> None:
+    event = alert(
+        "1-1",
+        "auth.factor_added",
+        {"account_id": "42", "factor": "totp", "ip": "203.0.113.9", "user_agent": "Firefox"},
+    )
+    channel, reply = cast(tuple[str, Reply], format_event(event, "en"))
+    assert channel == "security"
+    assert "Second factor added" in reply.text
+    for expected in ("42", "totp", "Firefox", "203.0.113.9", "2026-12-03T10:00:00"):
+        assert expected in reply.text
+    # the same IP never leaks into a public channel card
+    public = cast(tuple[str, Reply], format_event(case_event("1-2"), "en"))
+    assert public[0] != "security" and "203.0.113.9" not in public[1].text
+
+
+def test_security_alert_summaries_by_topic() -> None:
+    _, op = cast(
+        tuple[str, Reply],
+        format_event(
+            alert(
+                "1-1",
+                "ops.command_finished",
+                {"account_id": "7", "command_id": "c9", "status": "succeeded"},
+            ),
+            "en",
+        ),
+    )
+    assert "Ops command finished" in op.text and "c9" in op.text and "succeeded" in op.text
+    assert "IP" not in op.text  # no ip in the payload, nothing invented
+    _, st = cast(
+        tuple[str, Reply],
+        format_event(
+            alert("1-2", "account.status_changed", {"account_id": "8", "status": "banned"}), "en"
+        ),
+    )
+    assert "Account status changed" in st.text and "banned" in st.text
+
+
+async def test_security_topics_subscribed_only_when_alert_channel_is_configured() -> None:
+    gate = FakeGate([[alert("1-1", "auth.factor_failed", {"account_id": "1"})]])
+    sent: list[str] = []
+
+    async def send(channel: str, reply: Reply) -> None:
+        sent.append(channel)
+
+    await run_until(gate, send, lambda: bool(sent), security_alerts=True)
+    assert sent == ["security"] and "auth.factor_failed" in gate.calls[0][1]
+
+    disabled = FakeGate([[case_event("1-1")]])
+    await run_until(disabled, send, lambda: len(sent) == 2)
+    assert "auth.factor_failed" not in disabled.calls[0][1]

@@ -19,6 +19,7 @@ from tower.core.errors import capture
 from tower.core.events import audit
 from tower.core.jobs import queue as q
 from tower.core.logging import get_logger
+from tower.core.usecases import quotas as quota_uc
 
 log = get_logger(__name__)
 
@@ -76,7 +77,8 @@ async def run_maintenance(
         errors = await session.execute(
             _PURGE_RESOLVED_ERRORS, {"days": settings.error_retention_days}
         )
-        return jobs + int(events.rowcount) + int(errors.rowcount)  # type: ignore[attr-defined]
+        counters = await quota_uc.purge_counters(session)
+        return jobs + int(events.rowcount) + int(errors.rowcount) + counters  # type: ignore[attr-defined]
 
     async def audit_partitions(session: AsyncSession) -> int:
         today = datetime.now(UTC).date()

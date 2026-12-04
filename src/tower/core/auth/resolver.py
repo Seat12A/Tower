@@ -15,6 +15,7 @@ from sqlalchemy import select
 from tower.core.auth.tokens import hash_token
 from tower.core.db.database import Database
 from tower.core.domain import error_codes as ec
+from tower.core.domain.auth import SecurePolicy
 from tower.core.domain.errors import PermissionDenied, Unauthenticated
 from tower.core.domain.security import (
     PUBLIC_PERMISSIONS,
@@ -23,9 +24,10 @@ from tower.core.domain.security import (
     RoleKind,
     to_permission,
 )
-from tower.core.models.auth import Role, ServiceClient
+from tower.core.models.auth import Account, Role, ServiceClient
 from tower.core.models.badges import Badge, BadgeOrgKey
-from tower.core.usecases import accounts
+from tower.core.models.login import SessionKind
+from tower.core.usecases import accounts, factors, signin
 from tower.core.usecases.accounts import AccountView
 
 _MAX_ENTRIES = 1024
@@ -56,10 +58,19 @@ class _TTLCache:
 
 class ActorResolver:
     def __init__(
-        self, db: Database, *, cache_ttl: float = 15.0, admin_ids: Iterable[int] = ()
+        self,
+        db: Database,
+        *,
+        cache_ttl: float = 15.0,
+        admin_ids: Iterable[int] = (),
+        secure_policy: SecurePolicy | None = None,
+        api_audiences: Iterable[str] = (),
     ) -> None:
         self.db = db
         self.admin_ids = frozenset(admin_ids)
+        self.secure_policy = secure_policy or SecurePolicy()
+        self.api_audiences = frozenset(a.rstrip("/") for a in api_audiences)
+        self._by_account = _TTLCache(cache_ttl)
         self._services = _TTLCache(cache_ttl)
         self._account_cache = _TTLCache(cache_ttl)
         self._visitors_cache = _TTLCache(cache_ttl)
@@ -120,11 +131,81 @@ class ActorResolver:
         self._orgs.put(digest, actor)
         return actor
 
+    async def resolve_web(self, web_token: str, secure_token: str | None) -> Actor:
+        """A person signed in on the website (session cookie), with the secure session
+        cookie when one is open. Sessions are checked on every request (revocation is
+        immediate); only the account's permissions are cached."""
+        async with self.db.transaction() as session:
+            row = await signin.load_session(session, web_token, SessionKind.WEB)
+            if row is None:
+                raise Unauthenticated("Session invalid or expired", code=ec.AUTH_SESSION_INVALID)
+            secure = None
+            if secure_token:
+                secure = await factors.load_secure(
+                    session, secure_token, row.id, self.secure_policy
+                )
+        view = await self._view_by_id(row.account_id)
+        return self._person(
+            view, session_id=row.id, channel="web", factor=secure.factor if secure else None
+        )
+
+    async def resolve_access_token(
+        self, token: str, audiences: frozenset[str] | None = None
+    ) -> Actor:
+        """A person through an OAuth client (MCP…): the token must have been issued for
+        this resource (audience). Critical permissions are never usable this way."""
+        allowed = audiences if audiences is not None else self.api_audiences
+        async with self.db.session() as session:
+            row = await signin.load_session(session, token, SessionKind.OAUTH, touch=False)
+        if row is None or (row.audience or "").rstrip("/") not in allowed:
+            raise Unauthenticated("Access token invalid or expired", code=ec.AUTH_SESSION_INVALID)
+        view = await self._view_by_id(row.account_id)
+        return self._person(
+            view, session_id=row.id, channel="oauth", client_id=f"oauth:{row.client_id}"
+        )
+
+    def _person(
+        self,
+        view: AccountView,
+        *,
+        session_id: int,
+        channel: str,
+        factor: str | None = None,
+        client_id: str | None = None,
+    ) -> Actor:
+        if view.status == "banned":
+            raise PermissionDenied("Account is banned", code=ec.ACC_BANNED, account_id=str(view.id))
+        effective = frozenset(q for p in view.effective if (q := to_permission(p)) is not None)
+        return Actor.account(
+            view.id,
+            effective,
+            discord_id=view.discord_id,
+            is_owner=view.is_owner,
+            rank=view.rank,
+            session_id=session_id,
+            secure_factor=factor,
+            channel=channel,
+            client_id=client_id,
+        )
+
+    async def _view_by_id(self, account_id: int) -> AccountView:
+        cached = self._by_account.get(account_id)
+        if cached is not None:
+            return cached  # type: ignore[no-any-return]
+        async with self.db.session() as session:
+            account = await session.get(Account, account_id)
+            if account is None:
+                raise Unauthenticated("Account not found", code=ec.AUTH_SESSION_INVALID)
+            view = await accounts.account_view(session, account, self.admin_ids)
+        self._by_account.put(account_id, view)
+        return view
+
     def forget_all(self) -> None:
         """Drop cached accounts and the Visitors role (after a role or permission change
         on this replica; other replicas catch up within the TTL)."""
         self._account_cache.clear()
         self._visitors_cache.clear()
+        self._by_account.clear()
 
     async def _service(self, token: str) -> Actor:
         digest = hash_token(token)

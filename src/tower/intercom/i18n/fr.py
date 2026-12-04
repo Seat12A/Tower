@@ -317,4 +317,8 @@ MESSAGES: dict[str, str] = {
     "error.TWR-GEN-005": (
         "Plusieurs éléments commencent par cet identifiant : tapez plus de caractères. ({code})"
     ),
+    "error.title.TWR-AUTH-006": "Session sécurisée requise",
+    "error.TWR-AUTH-006": (
+        "Cette action exige une session sécurisée sur le site Seat 12A (permission critique). ({code})"
+    ),
 }

@@ -44,6 +44,7 @@ async def serve(settings: Settings, stop: asyncio.Event, *, dry_run: bool = Fals
         "budget": settings.discord_channel_budget,
         "cases": None if forum_id else settings.discord_channel_cases,
         "admin": settings.discord_channel_admin,
+        "security": settings.discord_security_channel_id,
     }
 
     client = _build_client(settings, gate, stop, channel_ids, locale, dry_run)
@@ -142,5 +143,6 @@ def _build_client(
         locale=default_locale,
         send_draft=send_draft,
         forum=forum,
+        security_alerts=bool(settings.discord_security_channel_id),
     )
     return client

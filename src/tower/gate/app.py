@@ -20,6 +20,7 @@ from tower.gate.middleware import ObservabilityMiddleware
 from tower.gate.ratelimit import TokenBucketLimiter
 from tower.gate.routes import (
     accounts,
+    auth,
     badges,
     case_views,
     cases,
@@ -30,7 +31,10 @@ from tower.gate.routes import (
     health,
     ids,
     ingest,
+    oauth,
+    ops,
     org,
+    quotas,
     references,
     registry,
     usage,
@@ -56,7 +60,11 @@ def create_app(settings: Settings) -> FastAPI:
         app.state.db = db
         app.state.listener = listener
         app.state.resolver = ActorResolver(
-            db, cache_ttl=settings.auth_cache_ttl, admin_ids=settings.admin_discord_ids
+            db,
+            cache_ttl=settings.auth_cache_ttl,
+            admin_ids=settings.admin_discord_ids,
+            secure_policy=settings.secure_policy,
+            api_audiences=settings.api_audiences,
         )
         log.info("gate.started", port=settings.port)
         try:
@@ -99,16 +107,22 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(references.router)
     app.include_router(registry.router)
     app.include_router(accounts.router)
+    app.include_router(auth.router)
+    app.include_router(oauth.router)
+    app.include_router(ops.router)
     app.include_router(ids.router)
     app.include_router(badges.router)
     app.include_router(org.router)
+    app.include_router(quotas.router)
     if settings.cors_origin_list:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=settings.cors_origin_list,
-            allow_methods=["GET", "POST"],
+            allow_credentials=True,  # website session cookies
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
             allow_headers=[
                 "Authorization",
+                "X-Tower-Confirmation",
                 "Content-Type",
                 "X-Installation-Token",
                 "X-Organization-Token",

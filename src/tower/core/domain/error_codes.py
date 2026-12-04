@@ -98,6 +98,103 @@ AUTH_UNKNOWN_STAFF = _define(
     hint="Replaced by accounts: a Discord ID acting through the bot gets an account.",
 )
 AUTH_FORBIDDEN = _define("TWR-AUTH-005", "Missing permission", http_status=403, severity=_INFO)
+AUTH_SECURE_SESSION_REQUIRED = _define(
+    "TWR-AUTH-006",
+    "Critical permission needs a secure session",
+    http_status=403,
+    severity=_INFO,
+    hint="Open a secure session on the website (second factor). Critical permissions are "
+    "never usable through the bot, an OAuth client (MCP) or a normal session.",
+)
+AUTH_SESSION_INVALID = _define(
+    "TWR-AUTH-007", "Session invalid, expired or revoked", http_status=401, severity=_INFO
+)
+AUTH_PROVIDER_UNAVAILABLE = _define(
+    "TWR-AUTH-008",
+    "Sign-in method unknown or not configured",
+    http_status=404,
+    severity=_INFO,
+    hint="Each provider is enabled by its TOWER_AUTH_<PROVIDER>_CLIENT_ID/SECRET pair.",
+)
+AUTH_PROVIDER_FAILED = _define(
+    "TWR-AUTH-009",
+    "Sign-in with the external provider failed",
+    http_status=400,
+    severity=_WARN,
+    store=True,
+    hint="Code exchange or profile read refused by the provider; check the client "
+    "credentials and the redirect URL registered at the provider.",
+)
+AUTH_CHALLENGE_INVALID = _define(
+    "TWR-AUTH-010",
+    "Challenge or link invalid, expired or already used",
+    http_status=400,
+    severity=_INFO,
+)
+AUTH_FACTOR_REJECTED = _define(
+    "TWR-AUTH-011", "Second factor or passkey rejected", http_status=401, severity=_WARN
+)
+AUTH_TOO_MANY_ATTEMPTS = _define(
+    "TWR-AUTH-012", "Too many attempts, try again later", http_status=429, severity=_WARN
+)
+AUTH_IDENTITY_TAKEN = _define(
+    "TWR-AUTH-013",
+    "This sign-in identity is already linked to another account",
+    http_status=409,
+    severity=_INFO,
+)
+AUTH_LAST_METHOD = _define(
+    "TWR-AUTH-014", "The last sign-in method cannot be removed", http_status=409, severity=_INFO
+)
+AUTH_RECENT_LOGIN_REQUIRED = _define(
+    "TWR-AUTH-015",
+    "A recent sign-in is required",
+    http_status=401,
+    severity=_INFO,
+    hint="Sign in again, then retry within TOWER_AUTH_RECENT_LOGIN_SECONDS.",
+)
+AUTH_BAD_ORIGIN = _define(
+    "TWR-AUTH-016",
+    "Request origin not allowed for a cookie session",
+    http_status=403,
+    severity=_WARN,
+    hint="Cookie-authenticated writes must come from an origin in TOWER_WEB_ORIGINS.",
+)
+AUTH_DISPOSABLE_EMAIL = _define(
+    "TWR-AUTH-017", "Disposable e-mail addresses are refused", http_status=422, severity=_INFO
+)
+AUTH_SIGNUP_LIMIT = _define(
+    "TWR-AUTH-018",
+    "Too many accounts created from this network today",
+    http_status=429,
+    severity=_INFO,
+    hint="TOWER_AUTH_SIGNUPS_PER_IP_PER_DAY.",
+)
+AUTH_FACTOR_MISSING = _define(
+    "TWR-AUTH-019",
+    "No suitable second factor is registered",
+    http_status=409,
+    severity=_INFO,
+    hint="Register a security key or passkey (or an authenticator app, except for "
+    "ops:execute) first.",
+)
+AUTH_NOT_CONFIGURED = _define(
+    "TWR-AUTH-020",
+    "Authentication setting missing",
+    http_status=503,
+    severity=_ERR,
+    store=True,
+    hint="TOWER_AUTH_ENCRYPTION_KEY (TOTP), TOWER_WEBAUTHN_RP_ID/ORIGINS, TOWER_PUBLIC_URL "
+    "or the SMTP settings, depending on the feature.",
+)
+AUTH_CONFIRMATION_REQUIRED = _define(
+    "TWR-AUTH-021",
+    "This action must be confirmed with a security key",
+    http_status=403,
+    severity=_INFO,
+    hint="Request a confirmation challenge (POST /v1/auth/confirmations), sign it with "
+    "the key, then resend the action with X-Tower-Confirmation.",
+)
 
 # --- DOS: cases ------------------------------------------------------------
 DOS_NOT_FOUND = _define("TWR-DOS-001", "Case not found", http_status=404, severity=_INFO)
@@ -987,6 +1084,89 @@ ACC_AUDIT_PARTITION_FAILED = _define(
     retryable=True,
     hint="Monthly partitions are created ahead by the hangar maintenance loop; rows "
     "land in audit_log_default meanwhile.",
+)
+
+# --- OAU: OAuth authorization server (MCP and other clients) ------------------
+OAU_INVALID_REQUEST = _define(
+    "TWR-OAU-001", "Invalid OAuth request", http_status=400, severity=_INFO
+)
+OAU_INVALID_CLIENT = _define("TWR-OAU-002", "Unknown OAuth client", http_status=401, severity=_INFO)
+OAU_INVALID_GRANT = _define(
+    "TWR-OAU-003",
+    "Authorization code or refresh token invalid, expired or already used",
+    http_status=400,
+    severity=_INFO,
+)
+OAU_BAD_REDIRECT = _define(
+    "TWR-OAU-004",
+    "Redirect URI not allowed",
+    http_status=400,
+    severity=_INFO,
+    hint="HTTPS, or http on a loopback address, without fragment; registered exactly.",
+)
+OAU_UNSUPPORTED = _define(
+    "TWR-OAU-005",
+    "Unsupported grant type, response type or PKCE method",
+    http_status=400,
+    severity=_INFO,
+)
+
+# --- OPS: remote execution (ops:execute) ---------------------------------------
+OPS_NOT_FOUND = _define("TWR-OPS-001", "Remote command not found", http_status=404, severity=_INFO)
+OPS_BAD_STATE = _define(
+    "TWR-OPS-002",
+    "Remote command is not in a state that allows this",
+    http_status=409,
+    severity=_INFO,
+)
+OPS_SIGNATURE_REJECTED = _define(
+    "TWR-OPS-003",
+    "Remote command signature rejected",
+    http_status=403,
+    severity=_WARN,
+    store=True,
+    hint="The executor verifies each signature itself: trusted key (ops_mac), challenge "
+    "bound to the command, validity window, single use, signer still holds ops:execute.",
+)
+OPS_EXPIRED = _define(
+    "TWR-OPS-004",
+    "Remote command expired before execution",
+    http_status=409,
+    severity=_INFO,
+    hint="A signed command is valid for TOWER_OPS_COMMAND_TTL seconds.",
+)
+OPS_EXECUTION_FAILED = _define(
+    "TWR-OPS-005",
+    "Remote command failed",
+    severity=_WARN,
+    hint="The error is stored on the command (result).",
+)
+OPS_NOT_CONFIGURED = _define(
+    "TWR-OPS-006",
+    "Ops executor not configured",
+    http_status=503,
+    severity=_ERR,
+    store=True,
+    hint="TOWER_OPS_SIGNING_KEY must be set on the dedicated ops hangar replica only.",
+)
+OPS_KEY_NOT_TRUSTED = _define(
+    "TWR-OPS-007",
+    "This security key is not trusted for remote execution",
+    http_status=403,
+    severity=_WARN,
+    hint="Trust it once from the ops replica: tower ops trust-key <credential id>.",
+)
+
+# --- QTA: quotas -----------------------------------------------------------------
+QTA_EXCEEDED = _define(
+    "TWR-QTA-001",
+    "Daily quota reached",
+    http_status=429,
+    severity=_INFO,
+    hint="The counter resets at the next UTC midnight; a role can raise the limit.",
+)
+QTA_UNKNOWN = _define(
+    "TWR-QTA-002", "Unknown quota or invalid limit", http_status=422, severity=_INFO
 )
 
 # --- BDG: verification badges and affiliations ----------------------------------

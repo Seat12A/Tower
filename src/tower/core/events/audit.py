@@ -29,9 +29,27 @@ CRITICAL_ACTIONS = frozenset(
         "account.roles_changed",
         "account.permissions_changed",
         "account.created",
+        "account.status_changed",
+        "role.quotas_updated",
+        "auth.secure_session_opened",
+        "auth.factor_added",
+        "auth.factor_removed",
+        "auth.recovery_codes_regenerated",
+        "auth.identity_linked",
+        "auth.identity_unlinked",
+        "secure.read",
+        "ops.command_created",
+        "ops.command_signed",
+        "ops.command_finished",
+        "ops.key_trusted",
+        "ops.key_untrusted",
     }
 )
-"""Role, assignment and permission changes: the actions critical permissions perform."""
+"""Actions of critical permissions, second factors, secure sessions and remote
+execution: hash-chained."""
+
+ALERT_TOPICS = (CRITICAL_ACTIONS - {"account.created", "secure.read"}) | {"auth.factor_failed"}
+"""Events notified to the owners (and the person) on Discord by intercom."""
 
 PIPELINE_TOPICS = frozenset({"content.ingested", "content.verified", "claim.extracted"})
 """High-volume pipeline events: logged only when a person triggered them (the mass flow

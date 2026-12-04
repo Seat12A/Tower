@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -346,3 +346,57 @@ async def list_audit(
         for r in rows
     ]
     return AuditPage(items=items, next_before=items[-1].id if len(items) == limit else None)
+
+
+class Confirmation(BaseModel):
+    handle: str
+    credential: dict[str, Any]
+
+
+class StatusChange(BaseModel):
+    status: Literal["active", "restricted", "banned"]
+    reason: str = Field(min_length=1, max_length=500)
+    confirmation: Confirmation | None = None
+    """Security-key confirmation (``POST /v1/auth/confirmations``), required to ban."""
+
+
+@router.post("/v1/accounts/{account_id}/status", response_model=AccountOut)
+async def change_account_status(
+    request: Request,
+    background: BackgroundTasks,
+    account_id: AccountId,
+    body: StatusChange,
+    actor: ActorDep,
+    session: WriteSession,
+) -> AccountOut:
+    """Restrict (``users:restrict``), ban or unban (``users:ban``, secure session, key
+    confirmation for a ban)."""
+    from tower.core.usecases import factors
+    from tower.gate.routes.auth import _cfg, _settings
+
+    confirm = None
+    if body.confirmation is not None:
+        given = body.confirmation
+
+        async def confirm(action: str, target: str) -> None:
+            await factors.confirm_action(
+                session,
+                actor,
+                _cfg(_settings(request)),
+                given.handle,
+                given.credential,
+                action,
+                target,
+            )
+
+    view = await uc.set_account_status(
+        session,
+        actor,
+        account_id,
+        body.status,
+        reason=body.reason,
+        admin_ids=_admin_ids(request),
+        confirm=confirm,
+    )
+    _forget(request, background)
+    return AccountOut.of(view)
