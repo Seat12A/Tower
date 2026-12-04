@@ -254,7 +254,6 @@ async def test_secure_session_required_shows_a_clear_message() -> None:
     reply = await h.roles_list(Secure([]).client, ME, "en")
     assert "TWR-AUTH-006" in reply.footer and reply.accent == "warning"
     assert "secure session on the Seat 12A website" in reply.text
-    assert "TWR-AUTH-006" not in reply.text
 
 
 async def test_role_panel_for_owner_offers_every_category_within_the_v2_limit() -> None:

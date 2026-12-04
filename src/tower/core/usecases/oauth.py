@@ -329,20 +329,22 @@ async def exchange_code(
     resource: str | None,
     access_ttl: int,
     refresh_days: int,
-) -> Tokens:
+) -> Tokens | OAuthError:
     try:
         row = await take_challenge(session, code, ChallengePurpose.AUTH_CODE)
     except InvalidInput:
         raise OAuthError(
             "invalid_grant", "Code invalid, expired or used", code=ec.OAU_INVALID_GRANT
         ) from None
+    # From here on the code is spent: a failed attempt is returned (not raised) so the
+    # transaction commits and the code cannot be tried again.
     data = row.data
     if data["client_id"] != client_id or data["redirect_uri"] != redirect_uri:
-        raise OAuthError("invalid_grant", "Client or redirect mismatch", code=ec.OAU_INVALID_GRANT)
+        return OAuthError("invalid_grant", "Client or redirect mismatch", code=ec.OAU_INVALID_GRANT)
     if not code_verifier or not pkce_valid(code_verifier, str(data["code_challenge"])):
-        raise OAuthError("invalid_grant", "PKCE verification failed", code=ec.OAU_INVALID_GRANT)
+        return OAuthError("invalid_grant", "PKCE verification failed", code=ec.OAU_INVALID_GRANT)
     if resource is not None and resource.rstrip("/") != data["resource"]:
-        raise OAuthError("invalid_target", "Resource mismatch", code=ec.OAU_INVALID_GRANT)
+        return OAuthError("invalid_target", "Resource mismatch", code=ec.OAU_INVALID_GRANT)
     assert row.account_id is not None  # noqa: S101 (set by decide)
     return await _issue(
         session,

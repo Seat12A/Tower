@@ -19,13 +19,21 @@ from tower.core.errors import capture
 from tower.core.events import audit
 from tower.core.jobs import queue as q
 from tower.core.logging import get_logger
-from tower.core.usecases import quotas as quota_uc
 
 log = get_logger(__name__)
 
 _TRY_LOCK = text("SELECT pg_try_advisory_xact_lock(hashtext(:name))")
 _PURGE_RESOLVED_ERRORS = text(
     "DELETE FROM error_reports WHERE resolved_at < now() - make_interval(days => :days)"
+)
+# Raw SQL: the maintenance must not load the ORM models into every hangar replica.
+_PURGE_QUOTA_COUNTERS = text("DELETE FROM quota_counters WHERE day < current_date - 7")
+_PURGE_AUTH = (
+    text("DELETE FROM auth_challenges WHERE expires_at < now() - interval '1 day'"),
+    text(
+        "DELETE FROM auth_sessions"
+        " WHERE coalesce(refresh_expires_at, expires_at) < now() - interval '7 days'"
+    ),
 )
 _PURGE_EVENTS = text(
     """
@@ -77,8 +85,9 @@ async def run_maintenance(
         errors = await session.execute(
             _PURGE_RESOLVED_ERRORS, {"days": settings.error_retention_days}
         )
-        counters = await quota_uc.purge_counters(session)
-        return jobs + int(events.rowcount) + int(errors.rowcount) + counters  # type: ignore[attr-defined]
+        purged = [await session.execute(sql) for sql in (_PURGE_QUOTA_COUNTERS, *_PURGE_AUTH)]
+        rows: list[int] = [r.rowcount for r in (events, errors, *purged)]  # type: ignore[attr-defined]
+        return jobs + sum(rows)
 
     async def audit_partitions(session: AsyncSession) -> int:
         today = datetime.now(UTC).date()

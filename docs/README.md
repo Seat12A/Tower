@@ -19,7 +19,8 @@ modération.
 | [events.md](events.md) | Bus d'événements (outbox, LISTEN/NOTIFY, consommateurs, SSE) |
 | [jobs.md](jobs.md) | File de travaux, worker hangar, relances, bail, maintenance |
 | [services.md](services.md) | Écrire et brancher un service (fact-check, modération…) |
-| [auth.md](auth.md) | Acteurs, rôles, permissions, tokens de service |
+| [auth.md](auth.md) | Acteurs, rôles, permissions, connexion, sessions, session sécurisée, seconds facteurs, serveur OAuth, tokens de service |
+| [ops.md](ops.md) | Exécution à distance (`ops:execute`) : exécuteur séparé, commandes signées par clé, deux temps, quatre yeux |
 | [error-handling.md](error-handling.md) | Gestion des erreurs : codes, stockage, incidents |
 | [errors.md](errors.md) | Catalogue des codes d'erreur (**généré**) |
 | [logging.md](logging.md) | Logs structurés et affichage dans Railway |

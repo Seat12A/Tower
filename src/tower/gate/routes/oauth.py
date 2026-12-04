@@ -291,7 +291,7 @@ async def token(request: Request, db: DbDep) -> JSONResponse:
     }
     try:
         async with db.transaction() as session:
-            result: uc.Tokens | None
+            result: uc.Tokens | uc.OAuthError | None
             if grant == "authorization_code":
                 result = await uc.exchange_code(
                     session,
@@ -316,6 +316,8 @@ async def token(request: Request, db: DbDep) -> JSONResponse:
         return _oauth_error(
             uc.OAuthError("invalid_grant", "Refresh token revoked", code=ec.OAU_INVALID_GRANT)
         )
+    if isinstance(result, uc.OAuthError):  # code spent by a failed attempt
+        return _oauth_error(result)
     tokens = result
     return JSONResponse(
         {

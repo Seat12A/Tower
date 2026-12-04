@@ -1,6 +1,9 @@
 # Authentification et autorisations
 
-Sources : `core/domain/security.py`, `core/auth/`, `gate/deps.py`.
+Sources : `core/domain/security.py`, `core/domain/auth.py`, `core/auth/`,
+`core/usecases/{signin,factors,oauth}.py`, `gate/deps.py`, `gate/cookies.py`,
+`gate/routes/{auth,oauth}.py`. Exécution à distance : [ops.md](ops.md). Quotas :
+[quotas.md](quotas.md).
 
 ## Acteurs
 
@@ -8,7 +11,9 @@ Sources : `core/domain/security.py`, `core/auth/`, `gate/deps.py`.
 |---|---|---|
 | `anonymous` | aucune en-tête | permissions du rôle **Visiteurs** (modifiable, limité aux lectures et aux demandes et signalements de badges) |
 | `service` | `Authorization: Bearer <token>` | scopes du client de service + lectures publiques (`cases:read_public`, `badges:read_public`, `badges:submit`) |
-| `account` | token de service + `X-Acting-Discord-Id: <id>` | **permissions effectives du compte ∩ scopes du service** |
+| `account` (bot) | token de service + `X-Acting-Discord-Id: <id>` | **permissions effectives du compte ∩ scopes du service**, sans aucune permission critique |
+| `account` (site) | cookie de session `t12a_session` (et `t12a_secure` en session sécurisée) | permissions effectives ; les critiques seulement en **session sécurisée** |
+| `account` (OAuth) | `Authorization: Bearer t12u_…` (jeton d'accès émis à un client OAuth, MCP) | permissions effectives, sans aucune permission critique ; jeton lié à sa ressource (`aud`) |
 | `system` | processus internes (hangar, CLI) | tout, au-dessus de tous les rôles |
 | `installation` | extension Chromium : en-tête `X-Installation-Token` (aléatoire, jamais stocké) | `content:ingest`, `badges:read_public`, `badges:submit` ; quota quotidien et limite par IP (voir [ingestion.md](ingestion.md)) |
 | `organization` | organisation badgée : en-tête `X-Organization-Token: t12o_…` (empreinte stockée dans `badge_org_keys`), jamais combiné à un autre identifiant | `cases:read_public`, `badges:read_public`, `badges:submit` + `badges:org_manage` (ses affiliations), tant que la clé n'est pas révoquée et que son badge est actif (voir [badges.md](badges.md)) |
@@ -131,6 +136,153 @@ Sources : `core/events/audit.py`, `core/usecases/audit_log.py`. Table `audit_log
 - **Consultation** : `GET /v1/audit` avec `audit:read` ; sans elle, chacun lit ses
   propres actions (`account_id` = soi-même).
 
+## Connexion
+
+Chacun choisit sa méthode, puis peut en lier d'autres au même compte
+(décision de Jules, [strategie.md](strategie.md#connexion-et-méthodes-de-connexion-décidé-par-jules--détails-proposés)).
+
+| Méthode | Activation | Identité stockée |
+|---|---|---|
+| X, Discord | `TOWER_AUTH_X_CLIENT_ID`/`_SECRET`, `TOWER_AUTH_DISCORD_CLIENT_ID`/`_SECRET` | ID numérique dans `account_links` (`BIGINT`) |
+| Google, GitHub | `TOWER_AUTH_GOOGLE_…`, `TOWER_AUTH_GITHUB_…` | `sub` / ID dans `account_identities` |
+| Apple | `TOWER_AUTH_APPLE_CLIENT_ID`, `_TEAM_ID`, `_KEY_ID`, `_PRIVATE_KEY` (secret client = JWT ES256 de 5 min) | `sub` du jeton d'identité, reçu directement du point de jeton en TLS |
+| E-mail | `TOWER_SMTP_URL` et `TOWER_SMTP_FROM` | adresse normalisée (`account_identities`, fournisseur `email`) |
+| Clé d'accès (passkey) | `TOWER_WEBAUTHN_RP_ID` | clé WebAuthn « découvrable » (`webauthn_credentials.discoverable`) |
+
+- **Portées minimales** : X `users.read tweet.read` (lecture de l'ID seulement), Discord
+  `identify`, Google `openid`, GitHub aucune, Apple `openid`. Jamais d'accès aux posts ni
+  aux messages. Une identité est stockée par son **ID**, jamais par pseudo.
+- **Flux** : `GET /v1/auth/login/{provider}?return_to=…` redirige vers le fournisseur
+  avec un `state` à usage unique, un vérificateur PKCE et un nonce gardés côté serveur
+  (`auth_challenges`, 10 min) ; le retour `GET|POST /v1/auth/callback/{provider}`
+  échange le code, crée le compte au premier usage puis pose le cookie et redirige vers
+  `return_to`. `return_to` n'est accepté que sur une origine de confiance
+  (`TOWER_CORS_ORIGINS`, `TOWER_WEB_URL`), sinon `TOWER_WEB_URL` : pas de redirection
+  ouverte. Un échec revient sur `return_to?error=TWR-…`.
+- **E-mail** : `POST /v1/auth/email` répond toujours 202 (pas de révélation des
+  adresses connues) et envoie un lien valable 15 min ; le lien ouvre une page avec un
+  bouton (`POST /v1/auth/email/verify`) pour que les antivirus de messagerie qui
+  ouvrent les liens ne le consomment pas. Adresses jetables refusées (`TWR-AUTH-017`,
+  liste bornée dans `core/domain/auth.py`) ; 20 liens par réseau et par jour.
+- **Clé d'accès** : `POST /v1/auth/passkey/options`, puis `POST /v1/auth/passkey`.
+- **Comptes multiples** : au plus `TOWER_AUTH_SIGNUPS_PER_IP_PER_DAY` (5) créations par
+  réseau et par jour (`TWR-AUTH-018`), compteur sous une empreinte de l'IP à clé
+  tournant chaque jour (aucune IP brute stockée) ; puis les quotas progressifs de
+  [quotas.md](quotas.md) (ancienneté, compte X ou Discord lié).
+- **Liaison** : `GET /v1/auth/login/{provider}?link=true` depuis une session ouverte il
+  y a moins de `TOWER_AUTH_RECENT_LOGIN_SECONDS` (600 s, sinon `TWR-AUTH-015`). Une
+  identité n'appartient qu'à un compte (`TWR-AUTH-013`) : une identité Discord déjà
+  utilisée par le bot a déjà son compte, il faut se connecter avec elle. Retrait :
+  `DELETE /v1/auth/methods/{kind}/{id}` (connexion récente, jamais la dernière méthode :
+  `TWR-AUTH-014`). Liste : `GET /v1/auth/methods`.
+- **Propriétaires** : un propriétaire est reconnu par son ID Discord lié
+  (`TOWER_ADMIN_DISCORD_IDS`) ; il se connecte donc avec Discord (ou lie Discord).
+
+## Sessions
+
+- **Session normale** : jeton aléatoire `t12s_…` dans le cookie `t12a_session`
+  (`HttpOnly`, `Secure`, `SameSite=Lax` pour revenir d'un fournisseur, `Path=/`,
+  domaine `TOWER_AUTH_COOKIE_DOMAIN` ou hôte seul), durée `TOWER_AUTH_SESSION_DAYS`
+  (30 j). Seule l'empreinte SHA-256 est stockée (`auth_sessions`, `kind = web`) ; la
+  session est vérifiée à chaque requête (révocation immédiate), `last_seen_at` est mis à
+  jour au plus une fois par minute.
+- **Protection CSRF** : en plus de `SameSite`, toute écriture authentifiée par cookie
+  doit venir d'une origine de confiance (en-tête `Origin`, sinon `Referer`) :
+  `TWR-AUTH-016`. Le CORS autorise les cookies (`allow_credentials`) pour ces origines.
+- **Routes** : `GET /v1/auth/session` (session courante, permissions critiques
+  « dormantes »), `POST /v1/auth/logout`, `GET /v1/auth/sessions`,
+  `DELETE /v1/auth/sessions/{id}` (révoque aussi la session sécurisée fille).
+- Un compte banni perd toutes ses sessions au moment du bannissement.
+
+## Session sécurisée et permissions critiques
+
+Une connexion normale ne donne **jamais** accès aux permissions critiques
+(`CRITICAL_PERMISSIONS` : `roles:manage`, `permissions:manage_others`,
+`permissions:manage_self`, `hierarchy:bypass`, `users:manage`, `users:ban`,
+`quotas:manage`, `audit:read`, `ops:execute`), même pour un propriétaire. Elles restent
+« dormantes » (`Actor.dormant`) et un appel répond `TWR-AUTH-006` tant que la personne
+n'agit pas **directement sur le site** dans une **session sécurisée**. Par le bot ou par
+un client OAuth (MCP), elles ne sont jamais utilisables.
+
+- **Seconds facteurs** : clé de sécurité ou clé d'accès (WebAuthn, liée au domaine
+  `TOWER_WEBAUTHN_RP_ID`, origines `TOWER_WEBAUTHN_ORIGINS`), ou application
+  d'authentification (TOTP RFC 6238, 6 chiffres, 30 s, ±1 pas, secret chiffré AES-GCM
+  avec `TOWER_AUTH_ENCRYPTION_KEY`, un code jamais accepté deux fois). Ni SMS ni e-mail.
+  Dix codes de secours à usage unique, donnés une fois à l'activation du TOTP
+  (`POST /v1/auth/recovery-codes` pour en régénérer, session sécurisée).
+- **Ajout d'un facteur** : le premier demande une connexion récente ; les suivants une
+  session sécurisée (une session volée ne peut pas ajouter la clé de l'attaquant).
+  Retrait : session sécurisée. Routes : `GET /v1/auth/factors`,
+  `POST /v1/auth/webauthn/options` puis `POST /v1/auth/webauthn`,
+  `DELETE /v1/auth/webauthn/{id}`, `POST /v1/auth/totp` puis `POST /v1/auth/totp/confirm`,
+  `DELETE /v1/auth/totp`.
+- **Ouverture** : `POST /v1/auth/secure/options` puis `POST /v1/auth/secure` avec une
+  signature de clé, un code TOTP ou un code de secours, même juste après la connexion.
+  Résultat : un **second jeton** `t12k_…` dans le cookie `t12a_secure` (`HttpOnly`,
+  `Secure`, `SameSite=Strict`, sans durée), lié à la session normale qui l'a ouvert
+  (`auth_sessions.parent_id`) : seul, ou avec une autre session normale, il ne vaut rien.
+  Une seule session sécurisée par session normale.
+- **Fin** : sans signal de présence (`POST /v1/auth/secure/presence`, envoyé par la
+  fenêtre ouverte) pendant `TOWER_AUTH_SECURE_PRESENCE_SECONDS` (120 s) — car les
+  navigateurs restaurent les cookies de session à la réouverture —, après
+  `TOWER_AUTH_SECURE_IDLE_SECONDS` (900 s) sans requête, ou après
+  `TOWER_AUTH_SECURE_MAX_SECONDS` (3 600 s). Une session expirée est révoquée dès
+  qu'elle est présentée. Fermeture : `DELETE /v1/auth/secure`.
+- **Essais** : au plus `TOWER_AUTH_FACTOR_FAILURES_PER_DAY` (10) échecs de second facteur
+  par compte et par jour (`TWR-AUTH-012`), comptés dans une transaction à part ; chaque
+  échec publie `auth.factor_failed`.
+- **Reconfirmation par clé** à chaque action pour `users:ban` (et `ops:execute`, voir
+  [ops.md](ops.md)) : `POST /v1/auth/confirmations` `{action, target}` renvoie un défi
+  lié à l'action et à la cible (2 min, usage unique, même session) ; la signature est
+  jointe à l'action (`confirmation: {handle, credential}`), sinon `TWR-AUTH-021`. Le TOTP
+  n'est pas accepté ici. La suppression de compte utilisera le même mécanisme
+  (`accounts:delete`) quand elle existera.
+- **Statut d'un compte** : `POST /v1/accounts/{id}/status` `{status, reason,
+  confirmation?}` : `restricted` avec `users:restrict`, `banned` ou levée d'un bannissement
+  avec `users:ban` (critique, reconfirmation par clé pour bannir) ; jamais sur soi.
+- **Alertes** : chaque ouverture de session sécurisée, ajout ou retrait de facteur, échec
+  de facteur et action critique est notifié aux propriétaires par intercom
+  (`ALERT_TOPICS`, voir [intercom.md](intercom.md)).
+- **Journal** : toute action en session sécurisée est journalisée, **lectures
+  comprises** (`secure.read`, chemin consulté) ; les entrées des actions critiques sont
+  chaînées.
+
+Limite honnête : aucun système n'est inviolable. Une attaque doit réunir le compte, le
+facteur physique et une fenêtre ouverte ; si l'ordinateur de la personne est lui-même
+compromis pendant la session, l'attaquant agit avec elle.
+
+## Serveur d'autorisation OAuth (MCP et autres clients)
+
+Conforme à la spécification MCP d'autorisation du 2026-07-28 (vérifiée le 2026-12-04) :
+OAuth 2.1, clients publics seulement, PKCE `S256` obligatoire, paramètre `resource`
+(RFC 8707), jetons liés à leur ressource, rotation des jetons de rafraîchissement.
+
+- **Découverte** : `GET /.well-known/oauth-authorization-server` (RFC 8414, avec
+  `client_id_metadata_document_supported`), `GET /.well-known/oauth-protected-resource`
+  et `…/mcp` (RFC 9728). Émetteur : `TOWER_PUBLIC_URL`.
+- **Clients** : soit un **Client ID Metadata Document** (le `client_id` est une URL
+  HTTPS, lue par le récupérateur protégé contre la SSRF — adresses publiques seulement,
+  5 Ko au plus, sans redirection —, mise en cache une heure, 256 au plus), soit
+  l'**enregistrement dynamique** `POST /oauth/register` (RFC 7591, déprécié par la
+  spécification mais encore utilisé ; 10 puis 1 par minute et par IP). URI de retour :
+  HTTPS, `http` sur l'adresse de bouclage (port libre) ou schéma privé, jamais de
+  fragment.
+- **Autorisation** : `GET /oauth/authorize`. Un client ou une URI de retour inconnus
+  affichent une page d'erreur (jamais de redirection vers une URI non vérifiée). Sans
+  session, la page propose de se connecter ; avec une session, page de consentement
+  (protégée contre l'intégration en cadre) qui poste vers `/oauth/authorize/decision`.
+  Le retour porte `code`, `state` et `iss` (RFC 9207). Code valable 60 s, usage unique,
+  consommé même par un essai raté.
+- **Jetons** : `POST /oauth/token` (`authorization_code`, `refresh_token`). Jeton
+  d'accès opaque `t12u_…` (`TOWER_OAUTH_ACCESS_TTL`, 1 h), jeton de rafraîchissement
+  `t12r_…` (`TOWER_OAUTH_REFRESH_DAYS`, 30 j) changé à chaque usage ; réutiliser un jeton
+  déjà changé révoque toute la famille. `POST /oauth/revoke` (RFC 7009).
+- **Audience** : un jeton émis pour `…/mcp` est refusé par l'API REST, qui n'accepte que
+  l'audience `TOWER_PUBLIC_URL`. Portée unique `tower` : les permissions effectives de la
+  personne, **sans les critiques**.
+- Les réponses de ces points d'accès suivent le format OAuth (`error`,
+  `error_description`) ; codes internes `TWR-OAU-001` à `005`.
+
 ## Tokens de service
 
 ```bash
@@ -142,10 +294,9 @@ railway run tower account 123456789012345678 --roles Editors --name "Prénom"
 railway run tower audit verify
 ```
 
-Le jeton du bot doit porter les nouvelles permissions pour que les personnes puissent
-s'en servir par le bot (droits = permissions du compte ∩ scopes du jeton) : recréer le
-jeton d'intercom avec les scopes voulus (`roles:manage`, `users:read`,
-`permissions:manage_others`, `permissions:manage_self`, `audit:read`, etc.).
+Le jeton du bot doit porter les permissions dont les personnes se servent par le bot
+(droits = permissions du compte ∩ scopes du jeton). Depuis la session 3, les
+permissions critiques n'y servent plus : le bot ne les utilise jamais.
 
 - Format `t12a_<43 caractères>` ; seule l'empreinte SHA-256 est stockée ; le token
   n'est affiché qu'une fois.
@@ -156,7 +307,15 @@ jeton d'intercom avec les scopes voulus (`roles:manage`, `users:read`,
 
 `TWR-AUTH-001` token invalide ou révoqué (401), `TWR-AUTH-002` ID Discord sans token
 (401), `TWR-AUTH-003` ID Discord invalide (401), `TWR-AUTH-004` (déprécié : un ID Discord
-inconnu reçoit un compte), `TWR-AUTH-005` permission manquante (403). Comptes et rôles :
+inconnu reçoit un compte), `TWR-AUTH-005` permission manquante (403), `TWR-AUTH-006`
+permission critique hors session sécurisée (403), `007` session invalide (401), `008`
+méthode non configurée (404), `009` échec chez le fournisseur, `010` défi ou lien
+invalide, expiré ou déjà utilisé, `011` second facteur refusé (401), `012` trop
+d'essais (429), `013` identité déjà liée (409), `014` dernière méthode (409), `015`
+connexion récente requise (401), `016` origine refusée (403), `017` e-mail jetable
+(422), `018` trop d'inscriptions depuis ce réseau (429), `019` aucun second facteur
+(409), `020` réglage manquant (503), `021` reconfirmation par clé requise (403). OAuth :
+`TWR-OAU-001` à `005`. Comptes et rôles :
 `TWR-ACC-001` compte introuvable (404), `002` propriétaire protégé (403), `003`
 hiérarchie (403), `004` rôle introuvable (404), `005` nom de rôle déjà pris (409), `006`
 rôle de base ou Visiteurs protégé (409), `007` compte exclu (403), `008` filtre du

@@ -83,9 +83,21 @@ identifiant d'événement.
 | `content.ingested` | cas d'usage `ingest_items`, **nouveau contenu seulement** (jamais par observation) | `id` (clé interne en chaîne), `public_id`, `platform`, `external_id`, `lang`, `source` |
 | `content.verified` | un contenu déclaré par l'extension devient de confiance : intégration publique conforme (`record_verification`, `source` = `oembed`) ou correction par une lecture de la plateforme (`ingest_items`, `source` = `radar`, `manual` ou `feed`). Voir [ingestion.md](ingestion.md#vérification-des-contenus) | idem `content.ingested` |
 | `watchlist.changed` | cas d'usage de la liste de suivi | `action` (`added`, `updated`, `resolved`), compte suivi (`external_id` nul tant qu'un compte ajouté par pseudo n'est pas résolu par le radar), (`public_id`, `platform`, `external_id`, `handle`, `category`, `priority`, `active`, `version`) |
-| `account.created` | premier usage d'un ID Discord par le bot, `PUT /v1/accounts/discord/{id}`, CLI `tower account` | `account_id`, `provider` (`discord`), `external_id` (chaînes) ; agrégat `account` |
+| `account.created` | premier usage d'un ID Discord par le bot, `PUT /v1/accounts/discord/{id}`, CLI `tower account`, première connexion sur le site | `account_id`, `provider`, `external_id` (Discord seulement ; chaînes) ; agrégat `account` |
 | `account.roles_changed` | `set_account_roles` (seulement s'il y a un changement) | `account_id`, `added`, `removed` (ids de rôles) ; agrégat `account` |
 | `account.permissions_changed` | `set_account_permissions` (seulement s'il y a un changement) | `account_id`, `changes` {permission: {`before`, `after`}} (`allow`, `deny` ou `null` = héritée) ; agrégat `account` |
+| `account.status_changed` | `set_account_status` | `account_id`, `from`, `to`, `reason` ; un bannissement révoque toutes les sessions |
+| `auth.signed_in` | connexion sur le site (fournisseur, e-mail, clé d'accès) | `account_id`, `session_id`, `method` |
+| `auth.session_revoked` | déconnexion, révocation d'une session | `account_id`, `session_id`, `kind` |
+| `auth.identity_linked` / `auth.identity_unlinked` | liaison ou retrait d'une méthode de connexion | `account_id`, `provider` |
+| `auth.factor_added` / `auth.factor_removed` | clé ou application ajoutée ou retirée | `account_id`, `factor`, `credential` (clé) |
+| `auth.recovery_codes_regenerated` | nouveaux codes de secours | `account_id` |
+| `auth.factor_failed` | second facteur refusé (publié dans sa propre transaction) | `account_id` |
+| `auth.secure_session_opened` / `auth.secure_session_closed` | ouverture, fermeture d'une session sécurisée | `account_id`, `session_id`, `factor`, `user_agent`, `ip` |
+| `oauth.client_registered` | `POST /oauth/register` | `client_id`, `name` |
+| `oauth.authorized` | consentement accordé à un client OAuth | `account_id`, `client_id` |
+| `ops.command_created` / `ops.command_signed` / `ops.command_finished` | exécution à distance ([ops.md](ops.md)) | `command_id`, `account_id`, `kind`, `mode`, `stage`, `status`, `signers`… (jamais le corps : son empreinte) |
+| `ops.key_trusted` / `ops.key_untrusted` | `tower ops trust-key` / `untrust-key` | `credential_id`, `account_id` |
 | `role.created` | `create_role` | `role_id`, `name`, `position`, `public`, `permissions` ; agrégat `role` |
 | `role.quotas_updated` | `set_role_quotas` | `role_id`, `name`, `before`, `after` (limites par quota) |
 | `role.updated` | `update_role` (seulement s'il y a un changement) | `role_id`, `name`, `changes` (`name`, `permissions` {`added`, `removed`}, `public`, `position` : avant et après) |
@@ -124,3 +136,7 @@ Convention de nommage : `<agrégat>.<verbe au participe passé>`.
 Purge des événements de plus de `TOWER_EVENT_RETENTION_DAYS` (30 jours) par la
 maintenance. Un consommateur en retard de plus de 30 jours perdrait des événements :
 surveiller `event_cursors.updated_at`.
+
+Les topics de `ALERT_TOPICS` (`core/events/audit.py`) sont notifiés aux propriétaires par
+intercom ; ceux de `CRITICAL_ACTIONS` sont chaînés dans le journal, comme `secure.read`
+(lecture en session sécurisée, écrite directement dans le journal sans événement).

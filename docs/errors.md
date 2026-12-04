@@ -51,6 +51,22 @@ Format : `TWR-<DOMAINE>-<NNN>`. Un code n'est jamais renuméroté ni réutilisé
 | `TWR-AUTH-003` | X-Acting-Discord-Id invalid | 401 | warning | non | non |  |
 | `TWR-AUTH-004` | ~~Staff member unknown or inactive~~ (obsolète) | 403 | warning | non | non | Replaced by accounts: a Discord ID acting through the bot gets an account. |
 | `TWR-AUTH-005` | Missing permission | 403 | info | non | non |  |
+| `TWR-AUTH-006` | Critical permission needs a secure session | 403 | info | non | non | Open a secure session on the website (second factor). Critical permissions are never usable through the bot, an OAuth client (MCP) or a normal session. |
+| `TWR-AUTH-007` | Session invalid, expired or revoked | 401 | info | non | non |  |
+| `TWR-AUTH-008` | Sign-in method unknown or not configured | 404 | info | non | non | Each provider is enabled by its TOWER_AUTH_<PROVIDER>_CLIENT_ID/SECRET pair. |
+| `TWR-AUTH-009` | Sign-in with the external provider failed | 400 | warning | oui | non | Code exchange or profile read refused by the provider; check the client credentials and the redirect URL registered at the provider. |
+| `TWR-AUTH-010` | Challenge or link invalid, expired or already used | 400 | info | non | non |  |
+| `TWR-AUTH-011` | Second factor or passkey rejected | 401 | warning | non | non |  |
+| `TWR-AUTH-012` | Too many attempts, try again later | 429 | warning | non | non |  |
+| `TWR-AUTH-013` | This sign-in identity is already linked to another account | 409 | info | non | non |  |
+| `TWR-AUTH-014` | The last sign-in method cannot be removed | 409 | info | non | non |  |
+| `TWR-AUTH-015` | A recent sign-in is required | 401 | info | non | non | Sign in again, then retry within TOWER_AUTH_RECENT_LOGIN_SECONDS. |
+| `TWR-AUTH-016` | Request origin not allowed for a cookie session | 403 | warning | non | non | Cookie-authenticated writes must come from an origin in TOWER_WEB_ORIGINS. |
+| `TWR-AUTH-017` | Disposable e-mail addresses are refused | 422 | info | non | non |  |
+| `TWR-AUTH-018` | Too many accounts created from this network today | 429 | info | non | non | TOWER_AUTH_SIGNUPS_PER_IP_PER_DAY. |
+| `TWR-AUTH-019` | No suitable second factor is registered | 409 | info | non | non | Register a security key or passkey (or an authenticator app, except for ops:execute) first. |
+| `TWR-AUTH-020` | Authentication setting missing | 503 | error | oui | non | TOWER_AUTH_ENCRYPTION_KEY (TOTP), TOWER_WEBAUTHN_RP_ID/ORIGINS, TOWER_PUBLIC_URL or the SMTP settings, depending on the feature. |
+| `TWR-AUTH-021` | This action must be confirmed with a security key | 403 | info | non | non | Request a confirmation challenge (POST /v1/auth/confirmations), sign it with the key, then resend the action with X-Tower-Confirmation. |
 
 ## BDG : BDG
 
@@ -247,6 +263,35 @@ Format : `TWR-<DOMAINE>-<NNN>`. Un code n'est jamais renuméroté ni réutilisé
 |---|---|---|---|---|---|---|
 | `TWR-MNT-001` | Maintenance task failed | 500 | error | oui | non |  |
 | `TWR-MNT-002` | Expired budget reservations released | 500 | warning | oui | non | A process died between reserving and settling a cost; the hold was released. |
+
+## OAU : OAU
+
+| Code | Titre | HTTP | Sévérité | Stocké | Relançable | Piste |
+|---|---|---|---|---|---|---|
+| `TWR-OAU-001` | Invalid OAuth request | 400 | info | non | non |  |
+| `TWR-OAU-002` | Unknown OAuth client | 401 | info | non | non |  |
+| `TWR-OAU-003` | Authorization code or refresh token invalid, expired or already used | 400 | info | non | non |  |
+| `TWR-OAU-004` | Redirect URI not allowed | 400 | info | non | non | HTTPS, or http on a loopback address, without fragment; registered exactly. |
+| `TWR-OAU-005` | Unsupported grant type, response type or PKCE method | 400 | info | non | non |  |
+
+## OPS : OPS
+
+| Code | Titre | HTTP | Sévérité | Stocké | Relançable | Piste |
+|---|---|---|---|---|---|---|
+| `TWR-OPS-001` | Remote command not found | 404 | info | non | non |  |
+| `TWR-OPS-002` | Remote command is not in a state that allows this | 409 | info | non | non |  |
+| `TWR-OPS-003` | Remote command signature rejected | 403 | warning | oui | non | The executor verifies each signature itself: trusted key (ops_mac), challenge bound to the command, validity window, single use, signer still holds ops:execute. |
+| `TWR-OPS-004` | Remote command expired before execution | 409 | info | non | non | A signed command is valid for TOWER_OPS_COMMAND_TTL seconds. |
+| `TWR-OPS-005` | Remote command failed | 500 | warning | non | non | The error is stored on the command (result). |
+| `TWR-OPS-006` | Ops executor not configured | 503 | error | oui | non | TOWER_OPS_SIGNING_KEY must be set on the dedicated ops hangar replica only. |
+| `TWR-OPS-007` | This security key is not trusted for remote execution | 403 | warning | non | non | Trust it once from the ops replica: tower ops trust-key <credential id>. |
+
+## QTA : QTA
+
+| Code | Titre | HTTP | Sévérité | Stocké | Relançable | Piste |
+|---|---|---|---|---|---|---|
+| `TWR-QTA-001` | Daily quota reached | 429 | info | non | non | The counter resets at the next UTC midnight; a role can raise the limit. |
+| `TWR-QTA-002` | Unknown quota or invalid limit | 422 | info | non | non |  |
 
 ## RAD : RAD
 

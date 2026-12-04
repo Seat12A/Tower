@@ -16,6 +16,7 @@ from tower.core.domain import error_codes as ec
 from tower.core.domain.errors import InvalidInput, PermissionDenied, QuotaExceeded
 from tower.core.domain.quotas import (
     DEFAULT_LIMITS,
+    INTERNAL_QUOTAS,
     Quota,
     effective_limit,
     tier_factor,
@@ -27,6 +28,7 @@ from tower.core.usecases import accounts as accounts_uc
 from tower.core.usecases import quotas as uc
 
 from .conftest import TokenFactory, make_settings
+from .websession import SITE, web_cookies
 
 OWNER, MEMBER = 111, 222
 NOW = datetime(2026, 12, 3, 12, 0, tzinfo=UTC)
@@ -230,7 +232,7 @@ def h(token: str, acting: int | None = None) -> dict[str, str]:
 async def client(db: Database) -> AsyncIterator[httpx.AsyncClient]:
     from tower.gate.app import create_app
 
-    app = create_app(make_settings(admin_discord_ids=[OWNER]))
+    app = create_app(make_settings(admin_discord_ids=[OWNER], cors_origins=SITE))
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://gate") as c:
@@ -247,14 +249,16 @@ async def test_gate_my_quotas_and_catalog(
     r = await client.get("/v1/me/quotas", headers=h(token, MEMBER))
     assert r.status_code == 200, r.text
     items = {i["quota"]: i for i in r.json()["items"]}
-    assert set(items) == {q.value for q in Quota}
+    assert set(items) == {q.value for q in Quota if q not in INTERNAL_QUOTAS}
     assert items["mcp.calls"]["used"] == 0 and items["mcp.calls"]["limit"] >= 1
 
     assert (await client.get("/v1/me/quotas", headers=h(token))).status_code in (401, 403)
 
     cat = await client.get("/v1/quotas", headers=h(token, OWNER))
     assert cat.status_code == 200
-    assert {i["quota"] for i in cat.json()["items"]} == {q.value for q in Quota}
+    assert {i["quota"] for i in cat.json()["items"]} == {
+        q.value for q in Quota if q not in INTERNAL_QUOTAS
+    }
 
 
 async def test_gate_put_role_quotas(
@@ -273,13 +277,12 @@ async def test_gate_put_role_quotas(
     body = {"limits": {"mcp.calls": 7}}
     denied = await client.put(f"/v1/roles/{role_id}/quotas", json=body, headers=h(token, MEMBER))
     assert denied.status_code == 403
-    ok = await client.put(f"/v1/roles/{role_id}/quotas", json=body, headers=h(token, OWNER))
-    # A critical permission may additionally require a secure session (403 then).
-    assert ok.status_code in (200, 403), ok.text
-    if ok.status_code == 200:
-        assert ok.json() == {"role_id": str(role_id), "limits": {"mcp.calls": 7}}
-        bad = await client.put(
-            f"/v1/roles/{role_id}/quotas", json={"limits": {"x": 1}}, headers=h(token, OWNER)
-        )
-        assert bad.status_code == 422
-        assert bad.json()["error"]["code"] == "TWR-QTA-002"
+    via_bot = await client.put(f"/v1/roles/{role_id}/quotas", json=body, headers=h(token, OWNER))
+    assert via_bot.json()["error"]["code"] == "TWR-AUTH-006"  # critical: never via the bot
+    owner: dict[str, Any] = {"cookies": await web_cookies(db, OWNER), "headers": {"Origin": SITE}}
+    ok = await client.put(f"/v1/roles/{role_id}/quotas", json=body, **owner)
+    assert ok.status_code == 200, ok.text
+    assert ok.json() == {"role_id": str(role_id), "limits": {"mcp.calls": 7}}
+    bad = await client.put(f"/v1/roles/{role_id}/quotas", json={"limits": {"x": 1}}, **owner)
+    assert bad.status_code == 422
+    assert bad.json()["error"]["code"] == "TWR-QTA-002"

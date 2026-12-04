@@ -213,3 +213,13 @@ def test_badges_service_loads_adapters_lazily() -> None:
     )
     loaded = _loaded_after(code, (*HEAVY_SDKS, "fastapi", "httpx", *BADGE_CODE[2:]))
     assert loaded == []
+
+
+def test_hangar_ping_loads_no_orm_model_nor_webauthn() -> None:
+    code = (
+        "import tower.hangar.main, tower.core.jobs.maintenance\n"
+        "from tower.core.services.registry import load_services\n"
+        "load_services(['ping']).validate(lease_seconds=300)\n"
+    )
+    mods = ("tower.core.models.login", "tower.core.usecases.signin", "webauthn", "cryptography")
+    assert _loaded_after(code, mods) == []

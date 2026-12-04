@@ -240,10 +240,50 @@ Voir [intercom.md](intercom.md). Le token Discord et le token de gate sont des s
 | `TOWER_DISCORD_FORUM_CASES` | vide | Forum des cases : un post par case (voir [intercom.md](intercom.md#forum-des-cases)). Prioritaire sur le salon texte |
 | `TOWER_DISCORD_CHANNEL_CASES` | vide | Repli sans forum : cartes des cases et brouillons dans un salon texte. L'ancien nom `TOWER_DISCORD_CHANNEL_DOSSIERS` reste lu (transition) |
 | `TOWER_DISCORD_CHANNEL_ADMIN` | vide | Salon d'administration (`watchlist.changed`, `extension_filters.published`) |
+| `TOWER_DISCORD_SECURITY_CHANNEL_ID` | vide | Salon d'alertes de sécurité des propriétaires (`ALERT_TOPICS`, IP incluse) ; vide = alertes désactivées |
 | `TOWER_DISCORD_LOCALE` | `en` | **Dépréciée, ignorée** : les messages publics sont toujours en anglais (lecteurs inconnus) ; les réponses suivent la langue Discord de la personne. À retirer de Railway |
 | `TOWER_GATE_URL` | `http://localhost:8000` | URL de gate (réseau privé Railway en production) |
 | `TOWER_GATE_TOKEN` | vide | Token de service du bot |
 | `TOWER_INTERCOM_CURSOR_NAME` | `intercom` | Nom du curseur SSE stocké côté gate |
+
+## Connexion, session sécurisée, OAuth
+
+Règles : [auth.md](auth.md#connexion). Les secrets restent dans les variables Railway.
+
+| Variable | Défaut | Description |
+|---|---|---|
+| `TOWER_PUBLIC_URL` | vide | URL publique de gate (`https://api…`) : retours des fournisseurs, émetteur et audience OAuth (`…/mcp` pour le futur MCP) |
+| `TOWER_WEB_URL` | vide | URL du site : redirections après connexion, origine de confiance (avec `TOWER_CORS_ORIGINS`) |
+| `TOWER_AUTH_COOKIE_DOMAIN` | vide | Domaine des cookies (`.seat12a.fr` si site et API sont sur deux sous-domaines) |
+| `TOWER_AUTH_COOKIE_SECURE` | `true` | Attribut `Secure` des cookies (`false` seulement en local sans HTTPS) |
+| `TOWER_AUTH_SESSION_DAYS` | `30` | Durée d'une session normale (1 à 365) |
+| `TOWER_AUTH_RECENT_LOGIN_SECONDS` | `600` | « Connexion récente » exigée pour lier ou retirer une méthode, ou enregistrer la première clé |
+| `TOWER_AUTH_SECURE_PRESENCE_SECONDS` | `120` | Session sécurisée : délai maximal sans signal de présence (30 à 600) |
+| `TOWER_AUTH_SECURE_IDLE_SECONDS` | `900` | Session sécurisée : inactivité maximale |
+| `TOWER_AUTH_SECURE_MAX_SECONDS` | `3600` | Session sécurisée : durée maximale (300 à 43 200) |
+| `TOWER_AUTH_ENCRYPTION_KEY` | vide | **Secret** : 32 octets en base64 (`openssl rand -base64 32`), chiffrement des secrets TOTP et clé des empreintes d'IP ; obligatoire pour TOTP |
+| `TOWER_AUTH_SIGNUPS_PER_IP_PER_DAY` | `5` | Créations de compte par IP et par jour |
+| `TOWER_AUTH_FACTOR_FAILURES_PER_DAY` | `10` | Échecs de second facteur par compte et par jour avant blocage (`TWR-AUTH-019`) |
+| `TOWER_WEBAUTHN_RP_ID` | vide | Domaine WebAuthn (`seat12a.fr`) ; vide : clés désactivées |
+| `TOWER_WEBAUTHN_RP_NAME` | `Seat 12A` | Nom affiché par le navigateur |
+| `TOWER_WEBAUTHN_ORIGINS` | vide | Origines admises pour les clés (virgules) ; vide : origines de confiance (`TOWER_WEB_URL`, `TOWER_CORS_ORIGINS`) |
+| `TOWER_AUTH_{X,DISCORD,GOOGLE,GITHUB}_CLIENT_ID` / `_CLIENT_SECRET` | vide | Application OAuth de chaque fournisseur (secret : **secret**) ; vide : fournisseur désactivé |
+| `TOWER_AUTH_APPLE_CLIENT_ID`, `_TEAM_ID`, `_KEY_ID`, `_PRIVATE_KEY` | vide | Connexion Apple (Services ID, équipe, clé ES256 en PEM : **secret**) |
+| `TOWER_SMTP_URL` | vide | **Secret** : `smtps://user:pass@hôte:465` (ou `smtp://` avec STARTTLS) ; vide : connexion par e-mail désactivée |
+| `TOWER_SMTP_FROM` | vide | Expéditeur des liens de connexion |
+| `TOWER_OAUTH_ACCESS_TTL` | `3600` | Durée d'un jeton d'accès OAuth (s) |
+| `TOWER_OAUTH_REFRESH_DAYS` | `30` | Durée d'un jeton de rafraîchissement |
+
+## Exécution à distance (réplica `ops` seulement)
+
+Voir [ops.md](ops.md).
+
+| Variable | Défaut | Description |
+|---|---|---|
+| `TOWER_OPS_SIGNING_KEY` | vide | **Secret**, sur le seul réplica `ops` : authentifie les clés de confiance ; vide : exécuteur désactivé (`TWR-OPS-006`) |
+| `TOWER_OPS_DATABASE_URL` | vide | **Secret** : utilisateur PostgreSQL privilégié des commandes SQL ; vide : base principale |
+| `TOWER_OPS_COMMAND_TTL` | `60` | Validité d'une commande ou d'une étape (15 à 600 s) |
+| `TOWER_OPS_TIMEOUT` | `30` | Délai d'exécution d'une commande (s) |
 
 ## Rétention et erreurs
 

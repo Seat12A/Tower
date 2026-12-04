@@ -673,3 +673,22 @@ modifiables.
 | Personnes privées de `events:read` (non attribuable) : un curseur d'événements n'est plus lisible au nom d'une personne par le bot | Permission propre aux services |
 | `Actor.system` est propriétaire et au-dessus de tous les rôles | CLI et processus internes (création de comptes, attribution de rôles) |
 | `staff:read` → `users:read`, `staff:manage` → `roles:manage`, `factcheck:request` → `factcheck:ai_request` : anciens noms acceptés ; `profiles:*` et `levels:override` retirées de l'énumération (ignorées) | Jetons de service stockés encore valides |
+
+## Session 3 de la refonte : connexion, session sécurisée, OAuth, exécution à distance, quotas (2026-12-04)
+
+| Décision | Raison |
+|---|---|
+| Les permissions critiques ne sont **jamais** utilisables par le bot ou un client OAuth, propriétaires compris ; seuls le site en session sécurisée, la CLI et le système les exercent (`TWR-AUTH-006`) | Plan de la session 3 ; un jeton volé ou un bot compromis ne doit rien pouvoir de critique |
+| Identités X et Discord dans `account_links` (BIGINT, déjà utilisées par le bot) ; Google, Apple, GitHub et e-mail dans `account_identities` | Pas de migration des liens existants ; règle des ID en BIGINT |
+| WebAuthn par la bibliothèque `webauthn` (import paresseux) ; TOTP en bibliothèque standard ; secrets TOTP chiffrés AES-GCM | Pas de vérification de signature maison ; RAM de gate inchangée au repos |
+| Session sécurisée = session **enfant** de la session normale, une seule à la fois, cookie séparé `SameSite=Strict` sans durée, second jeton côté serveur | Révoquer la session normale coupe la session sécurisée ; fermeture du navigateur = fin |
+| Lien de connexion par e-mail : page avec bouton POST | Les scanners de liens des messageries ne consomment pas le lien |
+| Limite de créations de compte par empreinte d'IP à clé (jamais l'IP brute) ; échecs de second facteur comptés dans une transaction séparée ; quotas internes absents du catalogue | Le refus ne doit pas annuler le comptage ; pas de donnée personnelle superflue |
+| CSRF : contrôle de l'en-tête `Origin` sur les écritures par cookie, contre `TOWER_WEB_URL` et `TOWER_CORS_ORIGINS` (pas de nouvelle variable) | Simple et suffisant avec `SameSite` |
+| OAuth : documents de métadonnées de client (CIMD) **et** enregistrement dynamique (DCR, limité) ; portée unique `tower` ; l'API REST n'accepte que l'audience `TOWER_PUBLIC_URL`, le MCP aura `…/mcp` ; page de consentement servie par gate | Spécification MCP 2026-07-28 (CIMD recommandé, DCR encore utilisé) ; audiences séparées contre la réutilisation de jetons |
+| Rafraîchissement OAuth avec rotation ; réutilisation d'un jeton = révocation de toute la famille ; un code d'autorisation échoué reste consommé | OAuth 2.1 pour les clients publics |
+| Exécution à distance : clés de confiance authentifiées par HMAC de l'exécuteur `ops`, déclarées par CLI sur son réplica ; barrière de nonces en mémoire ; Python en sous-processus `-I` ; une instruction SQL par commande ; session sécurisée ouverte par clé exigée | Gate compromis ne peut ni ajouter de clé ni rejouer ; voir [ops.md](ops.md) |
+| Bannissement : reconfirmation par clé (`POST /v1/auth/confirmations`) ; suppression de compte non implémentée | Hors besoin immédiat ; la permission existe déjà |
+| Pas de `python-multipart` : formulaires lus par un analyseur borné (16 Ko) | Une dépendance de moins, RAM et surface réduites |
+| Tests sur l'image Docker `pgvector/pgvector:0.8.1-pg16` | pgvector d'Ubuntu trop ancien (`TWR-FCK-035`) |
+| Contract : `staff_members` supprimée (migration 0022) | Plus lue depuis la 0021 |

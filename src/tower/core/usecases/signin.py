@@ -148,21 +148,6 @@ async def take_challenge(
     return row
 
 
-async def purge_challenges(session: AsyncSession, *, now: datetime | None = None) -> int:
-    """Drop expired challenges and long-dead sessions (hangar maintenance)."""
-    moment = _now(now)
-    a = await session.execute(
-        delete(AuthChallenge).where(AuthChallenge.expires_at < moment - timedelta(days=1))
-    )
-    b = await session.execute(
-        delete(AuthSession).where(
-            func.coalesce(AuthSession.refresh_expires_at, AuthSession.expires_at)
-            < moment - timedelta(days=7)
-        )
-    )
-    return int(a.rowcount or 0) + int(b.rowcount or 0)  # type: ignore[attr-defined]
-
-
 # --- Accounts and identities ------------------------------------------------------------
 
 

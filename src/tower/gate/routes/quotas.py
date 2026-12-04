@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Path
 from pydantic import BaseModel, ConfigDict, Field
 
-from tower.core.domain.quotas import DEFAULT_LIMITS
+from tower.core.domain.quotas import DEFAULT_LIMITS, INTERNAL_QUOTAS
 from tower.core.domain.security import Permission
 from tower.core.usecases import quotas as uc
 from tower.gate.deps import ActorDep, ReadSession, WriteSession
@@ -73,7 +73,11 @@ async def my_quotas(actor: ActorDep, session: ReadSession) -> MyQuotas:
 async def quota_catalog(actor: ActorDep) -> QuotaCatalog:
     actor.require(Permission.USAGE_READ)
     return QuotaCatalog(
-        items=[QuotaCatalogItem(quota=q.value, default_limit=n) for q, n in DEFAULT_LIMITS.items()]
+        items=[
+            QuotaCatalogItem(quota=q.value, default_limit=n)
+            for q, n in DEFAULT_LIMITS.items()
+            if q not in INTERNAL_QUOTAS
+        ]
     )
 
 
