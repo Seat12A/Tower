@@ -45,10 +45,9 @@ sans effet sur l'équipe ; droit de réponse = compte X lié par OAuth.
 
 ## Vérifications
 
-- Suite complète sur PostgreSQL réel (pgvector 0.8.1) : **2009 réussis, 2 échecs**
-  (`test_auth_security`, effet de bord des comptes de test ajoutés), corrigés ensuite :
-  le fichier repasse (25/25). La suite complète n'a pas été relancée après ce dernier
-  correctif de test.
+- Suite complète sur PostgreSQL réel (pgvector 0.8.1) : **2011 réussis, 0 échec**
+  (après correction de 2 tests de `test_auth_security` perturbés par les comptes de test
+  ajoutés).
 - Nouveaux tests : `test_discussions.py` (11, cas d'usage), `test_gate_discussions.py`
   (9, HTTP), `test_intercom_notifier.py` (+2).
 - `ruff format --check`, `ruff check`, `mypy` strict (442 fichiers) : OK.
