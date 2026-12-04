@@ -1,0 +1,99 @@
+# Serveur MCP (`/mcp`)
+
+Serveur [Model Context Protocol](https://modelcontextprotocol.io) monté dans gate : une
+personne connectée vérifie une information avec **son** modèle (Claude, ChatGPT…), en lui
+donnant les outils et la méthode de Seat 12A. Le raisonnement est payé par la personne ;
+Tower ne fait aucun appel de modèle. Code : `src/tower/gate/mcp/`.
+
+## Activation
+
+- `TOWER_MCP_ENABLED=true` et `TOWER_PUBLIC_URL` renseignée (audience `…/mcp`).
+  Désactivé, le code du MCP n'est pas chargé (test d'isolation des imports).
+- Adresse à donner au client : `{TOWER_PUBLIC_URL}/mcp`.
+- `TOWER_MCP_ALLOWED_ORIGINS` : origines de navigateur admises en plus du site ; une
+  requête sans `Origin` (client côté serveur) est admise, une autre origine reçoit 403
+  (`TWR-MCP-002`).
+
+## Protocole
+
+Streamable HTTP, `POST /mcp` seulement (`GET`/`DELETE` : 405), une requête JSON-RPC par
+POST, réponse JSON unique (pas de flux SSE), aucune session.
+
+| Ère | Révisions | Fonctionnement |
+|---|---|---|
+| Moderne | `2026-07-28` | Version dans `params._meta["io.modelcontextprotocol/protocolVersion"]` ; en-têtes `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name` (`tools/call`, encodage `=?base64?…?=` accepté) comparés au corps : écart → 400, `-32020` ; version inconnue → 400, `-32022` avec `supported` ; méthode inconnue → 404, `-32601`. Résultats avec `resultType` et `_meta` `serverInfo` |
+| Ancienne | `2025-11-25`, `2025-06-18`, `2025-03-26` | `initialize` (version demandée si connue, sinon `2025-11-25`), sans `Mcp-Session-Id` ; en-tête absent = `2025-03-26` |
+
+Méthodes : `server/discover`, `initialize`, `ping`, `tools/list` (`cacheScope: private`,
+la liste dépend des permissions), `tools/call`. Les notifications reçoivent 202.
+
+## Connexion
+
+Jeton OAuth obligatoire pour toute requête (voir [auth.md](auth.md#serveur-dautorisation-oauth-mcp-et-autres-clients)),
+émis pour l'audience `{TOWER_PUBLIC_URL}/mcp` ; un jeton de l'API REST est refusé. Sans
+jeton valide : 401 avec
+`WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource/mcp"`,
+par lequel le client découvre le serveur d'autorisation. Les permissions critiques ne
+sont jamais utilisables par ce canal.
+
+## Outils
+
+Un outil n'est listé et appelable que si la personne a sa permission. Chaque appel
+consomme le quota `mcp.calls` ([quotas.md](quotas.md)) ; arguments vérifiés contre le
+schéma (`TWR-MCP-003`) ; une erreur métier revient comme résultat d'outil `isError`
+avec son code, une panne est capturée (`TWR-MCP-004`).
+
+| Outil | Permission | Rôle |
+|---|---|---|
+| `read_post` | `cases:read_public` | Post connu de Tower (base seulement, ni API X ni scraping) : texte exact, post cité, fil (5 messages au plus), `seat12a_verdict` ; inconnu → `TWR-MCP-005` |
+| `search_factchecks` | `cases:read_public` | Fact-checks publiés correspondant à une recherche |
+| `get_case` | `cases:read_public` | Case, verdict publié ; instruction si `cases:read` |
+| `get_method` | — | Méthode guidée (cadrage, éléments, sources, verdict, rédaction) |
+| `atlas_lookup` | — | Atlas **local** : actualités (`news_index`), droit (miroir LEGI), statistiques (faits de référence validés) ; aucun appel payant |
+| `registry_lookup` | `registry:read` | Registre des sources : rang, nature |
+| `check_citation` | — | Contrôle d'une citation (ci-dessous) |
+| `read_discussion` | `discussions:read` | Fil de discussion d'un case, compteurs en attente / traités |
+| `post_discussion_message` | `discussions:post` | Message typé dans le fil, marqué préparé avec une IA |
+| `request_factcheck` | `factcheck:ai_request` | Demande de fact-check d'un post |
+| `submit_contribution` | `cases:contribute` | Élément (à charge / à décharge) ou proposition de note, toujours `ai_assisted`, jamais un verdict |
+
+Les écritures passent par les cas d'usage existants (permission, audit, événement,
+quotas propres comme `discussions.post` ou `contributions.submit`).
+
+### Contrôle des citations
+
+`check_citation {url, quote}` : lecture par `HttpFetcher` (adresses publiques seulement,
+DNS épinglé, robots.txt, 2 Mo, redirections vérifiées), texte de la page en cache
+`source_cache` (`TOWER_MCP_CITATION_CACHE_S`, 24 h ; échec 10 min). Seule une lecture
+réelle consomme `citations.check`. Recherche après normalisation (casse, formes Unicode,
+apostrophes, tirets, guillemets, espaces) : `found`, `close_match`, `partial`,
+`not_found`, ou `unreachable` / `blocked` (raison donnée). Extrait renvoyé autour de la
+correspondance. Les PDF ne sont pas lus (`unsupported_type`).
+
+## Garde-fous
+
+- Aucun outil ne renvoie l'auteur d'un post ni un niveau de traitement.
+- Texte tiers (posts, pages, messages, extraits) balisé `{"untrusted": …, "source": …}` ;
+  les consignes du serveur demandent de le traiter comme donnée.
+- Seul un champ `seat12a_verdict` porte un verdict de Seat 12A ; les consignes interdisent
+  de présenter la conclusion du modèle comme un verdict de Seat 12A.
+- Contributions et messages rattachés à la personne connectée, marqués préparés avec une
+  IA, relus par l'équipe.
+
+## Banc d'essai
+
+```bash
+railway run tower mcp bench --discord-id 123… --provider anthropic --model <id> \
+  --set claims.jsonl --report bench.json
+```
+
+Mêmes affirmations, deux bras : modèle seul (texte du post) et modèle avec les outils
+(boucle d'au plus `--max-steps` étapes, chaque étape un objet JSON : appeler un outil ou
+conclure ; outils exécutés par le même code que `/mcp`, avec les droits OAuth du compte
+indiqué). Notes : **justesse** (verdict attendu), **validité des citations** (chaque
+citation vérifiée par `check_citation`, dans les deux bras), **part de sources
+primaires** (registre, sinon suffixes officiels), appels d'outils, jetons. Jeu au format
+JSONL (`id`, `post_text`, `expected_verdict` parmi `exact|misleading|false|unverifiable`,
+`lang`, `post` facultatif) ; un exemple de format est livré (`bench_sample.jsonl`), à
+remplacer par des affirmations réelles relues. Avec `TOWER_LLM_FAKE=1`, un modèle factice
+déterministe ne teste que la mécanique : la mesure du gain demande des clés.

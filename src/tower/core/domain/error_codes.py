@@ -1253,6 +1253,49 @@ OAU_UNSUPPORTED = _define(
     severity=_INFO,
 )
 
+# --- MCP: MCP server (/mcp) -----------------------------------------------------
+MCP_BAD_REQUEST = _define(
+    "TWR-MCP-001",
+    "Malformed MCP request (JSON-RPC, headers or protocol version)",
+    http_status=400,
+    severity=_INFO,
+)
+MCP_BAD_ORIGIN = _define(
+    "TWR-MCP-002",
+    "MCP request from an origin that is not allowed",
+    http_status=403,
+    severity=_WARN,
+    hint="Add the client origin to TOWER_MCP_ALLOWED_ORIGINS if it is legitimate.",
+)
+MCP_UNKNOWN_TOOL = _define(
+    "TWR-MCP-003", "Unknown MCP tool or invalid arguments", http_status=422, severity=_INFO
+)
+MCP_TOOL_FAILED = _define(
+    "TWR-MCP-004",
+    "MCP tool failed unexpectedly",
+    http_status=500,
+    severity=_ERR,
+    store=True,
+    retryable=True,
+)
+MCP_POST_NOT_FOUND = _define(
+    "TWR-MCP-005",
+    "Post not known to Seat 12A",
+    http_status=404,
+    severity=_INFO,
+    hint="Request a fact-check (request_factcheck) to have it ingested.",
+)
+MCP_CITATION_UNREACHABLE = _define(
+    "TWR-MCP-006",
+    "Cited page could not be fetched",
+    http_status=502,
+    severity=_INFO,
+    retryable=True,
+)
+MCP_BENCH_FAILED = _define(
+    "TWR-MCP-007", "MCP benchmark run failed", http_status=500, severity=_WARN
+)
+
 # --- OPS: remote execution (ops:execute) ---------------------------------------
 OPS_NOT_FOUND = _define("TWR-OPS-001", "Remote command not found", http_status=404, severity=_INFO)
 OPS_BAD_STATE = _define(

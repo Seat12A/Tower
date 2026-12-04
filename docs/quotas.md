@@ -14,8 +14,8 @@ Limite d'un compte pleinement de confiance (facteur 1,0) sans surcharge de rôle
 | `factcheck.ai_request` | 3 |
 | `discussions.post` | 50 |
 | `contributions.submit` | 20 |
-| `mcp.calls` | 500 |
-| `citations.check` | 100 |
+| `mcp.calls` | 500 (un par appel d'outil du [MCP](mcp.md)) |
+| `citations.check` | 100 (une page réellement lue par `check_citation` ; lecture en cache gratuite) |
 | `signups.ip` | 5 (par IP, via `consume_subject`) |
 
 ## Limite effective

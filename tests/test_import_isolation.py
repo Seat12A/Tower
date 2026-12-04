@@ -223,3 +223,14 @@ def test_hangar_ping_loads_no_orm_model_nor_webauthn() -> None:
     )
     mods = ("tower.core.models.login", "tower.core.usecases.signin", "webauthn", "cryptography")
     assert _loaded_after(code, mods) == []
+
+
+def test_gate_loads_the_mcp_only_when_enabled() -> None:
+    build = (
+        "from tower.core.config import Settings\nfrom tower.gate.app import create_app\n"
+        "create_app(Settings(mcp_enabled={}, public_url='https://api.test'))"
+    )
+    mcp = ("tower.gate.mcp.server", "tower.gate.mcp.tools_read", "tower.gate.mcp.bench")
+    assert _loaded_after(build.format(False), mcp) == []
+    loaded = _loaded_after(build.format(True), (*mcp, *HEAVY_SDKS))
+    assert loaded == ["tower.gate.mcp.server"]  # tools load at the first request

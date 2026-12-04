@@ -81,6 +81,10 @@ def create_app(settings: Settings) -> FastAPI:
             x_lookup = getattr(app.state, "x_lookup", None)
             if x_lookup is not None and hasattr(x_lookup, "aclose"):
                 await x_lookup.aclose()
+            if settings.mcp_enabled:
+                from tower.gate.mcp.server import close_shared
+
+                await close_shared(app.state)
             log.info("gate.stopped")
 
     app = FastAPI(
@@ -123,6 +127,10 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(badges.router)
     app.include_router(org.router)
     app.include_router(quotas.router)
+    if settings.mcp_enabled:
+        from tower.gate.mcp import server as mcp_server
+
+        app.include_router(mcp_server.router)
     if settings.cors_origin_list:
         app.add_middleware(
             CORSMiddleware,

@@ -295,6 +295,12 @@ Voir [auth.md](auth.md#serveur-dautorisation-oauth-mcp-et-autres-clients) :
 `POST /oauth/authorize/decision`, `POST /oauth/token`, `POST /oauth/revoke`. Réponses au
 format OAuth (`error`, `error_description`).
 
+## Serveur MCP
+
+`POST /mcp` (si `TOWER_MCP_ENABLED`) : JSON-RPC du Model Context Protocol, jeton OAuth
+d'audience `…/mcp` obligatoire ; `GET` et `DELETE` répondent 405. Hors schéma OpenAPI.
+Voir [mcp.md](mcp.md).
+
 ## Exécution à distance
 
 Voir [ops.md](ops.md) : `POST /v1/ops/commands`, `POST /v1/ops/commands/{id}/options`,

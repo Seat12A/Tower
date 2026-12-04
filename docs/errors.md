@@ -292,6 +292,18 @@ Format : `TWR-<DOMAINE>-<NNN>`. Un code n'est jamais renuméroté ni réutilisé
 | `TWR-LLM-008` | No API key configured for the provider required by the route | 500 | error | oui | non | Set TOWER_OPENAI_API_KEY, TOWER_OPENAI_API_KEY_SHARED or TOWER_ANTHROPIC_API_KEY. |
 | `TWR-LLM-009` | Route references an unknown or inactive model | 500 | error | oui | non | Run `tower llm seed` or fix llm_routes. |
 
+## MCP : MCP
+
+| Code | Titre | HTTP | Sévérité | Stocké | Relançable | Piste |
+|---|---|---|---|---|---|---|
+| `TWR-MCP-001` | Malformed MCP request (JSON-RPC, headers or protocol version) | 400 | info | non | non |  |
+| `TWR-MCP-002` | MCP request from an origin that is not allowed | 403 | warning | non | non | Add the client origin to TOWER_MCP_ALLOWED_ORIGINS if it is legitimate. |
+| `TWR-MCP-003` | Unknown MCP tool or invalid arguments | 422 | info | non | non |  |
+| `TWR-MCP-004` | MCP tool failed unexpectedly | 500 | error | oui | oui |  |
+| `TWR-MCP-005` | Post not known to Seat 12A | 404 | info | non | non | Request a fact-check (request_factcheck) to have it ingested. |
+| `TWR-MCP-006` | Cited page could not be fetched | 502 | info | non | oui |  |
+| `TWR-MCP-007` | MCP benchmark run failed | 500 | warning | non | non |  |
+
 ## MNT : Maintenance
 
 | Code | Titre | HTTP | Sévérité | Stocké | Relançable | Piste |

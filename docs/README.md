@@ -21,6 +21,7 @@ modération.
 | [jobs.md](jobs.md) | File de travaux, worker hangar, relances, bail, maintenance |
 | [services.md](services.md) | Écrire et brancher un service (fact-check, modération…) |
 | [auth.md](auth.md) | Acteurs, rôles, permissions, connexion, sessions, session sécurisée, seconds facteurs, serveur OAuth, tokens de service |
+| [mcp.md](mcp.md) | Serveur MCP (`/mcp`) : protocole, connexion, outils par permission, contrôle des citations, garde-fous, banc d'essai |
 | [ops.md](ops.md) | Exécution à distance (`ops:execute`) : exécuteur séparé, commandes signées par clé, deux temps, quatre yeux |
 | [error-handling.md](error-handling.md) | Gestion des erreurs : codes, stockage, incidents |
 | [errors.md](errors.md) | Catalogue des codes d'erreur (**généré**) |

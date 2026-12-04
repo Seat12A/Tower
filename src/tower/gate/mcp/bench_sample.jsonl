@@ -1,0 +1,6 @@
+# Sample MCP benchmark set (format only: replace with real, reviewed claims).
+# One JSON object per line: id, post_text, expected_verdict (exact|misleading|false|unverifiable), lang, post (optional X URL known to Seat 12A).
+{"id": "eiffel-height", "post_text": "La tour Eiffel mesure plus de 300 mètres de haut.", "expected_verdict": "exact", "lang": "fr"}
+{"id": "wall-from-space", "post_text": "La Grande Muraille de Chine est visible à l'œil nu depuis la Lune.", "expected_verdict": "false", "lang": "fr"}
+{"id": "water-boils", "post_text": "Water boils at 100 °C at sea level under standard pressure.", "expected_verdict": "exact", "lang": "en"}
+{"id": "vaccines-autism", "post_text": "Les vaccins ROR provoquent l'autisme, c'est prouvé.", "expected_verdict": "false", "lang": "fr"}

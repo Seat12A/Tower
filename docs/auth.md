@@ -281,7 +281,8 @@ OAuth 2.1, clients publics seulement, PKCE `S256` obligatoire, paramètre `resou
   `t12r_…` (`TOWER_OAUTH_REFRESH_DAYS`, 30 j) changé à chaque usage ; réutiliser un jeton
   déjà changé révoque toute la famille. `POST /oauth/revoke` (RFC 7009).
 - **Audience** : un jeton émis pour `…/mcp` est refusé par l'API REST, qui n'accepte que
-  l'audience `TOWER_PUBLIC_URL`. Portée unique `tower` : les permissions effectives de la
+  l'audience `TOWER_PUBLIC_URL` ; le serveur MCP ([mcp.md](mcp.md)) n'accepte que
+  l'audience `…/mcp`. Portée unique `tower` : les permissions effectives de la
   personne, **sans les critiques**.
 - Les réponses de ces points d'accès suivent le format OAuth (`error`,
   `error_description`) ; codes internes `TWR-OAU-001` à `005`.

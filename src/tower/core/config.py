@@ -113,6 +113,15 @@ class Settings(BaseSettings):
     oauth_access_ttl: int = Field(default=3600, ge=60, le=86_400)
     oauth_refresh_days: int = Field(default=30, ge=1, le=365)
 
+    # --- MCP server (docs/mcp.md) -----------------------------------------------
+    mcp_enabled: bool = False
+    """Mount the MCP endpoint ``/mcp`` in gate (loaded only when enabled)."""
+    mcp_allowed_origins: str = ""
+    """Extra browser origins allowed to call ``/mcp`` (comma-separated), besides the
+    website origins; requests without an ``Origin`` header are always accepted."""
+    mcp_citation_cache_s: int = Field(default=86_400, ge=60, le=30 * 86_400)
+    """How long a fetched cited page is reused by ``check_citation``."""
+
     # --- remote execution (ops:execute, docs/ops.md) -------------------------------
     ops_signing_key: SecretStr | None = None
     """Ops executor secret (dedicated replica only): authenticates trusted keys."""
