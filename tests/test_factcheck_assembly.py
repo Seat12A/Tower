@@ -177,7 +177,7 @@ async def test_assemble_opens_the_case_and_publishes_draft_ready(
             "SELECT id, public_id, kind, status, x_post_id, content_id, title, priority FROM cases",
         )
     )[0]
-    assert case[2:] == ("fact_check", "received", 4020, cid, "Le chômage est de 7 %.", 50)
+    assert case[2:] == ("fact_check", "requested", 4020, cid, "Le chômage est de 7 %.", 50)
     assert (
         await scalar(db, "SELECT count(*) FROM case_claim_groups WHERE case_id = :d", d=case[0])
         == 1

@@ -342,7 +342,7 @@ async def _build_view(session: AsyncSession, verdict: Verdict) -> DraftView:
             {
                 "id": str(case.public_id),
                 "short_id": case.short_id,
-                "status": case.status,
+                "status": normalize_status(case.status).value,
                 "discord_thread_id": (
                     None if case.discord_thread_id is None else str(case.discord_thread_id)
                 ),
@@ -616,30 +616,9 @@ async def review_draft(
             CaseStatus.REVIEWING,
             CaseStatus.PUBLISHED,
         )
-        previous = (
-            await session.scalars(
-                select(Verdict)
-                .where(
-                    Verdict.claim_group_id == group.id,
-                    Verdict.status == VerdictStatus.ACTIVE.value,
-                    Verdict.id != verdict.id,
-                )
-                .with_for_update()
-            )
-        ).all()
-        for old in previous:
-            old.status = VerdictStatus.SUPERSEDED.value
-        await session.flush()  # free the unique "one active verdict per group" slot
         if new_veracity is not None:
             verdict.veracity = new_veracity.value
-        verdict.status = VerdictStatus.ACTIVE.value
-        verdict.validated_at = func.now()
-        verdict.expires_at = await _expiry_of(session, group, note)
-        verdict.validated_by = reviewer
-        verdict.updated_at = func.now()
-        group.active_verdict_id = verdict.id
-        group.state = ClaimGroupState.VERIFIED.value
-        group.updated_at = func.now()
+        await activate_group_verdict(session, group, verdict, note, reviewer)
         if note is None and decision is ReviewDecision.EDIT and new_note:
             # The draft had no note (no evidence, refusal): the team writes the first one.
             note = ContextNote(
@@ -737,6 +716,40 @@ async def review_draft(
                 session, actor, verdict_id=verdict.public_id
             )
     return ReviewResult(outcome, await _build_view(session, verdict))
+
+
+async def activate_group_verdict(
+    session: AsyncSession,
+    group: ClaimGroup,
+    verdict: Verdict,
+    note: ContextNote | None,
+    reviewer: str,
+) -> None:
+    """Make ``verdict`` the active verdict of ``group``: the previous active one is
+    superseded, the group becomes ``verified``. Shared by the draft validation and the
+    case verdict bridge (``case_verdicts``). The caller validates the note."""
+    previous = (
+        await session.scalars(
+            select(Verdict)
+            .where(
+                Verdict.claim_group_id == group.id,
+                Verdict.status == VerdictStatus.ACTIVE.value,
+                Verdict.id != verdict.id,
+            )
+            .with_for_update()
+        )
+    ).all()
+    for old in previous:
+        old.status = VerdictStatus.SUPERSEDED.value
+    await session.flush()  # free the unique "one active verdict per group" slot
+    verdict.status = VerdictStatus.ACTIVE.value
+    verdict.validated_at = func.now()
+    verdict.expires_at = await _expiry_of(session, group, note)
+    verdict.validated_by = reviewer
+    verdict.updated_at = func.now()
+    group.active_verdict_id = verdict.id
+    group.state = ClaimGroupState.VERIFIED.value
+    group.updated_at = func.now()
 
 
 async def _expiry_of(

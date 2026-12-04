@@ -76,53 +76,68 @@ async def test_case_lifecycle(
     )
     assert r.status_code == 201, r.text
     d = r.json()
-    assert d["status"] == "received" and d["x_post_id"] == POST
+    assert d["status"] == "requested" and d["x_post_id"] == POST
+    assert d["request_count"] == 1
     pid = d["public_id"]
 
     # The public does not see an unpublished case.
     assert (await client.get(f"/v1/cases/{pid}")).json()["error"]["code"] == "TWR-DOS-001"
 
+    # Publishing goes through the verdict circuit, never a bare transition.
     r = await client.post(f"/v1/cases/{pid}/transitions", json={"to": "published"}, headers=staff)
     assert r.status_code == 409 and r.json()["error"]["code"] == "TWR-DOS-002"
-    assert r.json()["error"]["details"]["allowed"] == ["in_review"]
+    r = await client.post(f"/v1/cases/{pid}/transitions", json={"to": "reviewing"}, headers=staff)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "TWR-DOS-002"
 
     r = await client.post(
         f"/v1/cases/{pid}/transitions",
-        json={"to": "in_review", "expected_version": 1},
+        json={"to": "investigating", "expected_version": 1},
         headers=staff,
     )
-    assert r.json()["assigned_to"] == str(STAFF)
+    assert r.json()["status"] == "investigating"
+    assert r.json()["assigned_to"] == str(STAFF) and r.json()["investigator_id"] is not None
     r = await client.post(
         f"/v1/cases/{pid}/transitions",
-        json={"to": "validated", "expected_version": 1},
+        json={"to": "requested", "expected_version": 1},
         headers=staff,
     )
     assert r.status_code == 409 and r.json()["error"]["code"] == "TWR-GEN-003"
-    await client.post(f"/v1/cases/{pid}/transitions", json={"to": "validated"}, headers=staff)
+    # Handing a case back needs a reason.
+    r = await client.post(f"/v1/cases/{pid}/transitions", json={"to": "requested"}, headers=staff)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "TWR-DOS-022"
 
+    # The X link is recorded only once the verdict is published.
+    url = "https://x.com/seat12a/status/1850000000000000999"
     r = await client.post(f"/v1/cases/{pid}/publish", json={"url": "https://bad"}, headers=staff)
     assert r.json()["error"]["code"] == "TWR-DOS-003"
-    url = "https://x.com/seat12a/status/1850000000000000999"
     r = await client.post(f"/v1/cases/{pid}/publish", json={"url": url}, headers=staff)
-    assert r.json()["status"] == "published" and r.json()["published_url"] == url
+    assert r.status_code == 409 and r.json()["error"]["code"] == "TWR-DOS-002"
 
-    public = (await client.get(f"/v1/cases/{pid}")).json()
-    assert set(public) == {
-        "short_id",
-        "public_id",
-        "kind",
-        "x_post_id",
-        "title",
-        "published_url",
-        "updated_at",
-    }
+    r = await client.post(
+        f"/v1/cases/{pid}/transitions",
+        json={"to": "closed", "reason": "Opinion, nothing to verify"},
+        headers=staff,
+    )
+    assert r.json()["status"] == "closed"
+    # A legacy target name is still understood (rejected -> closed is a no-op edge here).
+    r = await client.post(
+        f"/v1/cases/{pid}/transitions",
+        json={"to": "received", "reason": "Reopened: new evidence"},
+        headers=staff,
+    )
+    assert r.json()["status"] == "requested" and r.json()["investigator_id"] is None
 
     history = (await client.get(f"/v1/cases/{pid}/history", headers=staff)).json()
-    assert [e["to_status"] for e in history] == ["received", "in_review", "validated", "published"]
+    assert [e["to_status"] for e in history] == [
+        "requested",
+        "investigating",
+        "closed",
+        "requested",
+    ]
     assert {e["actor"] for e in history} == {"account:1@intercom"}
 
 
-async def test_reviewer_cannot_validate(
+async def test_reviewer_cannot_close_an_investigated_case(
     client: httpx.AsyncClient,
     make_token: TokenFactory,
     add_staff: Callable[..., Coroutine[Any, Any, None]],
@@ -133,9 +148,49 @@ async def test_reviewer_cannot_validate(
     pid = (await client.post("/v1/cases", json={"kind": "fact_check"}, headers=staff)).json()[
         "public_id"
     ]
-    await client.post(f"/v1/cases/{pid}/transitions", json={"to": "in_review"}, headers=staff)
-    r = await client.post(f"/v1/cases/{pid}/transitions", json={"to": "validated"}, headers=staff)
+    await client.post(f"/v1/cases/{pid}/transitions", json={"to": "investigating"}, headers=staff)
+    r = await client.post(
+        f"/v1/cases/{pid}/transitions",
+        json={"to": "closed", "reason": "Not worth it"},
+        headers=staff,
+    )
     assert r.status_code == 403 and r.json()["error"]["code"] == "TWR-AUTH-005"
+
+
+async def test_queue_orders_by_public_score(
+    client: httpx.AsyncClient,
+    make_token: TokenFactory,
+    add_staff: Callable[..., Coroutine[Any, Any, None]],
+) -> None:
+    token = await make_token()
+    await add_staff(STAFF, ["editor"])
+    staff = h(token, STAFF)
+    first = (
+        await client.post("/v1/cases", json={"kind": "fact_check", "x_post_id": "1"}, headers=staff)
+    ).json()
+    second = (
+        await client.post("/v1/cases", json={"kind": "fact_check", "x_post_id": "2"}, headers=staff)
+    ).json()
+    # Same post requested again by the same person: no second case, no second request.
+    again = (
+        await client.post("/v1/cases", json={"kind": "fact_check", "x_post_id": "2"}, headers=staff)
+    ).json()
+    assert again["public_id"] == second["public_id"] and again["request_count"] == 1
+
+    r = await client.post(
+        f"/v1/cases/{second['short_id']}/queue", json={"risk": "health"}, headers=staff
+    )
+    assert r.status_code == 422  # a reason is required
+    r = await client.post(
+        f"/v1/cases/{second['short_id']}/queue",
+        json={"risk": "health", "reason": "Vaccine safety claim"},
+        headers=staff,
+    )
+    assert r.status_code == 200 and r.json()["score"]["risk"] == 25.0
+    queue = (await client.get("/v1/cases/queue", headers=staff)).json()
+    assert [e["case"]["public_id"] for e in queue] == [second["public_id"], first["public_id"]]
+    assert queue[0]["score"]["total"] > queue[1]["score"]["total"]
+    assert (await client.get("/v1/cases/queue")).status_code == 403
 
 
 async def test_moderation_kind_is_rejected(

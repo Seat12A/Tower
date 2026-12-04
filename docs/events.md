@@ -75,7 +75,19 @@ identifiant d'événement.
 | Topic | Émis par | Payload |
 |---|---|---|
 | `case.opened` | cas d'usage `open_case` | état du case (`public_id`, `short_id`, `kind`, `status`…) |
-| `case.transitioned` | `transition`, `mark_published` | état + `from`, `to`, `reason` |
+| `case.transitioned` | `apply_transition` (prendre, rendre, soumettre, renvoyer, valider, classer, rouvrir) | état + `from`, `to`, `reason` |
+| `case.requested` | `open_case` (contenu déjà en case), `request_case` | état (`request_count` à jour) |
+| `case.queue_changed` | `manage_queue` | état + `reason`, `before` (`priority`, `risk`, `reach`) |
+| `case.x_published` | `mark_published` | état + `publication_post_id` |
+| `case.framed` | `set_framing` | état + `revision` |
+| `case.evidence_added` | `add_evidence` | état + `evidence_id`, `side`, `status` |
+| `case.evidence_decided` | `decide_evidence` | état + `evidence_id`, `status` |
+| `case.note_proposed` | `propose_note` | état + `note_id` |
+| `case.note_decided` | `decide_note` | état + `note_id`, `status` |
+| `case.ai_requested` | `request_ai` | état + `duplicate` |
+| `case.verdict_drafted` | `save_verdict` | état + `version` (jamais la véracité : verdict masqué avant validation) |
+| `case.reviewed` | `review_verdict` | état + `decision`, `version` |
+| `case.corrected` | `correct` | état + `version`, `kind`, `previous_veracity`, `veracity` |
 | `incident.opened` | reporter d'erreurs (sévérité ≥ error, nouvelle empreinte) | code, titre, sévérité, processus, lieu, message |
 | `incident.reopened` | reporter (erreur résolue qui réapparaît) | idem |
 | `incident.resolved` | `errors.service.resolve` | empreinte, code, note |
@@ -117,7 +129,7 @@ identifiant d'événement.
 | `investigation.completed` | `complete_investigation` / `fail_investigation` (service `investigate`) | `investigation_id`, `group_id`, `level`, `depth`, `verdict_id`, `veracity`, `context_need`, `outcome` (`drafted`, `unverifiable_at_framing`, `failed`) |
 | `draft.ready` | cas d'usage `open_draft` (service `factcheck`, E10) | `draft_id` (= identifiant public du verdict), `case_id`, `case_short_id`, `group_id`, `level`, `veracity`, `context_need`, `confidence`, `platform`, `external_id`, `url` |
 | `draft.reviewed` | cas d'usage `review_draft` | `draft_id`, `case_id`, `case_short_id`, `decision`, `outcome` (`endorsed`, `validated`, `rejected`), `final_veracity`, `labels`, `reviewer` |
-| `verdict.published` | `review_draft`, à la validation (case `validated` ; la publication sur X reste manuelle) | `verdict_id`, `group_id`, `case_id`, `case_short_id`, `veracity`, `context_need`, `platform`, `external_id`, `retranslate_from` |
+| `verdict.published` | `review_draft` à la validation d'un brouillon, et validation ou correction d'un verdict de case lié à un groupe (`case_verdicts`) ; la publication sur X reste manuelle | `verdict_id`, `group_id`, `case_id`, `case_short_id`, `veracity`, `context_need`, `platform`, `external_id`, `retranslate_from` |
 | `claim_group.created` | `record_extraction` (E3), nouveau groupe | `group_id`, `claim_id`, `level`, `content_id`, `rule` (règle d'E3), `related_group_id` (groupe proche suggéré pour une fusion manuelle, ou nul), `reference_fact_id`, `band`, `band_side` |
 | `claim_group.merged` | cas d'usage `merge_groups` (gate, bot) | `target_group_id`, `source_group_id`, `claim_ids` (affirmations déplacées : une scission de ces affirmations annule la fusion), `actor`, `reason` |
 | `claim_group.split` | cas d'usage `split_group` | `group_id`, `new_group_id`, `claim_ids`, `actor`, `reason` |

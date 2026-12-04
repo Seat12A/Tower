@@ -62,6 +62,10 @@ MESSAGES: dict[str, str] = {
     "error.TWR-ING-008": "Compte suivi introuvable. ({code})",
     "error.TWR-ING-009": "Ce compte est déjà dans la liste de suivi. ({code})",
     # --- statuts -------------------------------------------------------------------
+    "status.requested": "demandé",
+    "status.investigating": "en instruction",
+    "status.reviewing": "en relecture",
+    "status.closed": "classé",
     "status.received": "reçu",
     "status.in_review": "en revue",
     "status.validated": "validé",

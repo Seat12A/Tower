@@ -149,7 +149,7 @@ async def open_case(
     if priority and not actor.can(Permission.QUEUE_MANAGE):
         # A queue adjustment is a queue:manage decision, never part of a request.
         priority = 0
-    existing = await _open_case_for(session, x_post_id, content_id)
+    existing = await find_open_case(session, x_post_id, content_id)
     if existing is not None:
         await _add_request(session, actor, existing)
         return existing
@@ -190,7 +190,7 @@ async def open_case(
     return case
 
 
-async def _open_case_for(
+async def find_open_case(
     session: AsyncSession, x_post_id: int | None, content_id: int | None
 ) -> Case | None:
     if x_post_id is None and content_id is None:

@@ -131,6 +131,24 @@ Format : `TWR-<DOMAINE>-<NNN>`. Un code n'est jamais renuméroté ni réutilisé
 | `TWR-DOS-007` | Invalid Discord thread id | 422 | info | non | non |  |
 | `TWR-DOS-008` | Invalid case search | 422 | info | non | non | Check the date range (since <= until) and the page depth (page * per_page). |
 | `TWR-DOS-009` | ~~Case kind cannot be created~~ (obsolète) | 422 | info | non | non | Moderation cases are out of scope for now; only fact_check cases can be opened. |
+| `TWR-DOS-010` | Case framing must be written first | 409 | info | non | non | Write the neutral claim, the truth conditions and the starting intuition (PUT /v1/cases/{id}/framing) before adding evidence or a verdict. |
+| `TWR-DOS-011` | Invalid case framing | 422 | info | non | non |  |
+| `TWR-DOS-012` | A reason is required to change the framing after research started | 422 | info | non | non |  |
+| `TWR-DOS-013` | Invalid evidence | 422 | info | non | non |  |
+| `TWR-DOS-014` | Only the case investigator can do this | 403 | info | non | non | Take the case first (transition to investigating). |
+| `TWR-DOS-015` | Verdict breaks the methodology rules | 422 | info | non | non | See docs/methodologie.md, section 4: four verdicts, context coherence, mechanism of a misleading verdict. |
+| `TWR-DOS-016` | Orientation check incomplete | 422 | info | non | non | The six orientation tests must all be checked before review. |
+| `TWR-DOS-017` | Not enough evidence for this verdict | 422 | info | non | non | A true or false verdict needs one accepted primary source, or two accepted independent sources. |
+| `TWR-DOS-018` | The writer cannot review or validate their own verdict | 403 | info | non | non |  |
+| `TWR-DOS-019` | Invalid review | 422 | info | non | non |  |
+| `TWR-DOS-020` | An approving review by another person is required | 409 | info | non | non |  |
+| `TWR-DOS-021` | The case has no verdict at this stage | 409 | info | non | non |  |
+| `TWR-DOS-022` | A reason is required for this action | 422 | info | non | non |  |
+| `TWR-DOS-023` | Invalid queue change | 422 | info | non | non |  |
+| `TWR-DOS-024` | Contribution not found | 404 | info | non | non |  |
+| `TWR-DOS-025` | Contribution already decided | 409 | info | non | non |  |
+| `TWR-DOS-026` | Invalid correction | 422 | info | non | non |  |
+| `TWR-DOS-027` | The case has no content to investigate | 409 | info | non | non |  |
 
 ## EVT : Bus d'événements
 

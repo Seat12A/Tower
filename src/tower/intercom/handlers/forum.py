@@ -148,6 +148,10 @@ def status_of(case_status: object, draft_status: object = None) -> str:
     if draft_status == "superseded":
         return "superseded"
     return {
+        "requested": "to_review",
+        "investigating": "endorsed",
+        "reviewing": "endorsed",
+        "closed": "rejected",
         "received": "to_review",
         "in_review": "endorsed",
         "validated": "validated",

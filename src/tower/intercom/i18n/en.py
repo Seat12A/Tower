@@ -54,6 +54,10 @@ MESSAGES: dict[str, str] = {
     "error.TWR-ING-008": "Watched account not found. ({code})",
     "error.TWR-ING-009": "This account is already on the watchlist. ({code})",
     # --- statuses -------------------------------------------------------------------
+    "status.requested": "requested",
+    "status.investigating": "under investigation",
+    "status.reviewing": "in review",
+    "status.closed": "closed",
     "status.received": "received",
     "status.in_review": "in review",
     "status.validated": "validated",

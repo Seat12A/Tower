@@ -131,6 +131,7 @@ account."""
 BASE_ROLE_PERMISSIONS = frozenset(
     {
         Permission.CASE_READ_PUBLIC,
+        Permission.CASE_READ,
         Permission.CASE_CREATE,
         Permission.CASE_CONTRIBUTE,
         Permission.DISCUSSIONS_READ,
@@ -166,8 +167,9 @@ EDITOR_PERMISSIONS = REVIEWER_PERMISSIONS | {
     Permission.USAGE_READ,
 }
 VISITORS_ROLE_PERMISSIONS = VISITOR_ALLOWED - {Permission.CASE_READ}
-"""``cases:read`` joins the base and Visitors roles only once proposed verdicts are
-masked before validation (redesign session 4): until then it stays with reviewers."""
+"""``cases:read`` is in the base role since redesign session 4 (proposed verdicts are
+masked before validation). Anonymous visitors still see published cases only (public
+responses are cached); the Visitors role may be given ``cases:read`` by hand."""
 
 
 @dataclass(frozen=True, slots=True)

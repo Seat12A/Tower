@@ -533,11 +533,11 @@ async def test_watchlist_forms_validate_before_calling_gate() -> None:
 async def test_case_card_buttons_follow_the_status() -> None:
     pid = "11111111-2222-3333-4444-555555555555"
     states = {
-        "received": [False, True, False, True],
-        "in_review": [True, False, False, True],
-        "validated": [True, True, True, False],
-        "published": [True, True, True, True],
-        "rejected": [True, True, True, True],
+        "requested": [False, True, False, True],
+        "investigating": [True, True, False, True],
+        "reviewing": [True, False, False, True],
+        "published": [True, True, True, False],
+        "closed": [True, True, True, True],
     }
     for status, disabled in states.items():
 
@@ -559,12 +559,13 @@ async def test_case_take_refreshes_the_card_with_the_new_status() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(f"{request.method} {request.url.path}")
         if request.method == "GET":
-            return httpx.Response(200, json={"public_id": pid, "status": "received", "version": 1})
-        return httpx.Response(200, json={"public_id": pid, "status": "in_review", "version": 2})
+            return httpx.Response(200, json={"public_id": pid, "status": "requested", "version": 1})
+        return httpx.Response(200, json={"public_id": pid, "status": "investigating", "version": 2})
 
     r = await cases.take(mock_gate(handler), 1, "en", pid)
     assert calls == [f"GET /v1/cases/{pid}", f"POST /v1/cases/{pid}/transitions"]
-    assert "in review" in r.text and r.buttons[1].disabled is False and "taken" in r.footer
+    assert "under investigation" in r.text and r.buttons[2].disabled is False
+    assert "taken" in r.footer
 
 
 async def test_incident_list_offers_a_resolve_select() -> None:

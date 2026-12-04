@@ -1,8 +1,9 @@
 """Read models of cases for the website and the team: full details, search, statistics.
 
 Read-only. Anonymous callers (``cases:read_public``) only see **published** cases and
-**validated** verdicts; ``cases:read`` sees everything plus internal fields. Nothing here
-ever returns the author of a post (rule 10): the site embeds the post from its link.
+**validated** verdicts; ``cases:read`` sees cases in every status (still validated verdicts
+only: a proposed verdict is hidden), ``cases:review`` also drafts and internal fields.
+Nothing here ever returns the author of a post (rule 10): the site embeds the post from its link.
 Ids are public UUIDs (internal ids never leave).
 """
 
@@ -20,7 +21,13 @@ from sqlalchemy import case as sql_case
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tower.core.domain import error_codes as ec
-from tower.core.domain.cases import CaseKind, CaseStatus
+from tower.core.domain.cases import (
+    OPEN_STATUSES,
+    CaseKind,
+    CaseStatus,
+    normalize_status,
+    stored_values,
+)
 from tower.core.domain.errors import InvalidInput, NotFound
 from tower.core.domain.factcheck.urls import content_url
 from tower.core.domain.factcheck.values import VerdictStatus
@@ -118,7 +125,9 @@ class CaseSummary:
     verdict_state: str | None
     """``current`` (active, not expired), ``expired`` or ``superseded``; ``None`` without
     a validated verdict (internal callers: ``draft`` or ``rejected`` too)."""
-    # Internal fields (cases:read only; None for the public)
+    under_investigation: bool = False
+    """Banner « En instruction, pas un verdict »: the case is not published yet."""
+    # Status: cases:read; priority and assignment: team only (None otherwise)
     status: str | None = None
     priority: int | None = None
     assigned_to: str | None = None
@@ -164,17 +173,29 @@ class CaseStats:
 # --- shared query ----------------------------------------------------------------------
 
 
-def _internal(actor: Actor) -> bool:
+@dataclass(frozen=True, slots=True)
+class _Access:
+    reader: bool
+    """``cases:read``: cases in every status (banner « En instruction »), validated
+    verdicts only: a proposed verdict stays hidden until an editor validates it."""
+    team: bool
+    """``cases:read`` and ``cases:review``: drafts, actors and internal fields too."""
+
+
+def _access(actor: Actor) -> _Access:
     if actor.can(Permission.CASE_READ):
-        return True
+        return _Access(reader=True, team=actor.can(Permission.CASE_REVIEW))
     actor.require(Permission.CASE_READ_PUBLIC)
-    return False
+    return _Access(reader=False, team=False)
 
 
 def _published_at() -> Any:
     return (
         select(func.max(CaseEvent.created_at))
-        .where(CaseEvent.case_id == Case.id, CaseEvent.to_status == CaseStatus.PUBLISHED.value)
+        .where(
+            CaseEvent.case_id == Case.id,
+            CaseEvent.to_status.in_(stored_values(CaseStatus.PUBLISHED)),
+        )
         .correlate(Case)
         .scalar_subquery()
     )
@@ -185,12 +206,12 @@ def _visible_verdict() -> ColumnElement[bool]:
     return and_(Verdict.validated_at.is_not(None), Verdict.status.in_(_SHOWN_VERDICTS))
 
 
-def _joined(stmt: Select[Any], internal: bool) -> Select[Any]:
+def _joined(stmt: Select[Any], access: _Access) -> Select[Any]:
     """Case -> its verdict (the draft it was opened for) -> group -> representative claim,
     and its content. For the public the verdict join keeps validated verdicts only, so a
     draft never leaks through a filter or a count."""
     on = Verdict.id == Case.verdict_id
-    if not internal:
+    if not access.team:
         on = and_(on, _visible_verdict())
     stmt = (
         stmt.outerjoin(Verdict, on)
@@ -198,8 +219,8 @@ def _joined(stmt: Select[Any], internal: bool) -> Select[Any]:
         .outerjoin(Claim, Claim.id == ClaimGroup.representative_claim_id)
         .outerjoin(ContentItem, ContentItem.id == Case.content_id)
     )
-    if not internal:
-        stmt = stmt.where(Case.status == CaseStatus.PUBLISHED.value)
+    if not access.reader:
+        stmt = stmt.where(Case.status.in_(stored_values(CaseStatus.PUBLISHED)))
     return stmt
 
 
@@ -248,7 +269,7 @@ def _filtered(stmt: Select[Any], search: CaseSearch) -> Select[Any]:
     if search.kind is not None:
         stmt = stmt.where(Case.kind == search.kind.value)
     if search.status is not None:
-        stmt = stmt.where(Case.status == search.status.value)
+        stmt = stmt.where(Case.status.in_(stored_values(search.status)))
     if search.veracity:
         stmt = stmt.where(Verdict.veracity.in_(search.veracity))
     if search.claim_type:
@@ -283,9 +304,11 @@ def _summary(
     claim: Claim | None,
     content: ContentItem | None,
     published_at: datetime | None,
-    internal: bool,
+    access: _Access,
     now: datetime,
 ) -> CaseSummary:
+    internal = access.team
+    status = normalize_status(case.status)
     return CaseSummary(
         short_id=case.short_id,
         public_id=case.public_id,
@@ -313,7 +336,8 @@ def _summary(
         veracity=verdict.veracity if verdict is not None else None,
         context_need=verdict.context_need if verdict is not None else None,
         verdict_state=_verdict_state(verdict, now),
-        status=case.status if internal else None,
+        status=status.value if access.reader else None,
+        under_investigation=status in OPEN_STATUSES,
         priority=case.priority if internal else None,
         assigned_to=(None if not internal or case.assigned_to is None else str(case.assigned_to)),
     )
@@ -336,7 +360,7 @@ async def search_cases(
     sort: SearchSort = SearchSort.NEWEST,
 ) -> CasePage:
     """Filtered, paginated list of cases (numbered pages with the total)."""
-    internal = _internal(actor)
+    access = _access(actor)
     page = max(page, 1)
     per_page = min(max(per_page, 1), 100)
     offset = (page - 1) * per_page
@@ -344,9 +368,9 @@ async def search_cases(
         raise InvalidInput(
             "Page too deep: narrow the filters", code=ec.DOS_BAD_SEARCH, max_offset=MAX_OFFSET
         )
-    base = _filtered(_joined(select(Case.id), internal), search)
+    base = _filtered(_joined(select(Case.id), access), search)
     total = int(await session.scalar(select(func.count()).select_from(base.subquery())) or 0)
-    stmt = _filtered(_joined(_row_select().select_from(Case), internal), search)
+    stmt = _filtered(_joined(_row_select().select_from(Case), access), search)
     q = _query_text(search.q)
     if sort == SearchSort.RELEVANCE and q is not None:
         rank = func.ts_rank(_french_vector(), func.websearch_to_tsquery(_FRENCH, q))
@@ -357,7 +381,7 @@ async def search_cases(
         stmt = stmt.order_by(Case.id.desc())
     rows = (await session.execute(stmt.offset(offset).limit(per_page))).all()
     now = datetime.now(UTC)
-    items = [_summary(c, v, cl, co, pub, internal, now) for c, v, cl, co, pub in rows]
+    items = [_summary(c, v, cl, co, pub, access, now) for c, v, cl, co, pub in rows]
     return CasePage(
         items=items,
         page=page,
@@ -375,15 +399,16 @@ async def get_case_details(
 ) -> CaseDetails:
     """Everything about one case: post, claim, verdict and note (best language, as in
     ``get_public_verdict``), number of posts carrying the claim, status timeline."""
-    internal = _internal(actor)
-    stmt = _joined(_row_select().select_from(Case), internal).where(case_ref(ref))
+    access = _access(actor)
+    internal = access.team
+    stmt = _joined(_row_select().select_from(Case), access).where(case_ref(ref))
     row = (await session.execute(stmt)).first()
     if row is None:
         raise NotFound("Case not found", code=ec.DOS_NOT_FOUND, case=str(ref))
     case, verdict, claim, content, published_at = row
     now = datetime.now(UTC)
     wanted = norm_lang(lang)
-    summary = _summary(case, verdict, claim, content, published_at, internal, now)
+    summary = _summary(case, verdict, claim, content, published_at, access, now)
 
     content_view = None
     if content is not None:
@@ -495,24 +520,25 @@ async def case_stats(
     """Counts of the cases matching ``search``: by kind, veracity (validated verdicts),
     claim type, claim language, jurisdiction (top 20), status (internal), and a timeline
     of case creations (last 400 periods at most)."""
-    internal = _internal(actor)
+    access = _access(actor)
+    internal = access.team
 
     async def grouped(column: Any, *, limit: int | None = None) -> dict[str, int]:
         stmt = _filtered(
-            _joined(select(column, func.count()).select_from(Case), internal), search
+            _joined(select(column, func.count()).select_from(Case), access), search
         ).group_by(column)
         if limit is not None:
             stmt = stmt.order_by(func.count().desc(), column).limit(limit)
         return _counts((await session.execute(stmt)).all())
 
-    total_stmt = _filtered(_joined(select(func.count()).select_from(Case), internal), search)
+    total_stmt = _filtered(_joined(select(func.count()).select_from(Case), access), search)
     total = int(await session.scalar(total_stmt) or 0)
     # The public join already keeps validated verdicts only; the team sees the same
     # figure (drafts are not verdicts).
     veracity_col = Verdict.veracity if not internal else _validated_veracity()
     period = func.date_trunc(interval.value, Case.created_at).label("period")
     timeline_stmt = (
-        _filtered(_joined(select(period, func.count()).select_from(Case), internal), search)
+        _filtered(_joined(select(period, func.count()).select_from(Case), access), search)
         .group_by(period)
         .order_by(period.desc())
         .limit(MAX_BUCKETS)
@@ -531,7 +557,7 @@ async def case_stats(
         by_jurisdiction=await grouped(jurisdiction, limit=TOP_JURISDICTIONS),
         timeline=timeline,
         interval=interval.value,
-        by_status=await grouped(Case.status) if internal else None,
+        by_status=await grouped(Case.status) if access.reader else None,
     )
 
 

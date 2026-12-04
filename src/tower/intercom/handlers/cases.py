@@ -24,7 +24,12 @@ from tower.intercom.ui import emojis
 
 __all__ = ["cid", "publish", "reject", "show", "take", "validate"]
 
-_ACCENTS: dict[str, Accent] = {"published": "success", "rejected": "neutral"}
+_ACCENTS: dict[str, Accent] = {
+    "published": "success",
+    "rejected": "neutral",
+    "closed": "neutral",
+    "reviewing": "warning",
+}
 
 
 def cid(action: str, public_id: str) -> str:
@@ -63,27 +68,27 @@ def _card(locale: str, d: dict[str, Any], footer: str = "") -> Reply:
             cid("take", pid),
             emojis.CLAIM,
             "primary",
-            disabled=status != "received",
+            disabled=status != "requested",
         ),
         Button(
             t(locale, "case.btn.validate"),
             cid("validate", pid),
             emojis.DONE,
             "success",
-            disabled=status != "in_review",
+            disabled=status != "reviewing",
         ),
         Button(
             t(locale, "case.btn.reject"),
             cid("reject", pid),
             emojis.UNDONE,
             "danger",
-            disabled=status not in ("received", "in_review"),
+            disabled=status not in ("requested", "investigating", "reviewing"),
         ),
         Button(
             t(locale, "case.btn.publish"),
             cid("publish", pid),
             emojis.LINK,
-            disabled=status != "validated",
+            disabled=status != "published" or bool(d.get("published_url")),
         ),
     ]
     if d.get("x_post_id"):
@@ -129,21 +134,24 @@ async def _transition(
 
 @guarded
 async def take(gate: GateClient, acting: int, locale: str, public_id: str) -> Reply:
-    return await _transition(gate, acting, locale, public_id, "in_review", "case.taken", None)
+    return await _transition(gate, acting, locale, public_id, "investigating", "case.taken", None)
 
 
 @guarded
 async def validate(
     gate: GateClient, acting: int, locale: str, public_id: str, note: str | None = None
 ) -> Reply:
-    return await _transition(gate, acting, locale, public_id, "validated", "case.validated", note)
+    """Validate the submitted verdict (needs an approving review by another person)."""
+    public_id = await _ref(gate, acting, public_id)
+    updated = await gate.validate_case(acting, public_id, note=note or None)
+    return _card(locale, updated, t(locale, "case.validated", short_id=case_short(updated)))
 
 
 @guarded
 async def reject(
     gate: GateClient, acting: int, locale: str, public_id: str, note: str | None = None
 ) -> Reply:
-    return await _transition(gate, acting, locale, public_id, "rejected", "case.rejected", note)
+    return await _transition(gate, acting, locale, public_id, "closed", "case.rejected", note)
 
 
 @guarded

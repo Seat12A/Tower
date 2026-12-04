@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,15 +13,17 @@ from tower.core.domain.cases import CaseKind
 from tower.core.domain.errors import Conflict
 from tower.core.domain.factcheck.urls import content_url
 from tower.core.domain.factcheck.values import TranslationOrigin
+from tower.core.domain.methodology import ContributionStatus
 from tower.core.domain.platforms import Platform
 from tower.core.domain.security import Actor, Permission
 from tower.core.events.outbox import publish
 from tower.core.factcheck import names
-from tower.core.models.cases import Case
+from tower.core.models.cases import Case, CaseNoteProposal
 from tower.core.models.factcheck import (
     CaseClaimGroup,
     Claim,
     ClaimGroup,
+    ContextNote,
     ContextNoteTranslation,
     Investigation,
     Verdict,
@@ -67,18 +69,30 @@ async def open_draft_for_content(
         if content is not None and content.platform == Platform.X.value
         else None
     )
+    content_key = content.id if content is not None and x_post_id is None else None
+    # An open case of the same content absorbs the draft as a contribution: the model
+    # result never replaces the investigator's work nor decides a verdict.
+    existing = await case_uc.find_open_case(session, x_post_id, content_key)
     case = await case_uc.open_case(
         session,
         actor,
         kind=CaseKind.FACT_CHECK,
         x_post_id=x_post_id,
+        content_id=content_key,
         title=claim.text_fr[:_TITLE_MAX],
         priority=N4_PRIORITY if group.level == "N4" else 0,
     )
-    if content is not None:
+    if content is not None and case.content_id is None:
         case.content_id = content.id
-    case.verdict_id = verdict.id
-    session.add(CaseClaimGroup(case_id=case.id, claim_group_id=group.id))
+    if case.verdict_id is None:
+        case.verdict_id = verdict.id
+    await session.execute(
+        pg_insert(CaseClaimGroup)
+        .values(case_id=case.id, claim_group_id=group.id)
+        .on_conflict_do_nothing()
+    )
+    if existing is not None:
+        await _propose_draft_note(session, actor, case, verdict)
     verdict.drafted_at = datetime.now(UTC)
     verdict.updated_at = func.now()
     await session.flush()
@@ -105,6 +119,31 @@ async def open_draft_for_content(
         actor=actor.label,
     )
     return case
+
+
+async def _propose_draft_note(
+    session: AsyncSession, actor: Actor, case: Case, verdict: Verdict
+) -> None:
+    """The draft's note as an AI-assisted proposal on an already open case."""
+    note = await session.scalar(
+        select(ContextNote).where(ContextNote.verdict_id == verdict.id).order_by(ContextNote.id)
+    )
+    text = note.text if note is not None else f"AI draft: {verdict.veracity}"
+    session.add(
+        CaseNoteProposal(
+            case_id=case.id,
+            text=text,
+            lang=note.lang if note is not None else "fr",
+            links=list(note.links) if note is not None else [],
+            ai_assisted=True,
+            status=ContributionStatus.PROPOSED.value,
+            contributed_by=actor.label,
+            contributor_account_id=None,
+        )
+    )
+    await case_uc.add_case_event(
+        session, case, actor, "note", data={"ai_assisted": True, "draft": str(verdict.public_id)}
+    )
 
 
 async def store_machine_translations(

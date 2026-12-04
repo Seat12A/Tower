@@ -13,6 +13,7 @@ Created : 2026-12-04
 """
 
 from collections.abc import Sequence
+from typing import Any
 
 import sqlalchemy as sa
 from alembic import op
@@ -46,7 +47,7 @@ _EMPTY_ARRAY = sa.text("'{}'::text[]")
 _EMPTY_JSON = sa.text("'{}'::jsonb")
 
 
-def _ts(name: str, *, nullable: bool = True, now: bool = False) -> sa.Column:
+def _ts(name: str, *, nullable: bool = True, now: bool = False) -> sa.Column[Any]:
     return sa.Column(
         name,
         sa.TIMESTAMP(timezone=True),
@@ -55,7 +56,7 @@ def _ts(name: str, *, nullable: bool = True, now: bool = False) -> sa.Column:
     )
 
 
-def _account_fk(name: str) -> sa.Column:
+def _account_fk(name: str) -> sa.Column[Any]:
     return sa.Column(name, sa.BigInteger(), nullable=True)
 
 
@@ -91,6 +92,12 @@ def upgrade() -> None:
                 new=new, old=old
             )
         )
+
+    # cases:read joins the base role (proposed verdicts are now masked).
+    op.execute(
+        "UPDATE roles SET permissions = array_append(permissions, 'cases:read') "
+        "WHERE kind = 'base' AND NOT ('cases:read' = ANY(permissions))"
+    )
 
     # --- case_events.kind ----------------------------------------------------------------
     op.add_column(
@@ -380,6 +387,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute(
+        "UPDATE roles SET permissions = array_remove(permissions, 'cases:read') WHERE kind = 'base'"
+    )
     op.drop_table("case_reviews")
     op.drop_table("case_verdicts")
     op.drop_table("case_note_proposals")

@@ -111,6 +111,8 @@ class CaseSummaryOut(BaseModel):
     context_need: str | None
     verdict_state: str | None
     """``current``, ``expired`` or ``superseded`` (team: also ``draft``, ``rejected``)."""
+    under_investigation: bool = False
+    """Banner « En instruction, pas un verdict » (requested, investigating, reviewing)."""
     status: CaseStatus | None = None
     priority: int | None = None
     assigned_to: str | None = None
