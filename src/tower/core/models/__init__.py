@@ -31,7 +31,16 @@ from tower.core.models.badges import (
     BadgeWikidataLink,
     BadgeXCheck,
 )
-from tower.core.models.cases import Case, CaseEvent
+from tower.core.models.cases import (
+    Case,
+    CaseEvent,
+    CaseEvidence,
+    CaseInstruction,
+    CaseNoteProposal,
+    CaseRequest,
+    CaseReview,
+    CaseVerdict,
+)
 from tower.core.models.errors import ErrorReport
 from tower.core.models.events import Event, EventCursor
 from tower.core.models.factcheck import (
@@ -123,6 +132,12 @@ __all__ = [
     "Case",
     "CaseClaimGroup",
     "CaseEvent",
+    "CaseEvidence",
+    "CaseInstruction",
+    "CaseNoteProposal",
+    "CaseRequest",
+    "CaseReview",
+    "CaseVerdict",
     "Citation",
     "Claim",
     "ClaimGroup",

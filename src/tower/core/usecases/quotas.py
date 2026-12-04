@@ -11,11 +11,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tower.core.domain import error_codes as ec
 from tower.core.domain.errors import NotFound, PermissionDenied, QuotaExceeded, Unauthenticated
+from tower.core.domain.methodology import ContributionStatus
 from tower.core.domain.quotas import (
     DEFAULT_LIMITS,
     INTERNAL_QUOTAS,
@@ -27,6 +28,7 @@ from tower.core.domain.quotas import (
 from tower.core.domain.security import Actor, ActorKind, Permission, RoleKind, check_rank
 from tower.core.events.outbox import publish
 from tower.core.models.auth import Account, AccountLink, AccountRole, Role
+from tower.core.models.cases import CaseEvidence, CaseNoteProposal
 from tower.core.models.login import QuotaCounter
 
 UNLIMITED = -1
@@ -87,7 +89,29 @@ async def _limits(session: AsyncSession, account_id: int, now: datetime) -> dict
             .where((Role.kind == RoleKind.BASE.value) | (AccountRole.account_id == account_id))
         )
     ).all()
-    factor = tier_factor((now - created).total_seconds() / 86400, strong_link=linked is not None)
+    accepted = await session.scalar(
+        select(
+            select(func.count())
+            .select_from(CaseEvidence)
+            .where(
+                CaseEvidence.contributor_account_id == account_id,
+                CaseEvidence.status == ContributionStatus.ACCEPTED.value,
+            )
+            .scalar_subquery()
+            + select(func.count())
+            .select_from(CaseNoteProposal)
+            .where(
+                CaseNoteProposal.contributor_account_id == account_id,
+                CaseNoteProposal.status == ContributionStatus.ACCEPTED.value,
+            )
+            .scalar_subquery()
+        )
+    )
+    factor = tier_factor(
+        (now - created).total_seconds() / 86400,
+        strong_link=linked is not None,
+        accepted_contributions=int(accepted or 0),
+    )
     return {
         q: effective_limit(
             [rq.get(q.value) if isinstance(rq.get(q.value), int) else None for rq in role_quotas],

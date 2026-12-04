@@ -185,6 +185,17 @@ class GateClient:
         )
         return case
 
+    async def validate_case(
+        self, acting: int, public_id: str, *, note: str | None = None
+    ) -> dict[str, Any]:
+        case: dict[str, Any] = await self._request(
+            "POST",
+            f"/v1/cases/{quote(public_id, safe='')}/validate",
+            acting,
+            body={"reason": note},
+        )
+        return case
+
     async def publish_case(
         self, acting: int, public_id: str, *, url: str, version: int
     ) -> dict[str, Any]:

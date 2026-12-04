@@ -692,3 +692,20 @@ modifiables.
 | Pas de `python-multipart` : formulaires lus par un analyseur borné (16 Ko) | Une dépendance de moins, RAM et surface réduites |
 | Tests sur l'image Docker `pgvector/pgvector:0.8.1-pg16` | pgvector d'Ubuntu trop ancien (`TWR-FCK-035`) |
 | Contract : `staff_members` supprimée (migration 0022) | Plus lue depuis la 0021 |
+
+## Session 4 de la refonte : nouveau circuit des cases (2026-12-04)
+
+| Décision | Raison |
+|---|---|
+| Statuts `requested`, `investigating`, `reviewing`, `published`, `closed` ; anciens statuts gardés dans le `CHECK` et lus comme leur équivalent (`normalize_status`), lignes converties par la migration 0023 ; `validated` devient `published` (lien X éventuellement absent) | Expand/contract ; « Publié » signifie désormais « validé par un éditeur », la publication sur X est un marqueur séparé |
+| `reviewing` et `published` ne s'atteignent que par la soumission et la validation du verdict, jamais par `POST /transitions` | La méthode (tests d'orientation, preuves, relecture) ne peut pas être contournée |
+| Quatre verdicts sur les valeurs existantes (`true`, `misleading`, `false`, `unverifiable`) ; `mostly_true` reste lisible sur les anciens verdicts seulement | Compatibilité de l'API publique et de l'extension |
+| Le verdict du case vit dans `case_verdicts` (versions) ; à la validation, un verdict actif du pipeline est créé pour le groupe d'affirmations lié | L'API publique (`/v1/verdicts`, extension) et la réutilisation continuent de fonctionner sans changement |
+| Score de file : `10·ln(1+demandes) + 4·log10(1+portée) + 25 si risque + ancienneté (≤ +12) + ajustement` ; une demande par personne ; un case ouvert par un service part de 0 demande | Critères publics, aveugles à l'auteur, lisibles composante par composante |
+| Un contenu qui a déjà un case ouvert n'en reçoit pas d'autre : la demande le rejoint ; un brouillon du grand modèle sur ce contenu devient une note proposée `ai_assisted` | Pas de doublon dans la file ; le résultat du modèle est une contribution, jamais un verdict |
+| Exigence de preuve vérifiée à la soumission pour `true` et `false` : une source primaire ou deux origines indépendantes, hors partie prenante et hors compétence | Méthodologie, étape 5 |
+| Une approbation ne compte que pour la version soumise qu'elle a vue (renvoi puis nouvelle soumission : approbations annulées) ; ni le relecteur ni le valideur ne sont l'auteur | Quatre yeux réels |
+| Corrections : `clarification`, `substantive`, `verdict_change`, publiées directement par `cases:decide` avec raison publique ; journal `GET /v1/corrections` | Méthodologie, section 10 ; pas de seconde relecture pour une correction |
+| `cases:read` ajouté au rôle de base (migration 0023), pas encore au rôle « Visiteurs » | Le verdict proposé est masqué ; les réponses anonymes sont mises en cache et l'extension lit sans compte : ouverture aux anonymes à décider avec le site |
+| Palier de quota lié aux contributions acceptées branché (preuves et notes acceptées) | Point ouvert de la session 3 |
+| Tests de cette session écrits mais **non exécutés** sur PostgreSQL : pgvector ≥ 0.7 introuvable dans le conteneur (installation refusée) | Voir le résumé de session ; à exécuter avant déploiement |

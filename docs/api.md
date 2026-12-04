@@ -31,12 +31,30 @@ Les anciens chemins `/v1/dossiers…` répondent encore à l'identique (cachés 
 | Méthode | Chemin | Permission | Description |
 |---|---|---|---|
 | GET | `/v1/cases` | public / `cases:read` | Liste (public : publiés seulement, vue réduite). Filtres `status`, `kind`, `limit` (≤ 200), `before_id` |
-| POST | `/v1/cases` | `cases:create` | Ouvre un case `{kind, x_post_id?, title?, priority?, reason?}` ; seul `fact_check` est accepté (`moderation` : `422` `TWR-DOS-009`) |
+| POST | `/v1/cases` | `cases:create` (quota `cases.create`) | Demande un fact-check `{kind, x_post_id?, title?, priority?, reason?}` : un contenu qui a déjà un case ouvert rejoint ce case (une demande de plus) ; `priority` n'est retenue que pour `queue:manage` ; seul `fact_check` est accepté (`moderation` : `422` `TWR-DOS-009`) |
 | GET | `/v1/cases/{case_id}` | public / `cases:read` | Détail (public : publiés seulement). Vue interne : `discord_thread_id` (post du forum, chaîne) et `draft_id` (dernier brouillon de fact-check du case, seulement sur ce détail) |
 | PUT | `/v1/cases/{case_id}/discord-thread` | `cases:read` (`204`) | Enregistre le post du forum Discord du case `{thread_id}` (chaîne de chiffres). Marqueur opérationnel : ni audit ni événement. Erreurs : `TWR-DOS-007` (id invalide), `TWR-DOS-001` |
 | GET | `/v1/cases/{case_id}/history` | `cases:read` | Journal des transitions |
-| POST | `/v1/cases/{case_id}/transitions` | selon la cible | `{to, reason?, expected_version?}` |
-| POST | `/v1/cases/{case_id}/publish` | `cases:publish` | « Marquer comme publié » `{url, expected_version?}` |
+| POST | `/v1/cases/{case_id}/transitions` | selon la transition ([cases.md](cases.md)) | `{to, reason?, expected_version?}` : prendre, rendre, renvoyer, classer, rouvrir ; `reviewing` et `published` refusés (`TWR-DOS-002`) |
+| POST | `/v1/cases/{case_id}/publish` | `cases:publish` | Enregistre le post X d'un case déjà `published` `{url, expected_version?}` |
+| GET | `/v1/cases/queue` | `cases:read` | File unique : cases `requested` par score décroissant, avec chaque composante (`limit`, `offset`) |
+| POST | `/v1/cases/{case_id}/queue` | `queue:manage` | `{reason, adjustment?, risk?, reach?}` : déplacer un case dans la file ou fixer ses critères |
+| POST | `/v1/cases/{case_id}/requests` | `cases:create` | « Moi aussi » : une demande de plus (une par personne) |
+| GET | `/v1/cases/{case_id}/instruction` | `cases:read` | Cadrage, preuves et notes proposées (filtrées selon `cases:review`) |
+| PUT | `/v1/cases/{case_id}/framing` | enquêteur (`cases:review`) | Écrit ou révise le cadrage (raison après le début des recherches) |
+| POST | `/v1/cases/{case_id}/evidence` | `cases:contribute` / enquêteur | Ajoute une preuve (201) : `accepted` pour l'enquêteur, `proposed` sinon |
+| POST | `/v1/cases/{case_id}/evidence/{evidence_id}/decision` | enquêteur ou `cases:decide` | Accepte ou rejette (`{"accept", "reason"}`) |
+| POST | `/v1/cases/{case_id}/notes` | `cases:contribute` | Propose une note de contexte (201) |
+| POST | `/v1/cases/{case_id}/notes/{note_id}/decision` | enquêteur ou `cases:decide` | Accepte ou rejette une note proposée |
+| POST | `/v1/cases/{case_id}/ai-request` | `factcheck:ai_request` | Enfile l'enquête automatique (202, `{"job_id", "duplicate"}`) |
+| PUT | `/v1/cases/{case_id}/verdict` | `cases:review` (enquêteur) | Écrit ou remplace le brouillon de verdict (cadrage requis, tests d'orientation partiels admis) |
+| POST | `/v1/cases/{case_id}/verdict/submit` | `cases:review` (enquêteur) | Soumet le brouillon : six tests, preuve suffisante ; case → `reviewing` |
+| GET | `/v1/cases/{case_id}/verdict` | `cases:read_public` | Verdict publié ; brouillon, relectures et auteurs réservés à `cases:review` ; `under_investigation`, `premortem_suggested` |
+| POST | `/v1/cases/{case_id}/reviews` (201) | `cases:review` (pas l'auteur) | Relecture `approve` ou `request_changes` avec la meilleure objection écrite |
+| POST | `/v1/cases/{case_id}/validate` | `cases:decide` (pas l'auteur) | Publie le verdict (relecture approuvée requise), active le verdict du groupe lié |
+| POST | `/v1/cases/{case_id}/corrections` (201) | `cases:decide` | Publie une version corrigée (`clarification`, `substantive`, `verdict_change`) avec raison publique |
+| GET | `/v1/corrections?limit=&before=` | `cases:read_public` | Journal public des corrections, plus récentes d'abord (`before` = `id` de la dernière entrée) |
+| GET | `/v1/factcheck/status?platform=&external_id=` | `cases:read_public` | `unverified`, `in_progress` ou `verified` pour un contenu |
 
 Vue complète :
 

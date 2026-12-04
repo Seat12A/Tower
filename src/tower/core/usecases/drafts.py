@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tower.core.config import get_settings
 from tower.core.domain import error_codes as ec
-from tower.core.domain.cases import CaseKind, CaseStatus, allowed_transitions
+from tower.core.domain.cases import CaseKind, CaseStatus, allowed_transitions, normalize_status
 from tower.core.domain.errors import Conflict, InvalidInput, NotFound
 from tower.core.domain.factcheck.checks import NOTE_MAX_CHARS, note_length
 from tower.core.domain.factcheck.expiry import parse_ttl_overrides, verdict_expiry
@@ -342,7 +342,7 @@ async def _build_view(session: AsyncSession, verdict: Verdict) -> DraftView:
             {
                 "id": str(case.public_id),
                 "short_id": case.short_id,
-                "status": case.status,
+                "status": normalize_status(case.status).value,
                 "discord_thread_id": (
                     None if case.discord_thread_id is None else str(case.discord_thread_id)
                 ),
@@ -458,20 +458,31 @@ def _clean_labels(labels: Sequence[str]) -> list[str]:
 
 
 async def _advance_case(
-    session: AsyncSession, actor: Actor, case: Case | None, *targets: CaseStatus
+    session: AsyncSession,
+    actor: Actor,
+    case: Case | None,
+    *targets: CaseStatus,
+    reason: str | None = None,
 ) -> None:
     """Move the case through ``targets`` in order, skipping steps already done or no
-    longer reachable (a case can hold several drafts)."""
+    longer reachable (a case can hold several drafts). A pipeline draft has its own
+    four-eyes review (endorse, then validate), checked by ``review_draft``: the circuit's
+    per-step permissions and verdict checks do not apply to it."""
     if case is None:
         return
     for target in targets:
-        current = CaseStatus(case.status)
+        current = normalize_status(case.status)
         if current is target:
             continue
         if target not in allowed_transitions(CaseKind(case.kind), current):
             continue
-        await case_uc.transition(
-            session, actor, case.public_id, target, reason="fact-check draft review"
+        await case_uc.apply_transition(
+            session,
+            actor,
+            case,
+            target,
+            reason=reason or "fact-check draft review",
+            check_permission=False,
         )
 
 
@@ -587,39 +598,27 @@ async def review_draft(
         outcome = ReviewOutcome.VALIDATED
 
     if outcome is ReviewOutcome.ENDORSED:
-        await _advance_case(session, actor, case, CaseStatus.IN_REVIEW)
+        await _advance_case(session, actor, case, CaseStatus.INVESTIGATING)
     elif outcome is ReviewOutcome.REJECTED:
-        await _advance_case(session, actor, case, CaseStatus.IN_REVIEW, CaseStatus.REJECTED)
+        await _advance_case(
+            session, actor, case, CaseStatus.INVESTIGATING, CaseStatus.CLOSED, reason=reason
+        )
         verdict.status = VerdictStatus.REJECTED.value
         if note is not None:
             note.status = NoteStatus.REJECTED.value
             note.updated_at = func.now()
     else:
-        await _advance_case(session, actor, case, CaseStatus.IN_REVIEW, CaseStatus.VALIDATED)
-        previous = (
-            await session.scalars(
-                select(Verdict)
-                .where(
-                    Verdict.claim_group_id == group.id,
-                    Verdict.status == VerdictStatus.ACTIVE.value,
-                    Verdict.id != verdict.id,
-                )
-                .with_for_update()
-            )
-        ).all()
-        for old in previous:
-            old.status = VerdictStatus.SUPERSEDED.value
-        await session.flush()  # free the unique "one active verdict per group" slot
+        await _advance_case(
+            session,
+            actor,
+            case,
+            CaseStatus.INVESTIGATING,
+            CaseStatus.REVIEWING,
+            CaseStatus.PUBLISHED,
+        )
         if new_veracity is not None:
             verdict.veracity = new_veracity.value
-        verdict.status = VerdictStatus.ACTIVE.value
-        verdict.validated_at = func.now()
-        verdict.expires_at = await _expiry_of(session, group, note)
-        verdict.validated_by = reviewer
-        verdict.updated_at = func.now()
-        group.active_verdict_id = verdict.id
-        group.state = ClaimGroupState.VERIFIED.value
-        group.updated_at = func.now()
+        await activate_group_verdict(session, group, verdict, note, reviewer)
         if note is None and decision is ReviewDecision.EDIT and new_note:
             # The draft had no note (no evidence, refusal): the team writes the first one.
             note = ContextNote(
@@ -717,6 +716,40 @@ async def review_draft(
                 session, actor, verdict_id=verdict.public_id
             )
     return ReviewResult(outcome, await _build_view(session, verdict))
+
+
+async def activate_group_verdict(
+    session: AsyncSession,
+    group: ClaimGroup,
+    verdict: Verdict,
+    note: ContextNote | None,
+    reviewer: str,
+) -> None:
+    """Make ``verdict`` the active verdict of ``group``: the previous active one is
+    superseded, the group becomes ``verified``. Shared by the draft validation and the
+    case verdict bridge (``case_verdicts``). The caller validates the note."""
+    previous = (
+        await session.scalars(
+            select(Verdict)
+            .where(
+                Verdict.claim_group_id == group.id,
+                Verdict.status == VerdictStatus.ACTIVE.value,
+                Verdict.id != verdict.id,
+            )
+            .with_for_update()
+        )
+    ).all()
+    for old in previous:
+        old.status = VerdictStatus.SUPERSEDED.value
+    await session.flush()  # free the unique "one active verdict per group" slot
+    verdict.status = VerdictStatus.ACTIVE.value
+    verdict.validated_at = func.now()
+    verdict.expires_at = await _expiry_of(session, group, note)
+    verdict.validated_by = reviewer
+    verdict.updated_at = func.now()
+    group.active_verdict_id = verdict.id
+    group.state = ClaimGroupState.VERIFIED.value
+    group.updated_at = func.now()
 
 
 async def _expiry_of(

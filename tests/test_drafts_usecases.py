@@ -224,7 +224,7 @@ async def build_draft(
             )
         case = Case(
             kind="fact_check",
-            status="received",
+            status="requested",
             x_post_id=int(ext),
             content_id=content.id,
             opened_by="system:factcheck",
@@ -353,7 +353,7 @@ async def test_get_draft_view(db: Database) -> None:
     assert view.case == {
         "id": str(built.case),
         "short_id": str(built.case)[:8],
-        "status": "received",
+        "status": "requested",
         "discord_thread_id": None,
     }
     assert set(view.notes) == {"fr"} and view.notes["fr"]["origin"] == "machine"
@@ -411,7 +411,7 @@ async def test_accept_by_reviewer_is_an_endorsement(db: Database) -> None:
     assert result.draft.case == {
         "id": str(built.case),
         "short_id": str(built.case)[:8],
-        "status": "in_review",
+        "status": "investigating",
         "discord_thread_id": None,
     }
     verdict = await verdict_row(db, built.verdict)
@@ -464,7 +464,7 @@ async def test_accept_by_editor_validates(db: Database) -> None:
     assert result.draft.case == {
         "id": str(built.case),
         "short_id": str(built.case)[:8],
-        "status": "validated",
+        "status": "published",
         "discord_thread_id": None,
     }
     verdict = await verdict_row(db, built.verdict)
@@ -617,7 +617,7 @@ async def test_reject_by_editor(db: Database) -> None:
     assert result.draft.case == {
         "id": str(built.case),
         "short_id": str(built.case)[:8],
-        "status": "rejected",
+        "status": "closed",
         "discord_thread_id": None,
     }
     async with db.session() as s:
@@ -682,7 +682,7 @@ async def test_validation_rolls_back_as_a_whole(db: Database) -> None:
     assert await events(db) == []
     async with db.session() as s:
         case = (await s.scalars(select(Case))).one()
-        assert case.status == "received"
+        assert case.status == "requested"
 
 
 # --- manual request ------------------------------------------------------------------
@@ -823,7 +823,7 @@ async def add_newer_draft(db: Database, built: Built, *, link_case: bool = True)
         await s.flush()
         case = Case(
             kind="fact_check",
-            status="received",
+            status="requested",
             opened_by="system:factcheck",
             verdict_id=verdict.id if link_case else None,
         )
@@ -862,8 +862,8 @@ async def test_draft_targets_its_own_case_not_the_groups_latest(db: Database) ->
 
     async with db.transaction() as s:
         await uc.review_draft(s, EDITOR, old.verdict, decision="accept")
-    assert await case_status(db, old.case_id) == "validated"
-    assert await case_status(db, new.case_id) == "received"
+    assert await case_status(db, old.case_id) == "published"
+    assert await case_status(db, new.case_id) == "requested"
 
 
 async def test_unlinked_case_is_used_only_when_unambiguous(db: Database) -> None:
@@ -899,7 +899,7 @@ async def test_migration_backfill_links_each_case_to_its_draft(db: Database) -> 
     old = await build_draft(db, link_case=False)
     new = await add_newer_draft(db, old, link_case=False)
     async with db.transaction() as s:
-        far = Case(kind="fact_check", status="received", opened_by="system:factcheck")
+        far = Case(kind="fact_check", status="requested", opened_by="system:factcheck")
         s.add(far)
         await s.flush()
         await s.execute(

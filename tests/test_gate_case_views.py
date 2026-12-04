@@ -86,7 +86,7 @@ async def test_public_search_filters_and_pagination(
     assert await ids(q="chômage") == [first]  # full text (French)
     assert await ids(q="chôm") == [first]  # partial word
     assert await ids(q="coffee war", sort="relevance") == []
-    assert await ids(status="received") == []  # the public never sees unpublished cases
+    assert await ids(status="requested") == []  # the public never sees unpublished cases
 
     page2 = (await client.get("/v1/cases/search", params={"per_page": 1, "page": 2})).json()
     assert page2["pages"] == 2 and page2["total"] == 2
@@ -103,10 +103,10 @@ async def test_public_search_filters_and_pagination(
 async def test_team_search_sees_every_case(
     client: httpx.AsyncClient, bot: str, published: list[Built]
 ) -> None:
-    r = await client.get("/v1/cases/search", params={"status": "received"}, headers=h(bot))
+    r = await client.get("/v1/cases/search", params={"status": "requested"}, headers=h(bot))
     body = r.json()
     assert r.status_code == 200 and "cache-control" not in r.headers
-    assert body["total"] == 1 and body["items"][0]["status"] == "received"
+    assert body["total"] == 1 and body["items"][0]["status"] == "requested"
     assert body["items"][0]["verdict_state"] == "draft"
 
 
@@ -165,6 +165,6 @@ async def test_case_stats(client: httpx.AsyncClient, bot: str, published: list[B
     assert filtered["total"] == 1
 
     team = (await client.get("/v1/cases/stats?interval=day", headers=h(bot))).json()
-    assert team["total"] == 3 and team["by_status"] == {"published": 2, "received": 1}
+    assert team["total"] == 3 and team["by_status"] == {"published": 2, "requested": 1}
     assert team["by_veracity"] == {"false": 1, "true": 1}  # a draft is not a verdict
     assert (await client.get("/v1/cases/stats?interval=year")).status_code == 422

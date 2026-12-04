@@ -8,10 +8,12 @@ import pytest
 
 from tower.core.domain import error_codes as ec
 from tower.core.domain.cases import (
+    CURRENT_STATUSES,
     WORKFLOWS,
     CaseKind,
     CaseStatus,
     check_transition,
+    normalize_status,
     parse_publication_url,
 )
 from tower.core.domain.errors import InvalidInput, InvalidTransition, PermissionDenied
@@ -43,9 +45,17 @@ def test_domain_is_pure() -> None:
 
 @pytest.mark.parametrize("kind", list(CaseKind))
 def test_happy_path(kind: CaseKind) -> None:
-    for a, b in [(S.RECEIVED, S.IN_REVIEW), (S.IN_REVIEW, S.VALIDATED), (S.VALIDATED, S.PUBLISHED)]:
+    for a, b in [
+        (S.REQUESTED, S.INVESTIGATING),
+        (S.INVESTIGATING, S.REVIEWING),
+        (S.REVIEWING, S.PUBLISHED),
+    ]:
         check_transition(kind, a, b)
-    check_transition(kind, S.IN_REVIEW, S.REJECTED)
+    check_transition(kind, S.REVIEWING, S.INVESTIGATING)
+    check_transition(kind, S.CLOSED, S.REQUESTED)
+    # Legacy stored values behave like their current equivalent.
+    check_transition(kind, S.RECEIVED, S.INVESTIGATING)
+    check_transition(kind, S.IN_REVIEW, S.CLOSED)
 
 
 @pytest.mark.parametrize(
@@ -66,7 +76,9 @@ def test_forbidden_transitions(current: CaseStatus, target: CaseStatus) -> None:
 
 def test_every_status_has_a_workflow_entry() -> None:
     for kind, flow in WORKFLOWS.items():
-        assert set(flow) == set(CaseStatus), kind
+        assert set(flow) == set(CURRENT_STATUSES), kind
+    for status in CaseStatus:
+        assert normalize_status(status) in CURRENT_STATUSES
 
 
 @pytest.mark.parametrize(

@@ -20,9 +20,9 @@ PostgreSQL 16 (Railway). SQLAlchemy 2 en asynchrone (asyncpg), migrations Alembi
 
 | Table | Rôle |
 |---|---|
-| `cases` | Cases (`kind` : `fact_check` seul, `CHECK` ; les lignes `moderation` ont été converties en `fact_check`, migration 0020), `short_id` (identifiant affiché partout : 8 premiers caractères hexadécimaux de `public_id`, un de plus par collision ; unique, `CHECK` hexadécimal 8 à 32 ; posé par le déclencheur `cases_short_id` à l'insertion et jamais modifié ensuite, migration 0019), statut, post X, assignation, lien de publication, post du forum Discord (`discord_thread_id`, migration 0011), `verdict_id` (brouillon pour lequel le case a été ouvert, unique, FK `verdicts` `ON DELETE SET NULL`, migration 0016), version |
+| `cases` | Cases (`kind` : `fact_check` seul, `CHECK` ; les lignes `moderation` ont été converties en `fact_check`, migration 0020), `short_id` (identifiant affiché partout : 8 premiers caractères hexadécimaux de `public_id`, un de plus par collision ; unique, `CHECK` hexadécimal 8 à 32 ; posé par le déclencheur `cases_short_id` à l'insertion et jamais modifié ensuite, migration 0019), statut, post X, assignation, lien de publication, post du forum Discord (`discord_thread_id`, migration 0011), `verdict_id` (brouillon pour lequel le case a été ouvert, unique, FK `verdicts` `ON DELETE SET NULL`, migration 0016), version ; depuis la migration 0023 : statuts du circuit (`requested`, `investigating`, `reviewing`, `published`, `closed`, anciens statuts encore admis), critères de la file (`request_count`, `reach`, `risk` `CHECK`), `investigator_id` (FK `accounts`, `SET NULL`) |
 | *(vues)* `dossiers`, `dossier_events`, `dossier_claim_groups` | Vues de compatibilité de la migration 0012 (anciens noms de tables et de colonnes) pour le code encore déployé pendant la bascule ; supprimées au contract |
-| `case_events` | Audit immuable : une ligne par transition (de, vers, acteur, motif, données) |
+| `case_events` | Historique immuable : une ligne par transition ou étape de l'instruction (`kind`, migration 0023 ; de, vers, acteur, motif, données) |
 | `events` | Outbox transactionnelle (topic, agrégat, payload, acteur, `xid` de la transaction) |
 | `event_cursors` | Position de chaque consommateur nommé dans l'outbox |
 | `jobs` | File de travaux (file, type, payload, priorité, statut, tentatives, bail, dédoublonnage) |
@@ -241,6 +241,21 @@ Règles : [auth.md](auth.md#connexion), [ops.md](ops.md). La migration supprime 
 
 La maintenance de hangar purge les défis expirés depuis un jour et les sessions mortes
 depuis sept jours.
+
+## Circuit des cases (migration 0023)
+
+Détails : [cases.md](cases.md).
+
+| Table | Rôle |
+|---|---|
+| `case_requests` | Un demandeur distinct par case (clé `(case_id, requester)`) : nombre de demandes de la file |
+| `case_instructions` | Cadrage (une ligne par case) : affirmation neutre, `true_if`, `false_if`, intuition, hypothèses, `research_started_at`, `revisions` |
+| `case_evidence` | Éléments à charge (`refutes`) ou à décharge (`supports`) avec la pesée de la source (`source_rank`, `origin`, `competent`, `stakeholder`, `discriminating`), `ai_assisted`, conflit d'intérêts déclaré, statut `proposed` / `accepted` / `rejected` et décision |
+| `case_note_proposals` | Notes proposées par les contributeurs, même cycle de décision |
+| `case_verdicts` | Versions du verdict : quatre verdicts, contexte et types, note, « ce qui changerait ce verdict », degré de certitude, contrôle d'orientation (`orientation` JSONB), statut `draft` / `submitted` / `published` / `superseded` (un seul ouvert et un seul publié par case, index uniques partiels), correction (`correction_of_id`, `correction_kind`, `correction_reason`), `verdict_id` (verdict du pipeline activé à la publication) |
+| `case_reviews` | Relectures : décision `approve` / `request_changes`, meilleure objection écrite, réponse, six tests vérifiés, pré-mortem |
+
+La migration 0023 ajoute aussi `cases:read` au rôle de base.
 
 ## Index notables
 

@@ -238,6 +238,87 @@ DOS_KIND_NOT_CREATABLE = _define(
     hint="Moderation cases are out of scope for now; only fact_check cases can be opened.",
     deprecated=True,
 )
+DOS_FRAMING_REQUIRED = _define(
+    "TWR-DOS-010",
+    "Case framing must be written first",
+    http_status=409,
+    severity=_INFO,
+    hint="Write the neutral claim, the truth conditions and the starting intuition "
+    "(PUT /v1/cases/{id}/framing) before adding evidence or a verdict.",
+)
+DOS_BAD_FRAMING = _define("TWR-DOS-011", "Invalid case framing", http_status=422, severity=_INFO)
+DOS_REVISION_REASON_REQUIRED = _define(
+    "TWR-DOS-012",
+    "A reason is required to change the framing after research started",
+    http_status=422,
+    severity=_INFO,
+)
+DOS_BAD_EVIDENCE = _define("TWR-DOS-013", "Invalid evidence", http_status=422, severity=_INFO)
+DOS_NOT_INVESTIGATOR = _define(
+    "TWR-DOS-014",
+    "Only the case investigator can do this",
+    http_status=403,
+    severity=_INFO,
+    hint="Take the case first (transition to investigating).",
+)
+DOS_BAD_VERDICT = _define(
+    "TWR-DOS-015",
+    "Verdict breaks the methodology rules",
+    http_status=422,
+    severity=_INFO,
+    hint="See docs/methodologie.md, section 4: four verdicts, context coherence, "
+    "mechanism of a misleading verdict.",
+)
+DOS_ORIENTATION_INCOMPLETE = _define(
+    "TWR-DOS-016",
+    "Orientation check incomplete",
+    http_status=422,
+    severity=_INFO,
+    hint="The six orientation tests must all be checked before review.",
+)
+DOS_INSUFFICIENT_EVIDENCE = _define(
+    "TWR-DOS-017",
+    "Not enough evidence for this verdict",
+    http_status=422,
+    severity=_INFO,
+    hint="A true or false verdict needs one accepted primary source, or two accepted "
+    "independent sources.",
+)
+DOS_REVIEW_BY_DRAFTER = _define(
+    "TWR-DOS-018",
+    "The writer cannot review or validate their own verdict",
+    http_status=403,
+    severity=_INFO,
+)
+DOS_BAD_REVIEW = _define("TWR-DOS-019", "Invalid review", http_status=422, severity=_INFO)
+DOS_REVIEW_REQUIRED = _define(
+    "TWR-DOS-020",
+    "An approving review by another person is required",
+    http_status=409,
+    severity=_INFO,
+)
+DOS_NO_VERDICT = _define(
+    "TWR-DOS-021", "The case has no verdict at this stage", http_status=409, severity=_INFO
+)
+DOS_REASON_REQUIRED = _define(
+    "TWR-DOS-022", "A reason is required for this action", http_status=422, severity=_INFO
+)
+DOS_BAD_QUEUE_CHANGE = _define(
+    "TWR-DOS-023", "Invalid queue change", http_status=422, severity=_INFO
+)
+DOS_CONTRIBUTION_NOT_FOUND = _define(
+    "TWR-DOS-024", "Contribution not found", http_status=404, severity=_INFO
+)
+DOS_CONTRIBUTION_DECIDED = _define(
+    "TWR-DOS-025", "Contribution already decided", http_status=409, severity=_INFO
+)
+DOS_BAD_CORRECTION = _define("TWR-DOS-026", "Invalid correction", http_status=422, severity=_INFO)
+DOS_NO_CONTENT = _define(
+    "TWR-DOS-027",
+    "The case has no content to investigate",
+    http_status=409,
+    severity=_INFO,
+)
 
 # --- EVT: event bus ----------------------------------------------------
 EVT_BAD_CURSOR = _define("TWR-EVT-001", "Invalid event cursor", http_status=422, severity=_INFO)
