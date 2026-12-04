@@ -712,6 +712,8 @@ modifiables.
 
 ## Session 5 de la refonte : discussions des cases (2026-12-04)
 
+> **Remplacée** par « Discussions simplifiées » ci-dessous (messages typés, réponses obligatoires, droit de réponse, versement, signalements et mode lent retirés). Les décisions sur la restriction des comptes et le contract de la session 4 restent valables.
+
 | Décision | Raison |
 |---|---|
 | Types de message en anglais dans l'API : `question`, `refutes` (à charge), `supports` (à décharge), `method_objection`, `correction_request`, `comment` | `refutes`/`supports` reprennent les côtés des éléments d'instruction : le versement au case est direct |
@@ -746,3 +748,16 @@ modifiables.
 | Garde-fous : texte tiers balisé `{"untrusted": …}`, verdict de Seat 12A seulement dans `seat12a_verdict`, consignes du serveur qui le rappellent ; contribution toujours marquée « préparée avec une IA » et rattachée à la personne | Injection de prompt ; ne pas attribuer à Seat 12A une conclusion du modèle |
 | Banc d'essai `tower mcp bench` : boucle d'outils neutre vis-à-vis du fournisseur (une étape JSON : appeler un outil ou conclure), outils exécutés par le même code que `/mcp` ; notes : justesse, validité des citations (vérifiées par `check_citation` dans les deux bras), part de sources primaires ; modèle factice déterministe avec `TOWER_LLM_FAKE=1` | Les adaptateurs de modèles n'exposent que des sorties structurées ; la mesure réelle demande des clés |
 
+
+## Discussions simplifiées (2026-12-04, demande de Jules)
+
+| Décision | Raison |
+|---|---|
+| Discussions réduites à : messages simples, réponses, réactions, gestion des messages (`discussions:moderate`), fermeture de la discussion d'un case (`discussions:moderate`) ; retirés : types de message, réponse obligatoire de l'équipe, droit de réponse, versement au case, signalements, mode lent, notifications Discord | Demande de Jules : « beaucoup trop compliqué » |
+| Retrait en expand/contract : la migration 0025 ajoute réactions et mentions et donne une valeur par défaut à `kind` ; les colonnes et la table retirées restent jusqu'à une migration contract, après déploiement | On ignore si la 0024 est déjà en production ; jamais de suppression en une étape |
+| Codes `TWR-DSC-004`, `006` à `010` dépréciés, nouveaux `013` (réaction invalide) et `014` (trop de réactions) | Un code n'est jamais réutilisé |
+| Texte en Markdown stocké tel quel, rendu et assaini par le client | Le serveur ne produit pas de HTML |
+| Mentions `<@id_compte>` et `<#id_court>`, enregistrées seulement si elles existent (20 de chaque au plus) | Syntaxe sans ambiguïté avec le Markdown ; base des futures notifications |
+| Réactions : un emoji ou un `:code:`, une par personne et par emoji, 20 emojis différents par message ; aucun effet sur l'ordre du fil ni sur un verdict | Les réactions ne doivent pas devenir un vote |
+| Fermeture : jusqu'à réouverture ou jusqu'à une date (un an au plus), motif facultatif ; les modérateurs écrivent toujours | Plus simple que la fermeture temporaire obligatoire |
+| Pas de modification ni de suppression par l'auteur | Non demandé ; à ajouter si le site en a besoin |

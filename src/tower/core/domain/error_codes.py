@@ -329,7 +329,7 @@ DSC_NOT_FOUND = _define(
 )
 DSC_THREAD_CLOSED = _define(
     "TWR-DSC-003",
-    "The discussion is closed (correction requests stay open)",
+    "The discussion of this case is closed",
     http_status=409,
     severity=_INFO,
 )
@@ -340,6 +340,7 @@ DSC_SLOW_MODE = _define(
     severity=_INFO,
     retryable=True,
     hint="The context gives the seconds to wait (retry_after_s).",
+    deprecated=True,
 )
 DSC_BAD_PARENT = _define(
     "TWR-DSC-005",
@@ -352,24 +353,35 @@ DSC_NOT_RESPONDABLE = _define(
     "Only method objections and correction requests receive a team response",
     http_status=409,
     severity=_INFO,
+    deprecated=True,
 )
 DSC_OWN_MESSAGE = _define(
     "TWR-DSC-007",
     "You cannot respond to, transfer or report your own message this way",
     http_status=403,
     severity=_INFO,
+    deprecated=True,
 )
 DSC_NOT_TRANSFERABLE = _define(
     "TWR-DSC-008",
     "Only a sourced, visible element for or against the claim can be transferred",
     http_status=409,
     severity=_INFO,
+    deprecated=True,
 )
 DSC_ALREADY_REPORTED = _define(
-    "TWR-DSC-009", "You already reported this message", http_status=409, severity=_INFO
+    "TWR-DSC-009",
+    "You already reported this message",
+    http_status=409,
+    severity=_INFO,
+    deprecated=True,
 )
 DSC_REPORT_NOT_FOUND = _define(
-    "TWR-DSC-010", "Discussion report not found or already handled", http_status=404, severity=_INFO
+    "TWR-DSC-010",
+    "Discussion report not found or already handled",
+    http_status=404,
+    severity=_INFO,
+    deprecated=True,
 )
 DSC_BAD_SETTINGS = _define(
     "TWR-DSC-011", "Invalid discussion settings", http_status=422, severity=_INFO
@@ -379,6 +391,15 @@ DSC_ACCOUNT_REQUIRED = _define(
     "Signing in is required to write in a discussion",
     http_status=401,
     severity=_INFO,
+)
+DSC_BAD_REACTION = _define(
+    "TWR-DSC-013",
+    "Invalid reaction (one emoji or a :shortcode:)",
+    http_status=422,
+    severity=_INFO,
+)
+DSC_TOO_MANY_REACTIONS = _define(
+    "TWR-DSC-014", "Too many distinct reactions on this message", http_status=409, severity=_INFO
 )
 
 # --- EVT: event bus ----------------------------------------------------

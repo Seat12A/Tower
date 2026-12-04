@@ -332,9 +332,4 @@ MESSAGES: dict[str, str] = {
     "error.TWR-AUTH-006": (
         "This action needs a secure session on the Seat 12A website (critical permission). ({code})"
     ),
-    "notify.title.discussion.message_posted": "Discussion: response expected",
-    "notify.title.discussion.message_reported": "Discussion: message reported",
-    "notify.label.kind": "Kind",
-    "notify.label.excerpt": "Excerpt",
-    "notify.label.reason": "Reason",
 }

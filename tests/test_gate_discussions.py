@@ -10,7 +10,6 @@ import pytest
 
 from tower.core.db.database import Database
 
-from .test_case_instruction import frame as frame_case
 from .test_case_instruction import make_case
 from .test_gate_factcheck import EDITOR, REVIEWER, AddStaff, bot, h
 
@@ -18,8 +17,7 @@ __all__ = ["bot"]
 
 AUTHOR = 2001
 OTHER = 2002
-OBJECTION = {"kind": "method_objection", "body": "The base year is cherry-picked", "lang": "en"}
-COMMENT = {"kind": "comment", "body": "Interesting", "lang": "en"}
+COMMENT = {"body": "**Interesting**", "lang": "en"}
 
 
 async def post(
@@ -52,15 +50,16 @@ async def test_post_read_and_reply_attaches_to_the_root(
 ) -> None:
     case = await make_case(db, status="published")
     r = await post(client, people, case, AUTHOR, COMMENT)
-    assert r.status_code == 201
+    assert r.status_code == 201, r.text
     root = r.json()
-    assert root["kind"] == "comment" and root["response"] is None and root["team"] is False
     first = await post(client, people, case, OTHER, {**COMMENT, "parent_id": root["id"]})
     second = await post(client, people, case, AUTHOR, {**COMMENT, "parent_id": first.json()["id"]})
-    assert second.status_code == 201
+    assert second.status_code == 201 and second.json()["parent_id"] is not None
     body = await thread(client, case)  # anonymous read of a published case
     assert [m["parent_id"] for m in body["messages"]] == [None, root["id"], root["id"]]
-    assert body["summary"] == {"pending": 0, "handled": 0}
+    assert body["messages"][0]["body"] == "**Interesting**" and body["closed"] is False
+    typed = await post(client, people, case, AUTHOR, {**COMMENT, "kind": "question"})
+    assert typed.status_code == 422  # no more typed messages
 
 
 async def test_unpublished_thread_is_for_the_team_and_anonymous_cannot_post(
@@ -74,122 +73,65 @@ async def test_unpublished_thread_is_for_the_team_and_anonymous_cannot_post(
     assert len((await thread(client, case, people, REVIEWER))["messages"]) == 1
 
 
-async def test_objection_is_pending_until_the_team_responds(
-    client: httpx.AsyncClient, people: str, db: Database
-) -> None:
+async def test_reactions(client: httpx.AsyncClient, people: str, db: Database) -> None:
     case = await make_case(db, status="published")
-    objection = (await post(client, people, case, AUTHOR, OBJECTION)).json()
-    assert objection["response"] == "pending"
-    assert (await thread(client, case))["summary"] == {"pending": 1, "handled": 0}
-    url = f"/v1/discussion/messages/{objection['id']}/response"
-    answer = {"decision": "rejected", "text": "The base year follows the INSEE series."}
-    assert (await client.post(url, json=answer, headers=h(people, OTHER))).status_code == 403
-    r = await client.post(url, json=answer, headers=h(people, REVIEWER))
-    assert r.status_code == 200 and r.json()["response"] == "rejected"
-    assert (await thread(client, case))["summary"] == {"pending": 0, "handled": 1}
+    mid = (await post(client, people, case, AUTHOR, COMMENT)).json()["id"]
+    url = f"/v1/discussion/messages/{mid}/reactions"
+    r = await client.put(f"{url}/%F0%9F%91%8D", headers=h(people, OTHER))
+    assert r.status_code == 200 and r.json() == [{"emoji": "\U0001f44d", "count": 1, "mine": True}]
+    await client.put(f"{url}/%F0%9F%91%8D", headers=h(people, OTHER))  # idempotent
+    await client.put(f"{url}/%F0%9F%91%8D", headers=h(people, AUTHOR))
+    await client.put(f"{url}/:eyes:", headers=h(people, AUTHOR))
+    body = await thread(client, case, people, OTHER)
+    assert body["messages"][0]["reactions"] == [
+        {"emoji": "\U0001f44d", "count": 2, "mine": True},
+        {"emoji": ":eyes:", "count": 1, "mine": False},
+    ]
+    bad = await client.put(f"{url}/hello", headers=h(people, AUTHOR))
+    assert bad.status_code == 422 and bad.json()["error"]["code"] == "TWR-DSC-013"
+    assert (await client.put(f"{url}/:eyes:")).status_code in (401, 403)
+    r = await client.delete(f"{url}/%F0%9F%91%8D", headers=h(people, OTHER))
+    assert r.status_code == 200 and r.json()[0] == {
+        "emoji": "\U0001f44d",
+        "count": 1,
+        "mine": False,
+    }
 
 
 async def test_hide_and_restore_by_a_moderator(
     client: httpx.AsyncClient, people: str, db: Database
 ) -> None:
     case = await make_case(db, status="published")
-    message = (await post(client, people, case, AUTHOR, COMMENT)).json()
-    url = f"/v1/discussion/messages/{message['id']}"
-    assert (
-        await client.post(f"{url}/hide", json={"reason": "Off topic"}, headers=h(people, REVIEWER))
-    ).status_code == 403  # reviewers do not moderate
-    r = await client.post(f"{url}/hide", json={"reason": "Off topic"}, headers=h(people, EDITOR))
+    mid = (await post(client, people, case, AUTHOR, COMMENT)).json()["id"]
+    url = f"/v1/discussion/messages/{mid}"
+    denied = await client.post(f"{url}/hide", json={"reason": "x"}, headers=h(people, OTHER))
+    assert denied.status_code == 403
+    r = await client.post(f"{url}/hide", json={"reason": "Attack"}, headers=h(people, EDITOR))
     assert r.status_code == 200 and r.json()["status"] == "hidden"
-    public = (await thread(client, case))["messages"][0]
-    assert public["body"] is None and public["moderation_reason"] == "Off topic"
-    moderator = (await thread(client, case, people, EDITOR))["messages"][0]
-    assert moderator["body"] == COMMENT["body"]
-    r = await client.post(f"{url}/restore", json={}, headers=h(people, EDITOR))
+    seen = (await thread(client, case, people, OTHER))["messages"][0]
+    assert seen["body"] is None and seen["moderation_reason"] == "Attack"
+    assert (await thread(client, case, people, EDITOR))["messages"][0]["body"] == "**Interesting**"
+    r = await client.post(f"{url}/restore", headers=h(people, EDITOR))
     assert r.status_code == 200 and r.json()["status"] == "visible"
 
 
-async def test_closed_thread_accepts_only_correction_requests(
-    client: httpx.AsyncClient, people: str, db: Database
-) -> None:
+async def test_closed_discussion(client: httpx.AsyncClient, people: str, db: Database) -> None:
     case = await make_case(db, status="published")
-    until = (datetime.now(UTC) + timedelta(days=2)).isoformat()
-    settings = {"closed": True, "closed_until": until, "reason": "Brigading"}
-    url = f"/v1/cases/{case}/discussion/settings"
-    assert (await client.put(url, json=settings, headers=h(people, AUTHOR))).status_code == 403
-    r = await client.put(url, json=settings, headers=h(people, EDITOR))
-    assert r.status_code == 200 and r.json()["closed"] is True
-    r = await post(client, people, case, AUTHOR, COMMENT)
-    assert r.status_code == 409 and r.json()["error"]["code"] == "TWR-DSC-003"
-    r = await post(client, people, case, AUTHOR, {**OBJECTION, "kind": "correction_request"})
-    assert r.status_code == 201
-    view = await thread(client, case)
-    assert view["closed"] is True and view["reason"] == "Brigading"
-
-
-async def test_slow_mode_returns_429(client: httpx.AsyncClient, people: str, db: Database) -> None:
-    case = await make_case(db, status="published")
-    r = await client.put(
-        f"/v1/cases/{case}/discussion/settings",
-        json={"slow_mode_s": 600},
-        headers=h(people, EDITOR),
-    )
-    assert r.status_code == 200 and r.json()["slow_mode_s"] == 600
+    url = f"/v1/cases/{case}/discussion/closure"
+    denied = await client.put(url, json={"closed": True}, headers=h(people, OTHER))
+    assert denied.status_code == 403
+    r = await client.put(url, json={"closed": True, "reason": "Flooded"}, headers=h(people, EDITOR))
+    assert r.status_code == 200 and r.json() == {"closed": True, "until": None, "reason": "Flooded"}
+    refused = await post(client, people, case, AUTHOR, COMMENT)
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "TWR-DSC-003"
+    assert (await post(client, people, case, EDITOR, COMMENT)).status_code == 201
+    assert (await thread(client, case))["closed"] is True
+    late = (datetime.now(UTC) + timedelta(days=400)).isoformat()
+    bad = await client.put(url, json={"closed": True, "until": late}, headers=h(people, EDITOR))
+    assert bad.status_code == 422
+    r = await client.put(url, json={"closed": False}, headers=h(people, EDITOR))
+    assert r.json()["closed"] is False
     assert (await post(client, people, case, AUTHOR, COMMENT)).status_code == 201
-    r = await post(client, people, case, AUTHOR, COMMENT)
-    assert r.status_code == 429 and r.json()["error"]["code"] == "TWR-DSC-004"
-    assert r.json()["error"]["details"]["retry_after_s"] > 0
-    assert (await post(client, people, case, OTHER, COMMENT)).status_code == 201
-
-
-async def test_report_list_and_uphold_hides_the_message(
-    client: httpx.AsyncClient, people: str, db: Database
-) -> None:
-    case = await make_case(db, status="published")
-    message = (await post(client, people, case, AUTHOR, COMMENT)).json()
-    url = f"/v1/discussion/messages/{message['id']}/reports"
-    body = {"reason": "spam", "note": "ads"}
-    assert (await client.post(url, json=body, headers=h(people, AUTHOR))).status_code == 403
-    r = await client.post(url, json=body, headers=h(people, OTHER))
-    assert r.status_code == 201
-    report_id = r.json()["id"]
-    again = await client.post(url, json=body, headers=h(people, OTHER))
-    assert again.status_code == 409 and again.json()["error"]["code"] == "TWR-DSC-009"
-    assert (await client.get("/v1/discussion/reports", headers=h(people, OTHER))).status_code == 403
-    listing = await client.get("/v1/discussion/reports", headers=h(people, EDITOR))
-    assert [i["id"] for i in listing.json()["items"]] == [report_id]
-    assert listing.json()["items"][0]["reports"] == 1
-    r = await client.post(
-        f"/v1/discussion/reports/{report_id}",
-        json={"decision": "upheld"},
-        headers=h(people, EDITOR),
-    )
-    assert r.status_code == 200 and r.json() == {"closed": 1}
-    assert (await thread(client, case))["messages"][0]["status"] == "hidden"
-    empty = await client.get("/v1/discussion/reports", headers=h(people, EDITOR))
-    assert empty.json()["items"] == []
-
-
-async def test_transfer_of_a_sourced_message_creates_evidence(
-    client: httpx.AsyncClient, people: str, db: Database
-) -> None:
-    case = await make_case(db)
-    await frame_case(db, case)
-    refutes = {
-        "kind": "refutes",
-        "body": "The official series says otherwise",
-        "lang": "en",
-        "source_url": "https://insee.example/series",
-    }
-    message = (await post(client, people, case, REVIEWER, refutes)).json()
-    url = f"/v1/discussion/messages/{message['id']}/transfer"
-    r = await client.post(url, json={"source_rank": "primary"}, headers=h(people, REVIEWER))
-    assert r.status_code == 201, r.text
-    assert r.json()["evidence_id"] and r.json()["status"]
-    again = await client.post(url, json={"source_rank": "primary"}, headers=h(people, REVIEWER))
-    assert again.status_code == 409 and again.json()["error"]["code"] == "TWR-DSC-008"
-    assert (await thread(client, case, people, REVIEWER))["messages"][0]["evidence_id"] == (
-        r.json()["evidence_id"]
-    )
 
 
 async def test_restricted_account_can_read_but_not_post(

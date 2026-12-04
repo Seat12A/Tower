@@ -148,22 +148,19 @@ Case inconnu ou non publié (public) → `404` `TWR-DOS-001`.
 
 ## Discussions
 
-Fil de discussion de chaque case (règles : [discussions.md](discussions.md)). Corps en `extra="forbid"`, identifiants en chaînes. Lecture publique pour un case publié ; l'équipe lit aussi les cases en cours. Un compte restreint ne peut plus écrire mais lit toujours.
+Fil de discussion de chaque case (règles : [discussions.md](discussions.md)). Corps en `extra="forbid"`, identifiants en chaînes. Lecture publique pour un case publié ; l'équipe lit aussi les cases en cours. Un compte restreint ne peut plus écrire ni réagir, mais lit toujours.
 
 | Méthode | Chemin | Permission | Description |
 |---|---|---|---|
-| GET | `/v1/cases/{case_id}/discussion` | `discussions:read` (public si publié) | Fil chronologique `{case, slow_mode_s, closed, closed_until, reason, summary: {pending, handled}, messages}` ; filtres `kind`, `after` (curseur), `limit` (≤ 200). Un message masqué a `body: null` (visible des modérateurs) |
-| POST | `/v1/cases/{case_id}/discussion/messages` | `discussions:post` (quota `discussions.post`) | `{kind, body, lang, source_url?, parent_id?, ai_assisted?}` → `201 {id, kind, created_at, response, post_author, team}`. `kind` : `question`, `refutes`, `supports`, `method_objection`, `correction_request`, `comment`. Une réponse à une réponse s'attache au message racine |
+| GET | `/v1/cases/{case_id}/discussion` | `discussions:read` (public si publié) | Fil chronologique `{case, closed, closed_until, reason, messages}` ; `after` (curseur : id d'un message), `limit` (≤ 200). Message : `{id, parent_id, body (Markdown), lang, ai_assisted, author_id, author_name, mentions, case_mentions, status, moderation_reason, reactions: [{emoji, count, mine}], created_at}`. Un message masqué a `body: null`, sans mentions ni réactions (les modérateurs voient le texte) |
+| POST | `/v1/cases/{case_id}/discussion/messages` | `discussions:post` (quota `discussions.post`) | `{body, lang, parent_id?, ai_assisted?}` → `201 {id, parent_id, mentions, case_mentions, created_at}`. Mentions `<@id_compte>` et `<#id_court>` ; une réponse à une réponse s'attache au message de départ |
+| PUT | `/v1/discussion/messages/{id}/reactions/{emoji}` | `discussions:post` | Ajoute une réaction (emoji encodé dans l'URL, ou `:code:`), idempotent → réactions du message |
+| DELETE | `/v1/discussion/messages/{id}/reactions/{emoji}` | compte connecté | Retire sa réaction, idempotent → réactions du message |
 | POST | `/v1/discussion/messages/{id}/hide` | `discussions:moderate` | `{reason}` : masque le message avec un motif public |
-| POST | `/v1/discussion/messages/{id}/restore` | `discussions:moderate` | `{}` : rend le message visible |
-| POST | `/v1/discussion/messages/{id}/response` | `cases:respond` | `{decision: accepted\|rejected, text}` : réponse motivée à une objection de méthode ou une demande de correction |
-| POST | `/v1/discussion/messages/{id}/transfer` | auteur du message, ou `cases:review` | `{source_rank, summary?, quote?}` → `201 {evidence_id, status}` : verse un élément sourcé `refutes`/`supports` au case comme élément de preuve (accepté d'emblée pour l'enquêteur, proposé sinon) |
-| POST | `/v1/discussion/messages/{id}/reports` | `discussions:read` (compte connecté) | `{reason: attack\|off_topic\|spam\|camp_call\|other, note?}` → `201 {id}` ; un signalement par personne et par message |
-| GET | `/v1/discussion/reports` | `discussions:moderate` | Signalements (`status=open` par défaut, `limit`), du plus ancien au plus récent, avec `reports` (nombre de signalements ouverts du message) |
-| POST | `/v1/discussion/reports/{id}` | `discussions:moderate` | `{decision: upheld\|dismissed, reason?}` → `{closed: n}` : retenir masque le message ; la décision vaut pour tous les signalements ouverts du message |
-| PUT | `/v1/cases/{case_id}/discussion/settings` | `discussions:moderate` | `{slow_mode_s?, closed?, closed_until?, reason?}` : mode lent (≤ 3600 s) et fermeture temporaire (motif et fin obligatoires, 30 jours au plus) ; les demandes de correction restent ouvertes |
+| POST | `/v1/discussion/messages/{id}/restore` | `discussions:moderate` | Rend le message visible |
+| PUT | `/v1/cases/{case_id}/discussion/closure` | `discussions:moderate` | `{closed, until?, reason?}` → `{closed, until, reason}` : ferme la discussion (jusqu'à réouverture, ou jusqu'à `until`, un an au plus) ou la rouvre ; les modérateurs écrivent toujours |
 
-Erreurs : `TWR-DSC-001` (message invalide, 422), `002` (introuvable, 404), `003` (fil fermé, 409), `004` (mode lent, 429, `details.retry_after_s`, sans en-tête `Retry-After`), `005` (parent invalide, 422), `006` (non répondable, 409), `007` (son propre message, 403), `008` (non versable, 409), `009` (déjà signalé, 409), `010` (signalement introuvable, 404), `011` (réglages invalides, 422), `012` (connexion requise, 401) ; `TWR-DOS-001` si le case est inconnu ou non visible. Voir [errors.md](errors.md).
+Erreurs : `TWR-DSC-001` (message invalide, 422), `002` (introuvable, 404), `003` (discussion fermée, 409), `005` (parent invalide, 422), `011` (fermeture invalide, 422), `012` (connexion requise, 401), `013` (réaction invalide, 422), `014` (trop de réactions différentes, 409) ; `TWR-DOS-001` si le case est inconnu ou non visible. Codes `004`, `006` à `010` dépréciés. Voir [errors.md](errors.md).
 
 ## Événements (SSE)
 

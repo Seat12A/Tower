@@ -257,15 +257,20 @@ Détails : [cases.md](cases.md).
 
 La migration 0023 ajoute aussi `cases:read` au rôle de base.
 
-## Discussions des cases (migration 0024)
+## Discussions des cases (migrations 0024 et 0025)
 
 Détails : [discussions.md](discussions.md).
 
 | Table | Rôle |
 |---|---|
-| `case_discussions` | Réglages d'un fil (une ligne seulement si un modérateur les a changés) : `slow_mode_s` (0 à 3600), fermeture temporaire `closed_at` / `closed_until`, `reason` |
-| `discussion_messages` | Messages typés (`kind` : `question`, `refutes`, `supports`, `method_objection`, `correction_request`, `comment`), `parent_id` (un niveau de fil), `lang`, `source_url`, `ai_assisted`, auteur (`author_account_id`, `author_label`), marques `post_author` (droit de réponse) et `team`, modération (`status` `visible` / `hidden`, motif), réponse de l'équipe (`response` `pending` / `accepted` / `rejected`, texte, auteur, date), `evidence_id` après versement au case |
-| `discussion_reports` | Signalements (un par message et par compte) : `reason` (`attack`, `off_topic`, `spam`, `camp_call`, `other`), note, `status` `open` / `upheld` / `dismissed` |
+| `case_discussions` | Fermeture d'un fil (une ligne seulement si un modérateur l'a fermé) : `closed_at`, `closed_until` (fin éventuelle), `reason` |
+| `discussion_messages` | Messages en Markdown : `parent_id` (un niveau de fil), `lang`, `ai_assisted`, auteur (`author_account_id`, `author_label`), mentions existantes (`mention_account_ids`, `case_mentions`), modération (`status` `visible` / `hidden`, motif, auteur, date) |
+| `discussion_reactions` | Réactions : une ligne par message, compte et emoji (clé primaire composée) |
+
+**Déprécié** (plus lu ni écrit, supprimé par une migration contract après déploiement de
+la 0025) : `case_discussions.slow_mode_s` ; dans `discussion_messages`, `kind` (valeur par
+défaut `comment`), `source_url`, `post_author`, `team`, `response`, `response_text`,
+`responded_by`, `responded_at`, `evidence_id` ; la table `discussion_reports`.
 
 La migration 0024 ajoute aussi `accounts.restricted_until` (fin d'une restriction
 d'écriture) et **resserre** `ck_cases_status` sur les cinq statuts du circuit (contract

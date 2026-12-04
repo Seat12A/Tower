@@ -354,9 +354,4 @@ MESSAGES: dict[str, str] = {
     "notify.label.user_agent": "Appareil",
     "notify.label.ip": "IP",
     "notify.label.at": "Le",
-    "notify.title.discussion.message_posted": "Discussion : réponse attendue",
-    "notify.title.discussion.message_reported": "Discussion : message signalé",
-    "notify.label.kind": "Type",
-    "notify.label.excerpt": "Extrait",
-    "notify.label.reason": "Motif",
 }

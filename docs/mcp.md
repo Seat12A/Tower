@@ -52,8 +52,8 @@ avec son code, une panne est capturée (`TWR-MCP-004`).
 | `atlas_lookup` | — | Atlas **local** : actualités (`news_index`), droit (miroir LEGI), statistiques (faits de référence validés) ; aucun appel payant |
 | `registry_lookup` | `registry:read` | Registre des sources : rang, nature |
 | `check_citation` | — | Contrôle d'une citation (ci-dessous) |
-| `read_discussion` | `discussions:read` | Fil de discussion d'un case, compteurs en attente / traités |
-| `post_discussion_message` | `discussions:post` | Message typé dans le fil, marqué préparé avec une IA |
+| `read_discussion` | `discussions:read` | Fil de discussion d'un case (messages, réponses, réactions) |
+| `post_discussion_message` | `discussions:post` | Message (Markdown) ou réponse dans le fil, marqué préparé avec une IA |
 | `request_factcheck` | `factcheck:ai_request` | Demande de fact-check d'un post |
 | `submit_contribution` | `cases:contribute` | Élément (à charge / à décharge) ou proposition de note, toujours `ai_assisted`, jamais un verdict |
 

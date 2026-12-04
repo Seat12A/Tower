@@ -16,7 +16,7 @@ modération.
 | [plan-refonte.md](plan-refonte.md) | Plan d'implémentation de la refonte en six sessions (proposition) |
 | [methodologie.md](methodologie.md) | Méthodologie du fact-check (proposition) : principes, étapes, échelle des verdicts, règles des notes, contrôle d'orientation, sélection, participation, corrections, études |
 | [cases.md](cases.md) | Cycle de vie des cases, permissions, publication |
-| [discussions.md](discussions.md) | Discussions des cases : messages typés, réponses obligatoires, droit de réponse, modération |
+| [discussions.md](discussions.md) | Discussions des cases : messages Markdown, réponses, mentions, réactions, modération, fermeture |
 | [events.md](events.md) | Bus d'événements (outbox, LISTEN/NOTIFY, consommateurs, SSE) |
 | [jobs.md](jobs.md) | File de travaux, worker hangar, relances, bail, maintenance |
 | [services.md](services.md) | Écrire et brancher un service (fact-check, modération…) |

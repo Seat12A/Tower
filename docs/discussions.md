@@ -1,88 +1,75 @@
 # Discussions des cases
 
-Un fil de discussion par case, pour débattre de l'affirmation et des preuves. Principe
-([strategie.md](strategie.md), section 6) : **la discussion alimente l'instruction, elle
-ne la remplace pas**. Le verdict ne change que par des preuves versées au case et des
-objections auxquelles l'équipe a répondu, jamais par le volume ou la tonalité des
-messages. Ni vote ni score : ordre chronologique, filtre par type.
+Un fil de discussion par case, volontairement simple (décision de Jules du 2026-12-04) :
+des messages, des réponses, des réactions, une modération et la possibilité de fermer la
+discussion. La discussion ne change jamais un verdict : seules les preuves ajoutées au
+case le font.
 
 Code : `core/domain/discussions.py` (règles pures), `core/models/discussions.py`,
 `core/usecases/discussions.py`, `gate/routes/discussions.py`. Tables :
-[database.md](database.md#discussions-des-cases-migration-0024). Endpoints :
-[api.md](api.md). Événements : [events.md](events.md) (`discussion.*`).
+[database.md](database.md#discussions-des-cases-migrations-0024-et-0025). Endpoints :
+[api.md](api.md#discussions). Événements : [events.md](events.md) (`discussion.*`). Outils
+MCP : [mcp.md](mcp.md).
+
+## Ce qu'on peut faire
+
+| Action | Permission |
+|---|---|
+| Lire le fil | `discussions:read` et la visibilité du case (`cases:read`, ou `cases:read_public` pour un case publié) |
+| Envoyer un message, répondre à un message | `discussions:post` (compte connecté, quota `discussions.post`) |
+| Réagir à un message (et retirer sa réaction) | `discussions:post` (compte connecté) |
+| Gérer les messages : masquer avec un motif public, rétablir | `discussions:moderate` |
+| Fermer ou rouvrir la discussion d'un case | `discussions:moderate` |
 
 ## Messages
 
-| Type (`kind`) | Sens | Réponse de l'équipe |
+- **Texte en Markdown** (4 000 caractères au plus), stocké tel quel : le rendu est fait
+  par le site (et l'extension). Le serveur ne produit pas de HTML ; le client doit
+  assainir le rendu (pas de HTML brut, liens sûrs).
+- `lang` obligatoire (code à deux lettres : tout contenu porte sa langue).
+- `ai_assisted` : « préparé avec une IA » (toujours vrai pour un message envoyé par le
+  MCP).
+- **Réponses** : `parent_id` ; un seul niveau de fil (une réponse à une réponse est
+  rattachée au message de départ). On ne répond pas à un message masqué.
+- Pas de modification ni de suppression par l'auteur pour l'instant.
+
+## Mentions
+
+Syntaxe dans le texte (inspirée de Discord, sans ambiguïté avec le Markdown) :
+
+| Mention | Syntaxe | Exemple |
 |---|---|---|
-| `question` | Question | — |
-| `refutes` | Élément à charge (contre l'affirmation) | — (peut être versé au case) |
-| `supports` | Élément à décharge (pour l'affirmation) | — (peut être versé au case) |
-| `method_objection` | Objection de méthode | **obligatoire** |
-| `correction_request` | Demande de correction | **obligatoire** |
-| `comment` | Commentaire | — |
+| Une personne | `<@id_du_compte>` | `<@42>` |
+| Un case | `<#id_court>` (6 à 8 caractères hexadécimaux) | `<#a1b2c3d4>` |
 
-- Champs : `body` (4 000 caractères au plus), `lang` (code à deux lettres : tout contenu
-  porte sa langue), `source_url` facultatif (`http(s)`), `ai_assisted` (« préparé avec une
-  IA »), `parent_id` pour répondre.
-- **Un niveau de fil** : une réponse à une réponse est rattachée au message de départ.
-  On ne répond pas à un message masqué.
-- **Lecture** : `discussions:read` et la visibilité du case (`cases:read`, ou
-  `cases:read_public` pour un case publié). Un message masqué garde sa place, son type et
-  son motif, sans texte ni lien (les modérateurs voient tout).
-- **Écriture** : connexion obligatoire (un compte ; un service seul ne peut pas écrire,
-  `TWR-DSC-012`), `discussions:post`, quota `discussions.post` (50 par jour par défaut,
-  [quotas.md](quotas.md)).
-- **Marques** calculées à l'écriture : `team` (l'auteur détient `cases:respond`) et
-  `post_author`.
+Le site insère cette syntaxe (par exemple via une saisie semi-automatique après `@` ou
+`#`) et l'affiche comme un lien vers le profil ou le case. À l'envoi, le serveur garde
+dans `mentions` et `case_mentions` les comptes (non bannis) et les cases **qui
+existent**, sans doublon, 20 de chaque au plus ; le texte reste tel qu'écrit.
+L'événement `discussion.message_posted` porte ces listes, pour de futures notifications.
+La visibilité d'un case mentionné est contrôlée quand le site le lit.
 
-## Droit de réponse
+## Réactions
 
-Un message est marqué `post_author` quand son auteur a lié (par OAuth, donc vérifié) le
-compte X qui a écrit le post du case. Le site le met en évidence à côté du verdict, pas
-dedans.
+- Un emoji (un seul pictogramme, avec modificateurs ou séquence ZWJ, 16 points de code au
+  plus) ou un code `:nom:` (`[a-z0-9_+-]`, 30 caractères au plus). Ni lettres ni texte.
+- Une réaction par personne et par emoji (ajout et retrait idempotents) ; 20 emojis
+  différents au plus par message (`TWR-DSC-014`).
+- Le fil renvoie pour chaque message `reactions: [{emoji, count, mine}]`, dans l'ordre de
+  première apparition. Les réactions ne changent ni l'ordre du fil (toujours
+  chronologique) ni un verdict.
+- Pas de réaction sur un message masqué ; ses réactions ne sont pas affichées.
 
-## Réponse obligatoire
+## Modération
 
-Chaque objection de méthode et chaque demande de correction naît `pending`. Un membre de
-l'équipe (`cases:respond`) répond `accepted` (le case est corrigé, par le circuit des
-corrections de [cases.md](cases.md)) ou `rejected`, avec un **texte motivé obligatoire**.
-On ne répond pas à son propre message (`TWR-DSC-007`). Une réponse peut être révisée
-(`revision` dans l'événement, journal des actions). Le fil affiche le compteur
-« en attente / traitées » (`pending`, `handled`).
-
-## Versement au case
-
-Un élément `refutes` ou `supports` **sourcé** et visible peut être versé au case comme
-élément d'instruction (`case_evidence`), une seule fois, par son auteur ou par un
-vérificateur (`cases:review`). Il suit alors la méthode : accepté d'emblée s'il est versé
-par l'enquêteur du case, sinon proposé (`cases:contribute`, quota
-`contributions.submit`) ; la personne qui verse indique le rang de la source. Le case doit
-être demandé ou en instruction.
-
-## Modération et contre-pression
-
-- **Masquer / rétablir** un message (`discussions:moderate`), avec un motif public.
-- **Signalements** : toute personne connectée qui lit le fil peut signaler un message
-  (une fois ; jamais le sien), avec un motif (`attack`, `off_topic`, `spam`, `camp_call`,
-  `other`). Un modérateur maintient (le message est masqué, motif « report: … » par
-  défaut) ou écarte ; tous les signalements ouverts du message reçoivent la même décision.
-  Rien sur le signaleur dans les événements.
-- **Mode lent** (`slow_mode_s`, 0 à 3 600 s) : un message par compte et par intervalle sur
-  le fil (`TWR-DSC-004`, `429`, contexte `retry_after_s`). Modérateurs et équipe non
-  ralentis.
-- **Fermeture temporaire** : motif et date de fin obligatoires (30 jours au plus,
-  renouvelable). Un fil fermé n'accepte plus que les **demandes de correction**
-  (`TWR-DSC-003` sinon) ; les modérateurs peuvent toujours écrire.
-- **Restriction d'un compte** (`users:restrict`) : voir [auth.md](auth.md) ; elle retire
-  l'écriture (discussions, contributions, demandes) jusqu'à sa date de fin.
-
-## Notifications
-
-Les objections de méthode, les demandes de correction et les signalements sont notifiés à
-l'équipe sur Discord (canal des cases, [intercom.md](intercom.md)). Le forum Discord des
-cases reste l'espace interne : aucun message n'y est recopié.
+- **Masquer / rétablir** un message, avec un motif public. Un message masqué garde sa
+  place et son motif, sans texte, mentions ni réactions (les modérateurs voient le texte).
+- **Fermer la discussion** d'un case : jusqu'à réouverture, ou jusqu'à une date (un an au
+  plus), motif facultatif. Seuls les modérateurs écrivent alors (`TWR-DSC-003` pour les
+  autres). Lecture inchangée.
+- **Restreindre un compte** (`users:restrict`, [auth.md](auth.md)) : retire l'écriture
+  (messages, réactions, contributions, demandes) jusqu'à la date de fin.
 
 ## Erreurs
 
-`TWR-DSC-001` à `TWR-DSC-012` : [errors.md](errors.md).
+`TWR-DSC-001` à `TWR-DSC-014` : [errors.md](errors.md) (`004`, `006` à `010` dépréciés).

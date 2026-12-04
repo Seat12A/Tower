@@ -11,7 +11,7 @@ from datetime import date
 from typing import Any
 
 from tower.core.domain import error_codes as ec
-from tower.core.domain.discussions import MAX_BODY, MAX_URL, MessageKind
+from tower.core.domain.discussions import MAX_BODY
 from tower.core.domain.errors import InvalidInput
 from tower.core.domain.methodology import TEXT_MAX, EvidenceSide, SourceRank
 from tower.core.domain.security import Permission
@@ -29,16 +29,13 @@ async def _post_discussion_message(ctx: ToolContext, args: dict[str, Any]) -> di
             s,
             ctx.actor,
             args["case_id"],
-            kind=args["kind"],
             body=args["body"],
             lang=args["lang"],
-            source_url=args.get("source_url"),
             parent_id=args.get("parent_id"),
             ai_assisted=True,
         )
         return {
             "id": str(row.public_id),
-            "kind": row.kind,
             "created_at": row.created_at.isoformat(),
             "ai_assisted": True,
         }
@@ -50,20 +47,17 @@ register(
         title="Post a discussion message",
         description=(
             "Post a message in a case's public discussion, under the signed-in person's "
-            "name and marked as AI-assisted. Kinds: question, refutes (evidence against the "
-            "claim), supports (evidence for it), method_objection, correction_request, "
-            "comment. Give a source_url for evidence. Slow mode and quotas apply."
+            "name and marked as AI-assisted. Markdown; mention a case with <#short_id>. "
+            "Give parent_id to reply. Refused when the discussion is closed; quotas apply."
         ),
         input_schema=schema(
             {
                 "case_id": CASE_REF,
-                "kind": {"type": "string", "enum": [k.value for k in MessageKind]},
                 "body": {"type": "string", "minLength": 1, "maxLength": MAX_BODY},
                 "lang": {"type": "string", "pattern": "^[a-z]{2}$"},
                 "parent_id": {"type": "string", "maxLength": 36},
-                "source_url": {"type": "string", "maxLength": MAX_URL},
             },
-            ["case_id", "kind", "body", "lang"],
+            ["case_id", "body", "lang"],
         ),
         handler=_post_discussion_message,
         permission=Permission.DISCUSSIONS_POST,

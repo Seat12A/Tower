@@ -88,14 +88,11 @@ identifiant d'événement.
 | `case.verdict_drafted` | `save_verdict` | état + `version` (jamais la véracité : verdict masqué avant validation) |
 | `case.reviewed` | `review_verdict` | état + `decision`, `version` |
 | `case.corrected` | `correct` | état + `version`, `kind`, `previous_veracity`, `veracity` |
-| `discussion.message_posted` | `post_message` | `message_id`, `case_id`, `short_id`, `kind`, `parent_id`, `lang`, `post_author`, `team`, `excerpt` (200 caractères) |
-| `discussion.responded` | `respond` | message + `decision`, `revision` |
-| `discussion.message_hidden` | `hide_message`, `handle_report` (maintenu) | message + `reason` |
+| `discussion.message_posted` | `post_message` | `message_id`, `case_id`, `short_id`, `parent_id`, `lang`, `mentions` (ids de comptes), `case_mentions` |
+| `discussion.reaction_added` / `discussion.reaction_removed` | `react`, `unreact` | message + `emoji` |
+| `discussion.message_hidden` | `hide_message` | message + `reason` |
 | `discussion.message_restored` | `restore_message` | message |
-| `discussion.message_transferred` | `transfer_to_case` | message + `evidence_id` |
-| `discussion.message_reported` | `report_message` | message + `report_id`, `reason` (rien sur le signaleur) |
-| `discussion.report_handled` | `handle_report` | message + `report_id`, `decision`, `reports` |
-| `discussion.settings_changed` | `update_settings` | `case_id`, `short_id`, `slow_mode_s`, `closed`, `closed_until`, `reason` |
+| `discussion.closed` / `discussion.reopened` | `set_closed` | `case_id`, `short_id`, `until`, `reason` |
 | `incident.opened` | reporter d'erreurs (sévérité ≥ error, nouvelle empreinte) | code, titre, sévérité, processus, lieu, message |
 | `incident.reopened` | reporter (erreur résolue qui réapparaît) | idem |
 | `incident.resolved` | `errors.service.resolve` | empreinte, code, note |
