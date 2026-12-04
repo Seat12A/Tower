@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tower.core.config import get_settings
 from tower.core.domain import error_codes as ec
-from tower.core.domain.cases import CaseKind, CaseStatus, allowed_transitions
+from tower.core.domain.cases import CaseKind, CaseStatus, allowed_transitions, normalize_status
 from tower.core.domain.errors import Conflict, InvalidInput, NotFound
 from tower.core.domain.factcheck.checks import NOTE_MAX_CHARS, note_length
 from tower.core.domain.factcheck.expiry import parse_ttl_overrides, verdict_expiry
@@ -458,20 +458,31 @@ def _clean_labels(labels: Sequence[str]) -> list[str]:
 
 
 async def _advance_case(
-    session: AsyncSession, actor: Actor, case: Case | None, *targets: CaseStatus
+    session: AsyncSession,
+    actor: Actor,
+    case: Case | None,
+    *targets: CaseStatus,
+    reason: str | None = None,
 ) -> None:
     """Move the case through ``targets`` in order, skipping steps already done or no
-    longer reachable (a case can hold several drafts)."""
+    longer reachable (a case can hold several drafts). A pipeline draft has its own
+    four-eyes review (endorse, then validate), checked by ``review_draft``: the circuit's
+    per-step permissions and verdict checks do not apply to it."""
     if case is None:
         return
     for target in targets:
-        current = CaseStatus(case.status)
+        current = normalize_status(case.status)
         if current is target:
             continue
         if target not in allowed_transitions(CaseKind(case.kind), current):
             continue
-        await case_uc.transition(
-            session, actor, case.public_id, target, reason="fact-check draft review"
+        await case_uc.apply_transition(
+            session,
+            actor,
+            case,
+            target,
+            reason=reason or "fact-check draft review",
+            check_permission=False,
         )
 
 
@@ -587,15 +598,24 @@ async def review_draft(
         outcome = ReviewOutcome.VALIDATED
 
     if outcome is ReviewOutcome.ENDORSED:
-        await _advance_case(session, actor, case, CaseStatus.IN_REVIEW)
+        await _advance_case(session, actor, case, CaseStatus.INVESTIGATING)
     elif outcome is ReviewOutcome.REJECTED:
-        await _advance_case(session, actor, case, CaseStatus.IN_REVIEW, CaseStatus.REJECTED)
+        await _advance_case(
+            session, actor, case, CaseStatus.INVESTIGATING, CaseStatus.CLOSED, reason=reason
+        )
         verdict.status = VerdictStatus.REJECTED.value
         if note is not None:
             note.status = NoteStatus.REJECTED.value
             note.updated_at = func.now()
     else:
-        await _advance_case(session, actor, case, CaseStatus.IN_REVIEW, CaseStatus.VALIDATED)
+        await _advance_case(
+            session,
+            actor,
+            case,
+            CaseStatus.INVESTIGATING,
+            CaseStatus.REVIEWING,
+            CaseStatus.PUBLISHED,
+        )
         previous = (
             await session.scalars(
                 select(Verdict)

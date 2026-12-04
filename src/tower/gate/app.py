@@ -22,6 +22,9 @@ from tower.gate.routes import (
     accounts,
     auth,
     badges,
+    case_instruction,
+    case_queue,
+    case_verdicts,
     case_views,
     cases,
     errors,
@@ -93,7 +96,10 @@ def create_app(settings: Settings) -> FastAPI:
     install_error_handlers(app)
     app.include_router(health.router)
     app.include_router(case_views.router)  # before cases: /search, /stats
+    app.include_router(case_queue.router)  # before cases: /queue
     app.include_router(cases.router)
+    app.include_router(case_instruction.router)
+    app.include_router(case_verdicts.router)
     # Old /v1/dossiers paths (site, extension, tokens of older clients): same handlers,
     # hidden from the schema. Expand step of the dossier -> case rename.
     app.include_router(cases.legacy_router())

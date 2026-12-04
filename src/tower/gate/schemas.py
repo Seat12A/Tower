@@ -10,7 +10,7 @@ from typing import Annotated, Any, Literal
 from fastapi import Path
 from pydantic import BaseModel, ConfigDict, Field
 
-from tower.core.domain.cases import CaseKind, CaseStatus
+from tower.core.domain.cases import CaseKind, CaseStatus, normalize_status
 from tower.core.domain.factcheck.values import ReviewDecision, ReviewOutcome
 from tower.core.models.cases import Case, CaseEvent
 from tower.core.usecases.case_views import CaseDetails
@@ -42,6 +42,11 @@ class CaseOut(BaseModel):
     published_url: str | None
     discord_thread_id: str | None = None
     """Discord forum post showing the case (string, like every Discord id)."""
+    request_count: int = 0
+    """Distinct people who asked for this fact-check (queue criterion)."""
+    risk: str = "none"
+    investigator_id: str | None = None
+    """Account instructing the case."""
     draft_id: uuid.UUID | None = None
     """Latest fact-check draft of the case: only on ``GET /v1/cases/{id}``."""
     version: int
@@ -54,13 +59,16 @@ class CaseOut(BaseModel):
             short_id=d.short_id,
             public_id=d.public_id,
             kind=CaseKind(d.kind),
-            status=CaseStatus(d.status),
+            status=normalize_status(d.status),
             x_post_id=None if d.x_post_id is None else str(d.x_post_id),
             title=d.title,
             priority=d.priority,
             assigned_to=None if d.assigned_to is None else str(d.assigned_to),
             published_url=d.published_url,
             discord_thread_id=None if d.discord_thread_id is None else str(d.discord_thread_id),
+            request_count=d.request_count,
+            risk=d.risk,
+            investigator_id=None if d.investigator_id is None else str(d.investigator_id),
             draft_id=draft_id,
             version=d.version,
             created_at=d.created_at,
@@ -251,6 +259,32 @@ class PublishIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     url: str = Field(max_length=300)
     expected_version: int | None = None
+
+
+class QueueScoreOut(BaseModel):
+    """Readable score, blind to the author: every part and the total."""
+
+    requests: float
+    reach: float
+    risk: float
+    age: float
+    adjustment: float
+    total: float
+
+
+class QueueEntryOut(BaseModel):
+    case: CaseOut
+    score: QueueScoreOut
+
+
+class QueueChangeIn(BaseModel):
+    """``queue:manage``: at least one of ``adjustment``, ``risk``, ``reach``."""
+
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=1000)
+    adjustment: int | None = Field(default=None, ge=-100, le=100)
+    risk: str | None = Field(default=None, max_length=32)
+    reach: int | None = Field(default=None, ge=0)
 
 
 # --- Fact-check drafts, manual requests and the public verdict -----------------------
