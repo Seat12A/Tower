@@ -112,31 +112,26 @@ async def test_french_and_english_replies(bot: GateClient) -> None:
 async def test_case_happy_path(bot: GateClient) -> None:
     pid = await open_case(bot)
     shown = await cases.show(bot, REVIEWER, "en", pid)
-    assert pid[:8] in shown.text and "received" in shown.text and POST in shown.text
+    assert pid[:8] in shown.text and "requested" in shown.text and POST in shown.text
     assert_persistent(shown)
-    assert [b.disabled for b in shown.buttons[:4]] == [False, True, False, True]
 
     r = await cases.take(bot, REVIEWER, "en", pid)
-    assert "taken into review" in r.text and "in review" in r.text
-    r = await cases.validate(bot, EDITOR, "en", pid)
-    assert "validated" in r.text and r.accent == "primary"
-    r = await cases.publish(bot, EDITOR, "fr", pid, f"https://x.com/seat12a/status/{POST}")
-    assert "publiez le post vous-même" in r.text and r.accent == "success"
+    assert "taken into review" in r.text
     d = await bot.get_case(EDITOR, pid)
-    assert d["status"] == "published" and d["published_url"].endswith(POST)
+    assert d["status"] == "investigating"
+    # Validation needs a submitted, reviewed verdict (website circuit): refused here.
+    r = await cases.validate(bot, EDITOR, "en", pid)
+    assert "TWR-" in r.text and r.ephemeral
 
 
 async def test_case_commands_accept_the_short_id(bot: GateClient) -> None:
     pid = await open_case(bot)
     short_id = pid[:8].upper()
     shown = await cases.show(bot, REVIEWER, "en", short_id)
-    assert pid[:8] in shown.text and "received" in shown.text
+    assert pid[:8] in shown.text and "requested" in shown.text
     r = await cases.take(bot, REVIEWER, "en", f" {short_id} ")
     assert "taken into review" in r.text
-    await cases.validate(bot, EDITOR, "en", pid[:6])
-    r = await cases.publish(bot, EDITOR, "en", pid[:8], f"https://x.com/seat12a/status/{POST}")
-    assert r.accent == "success"
-    assert (await bot.get_case(EDITOR, pid))["status"] == "published"
+    assert (await bot.get_case(EDITOR, pid))["status"] == "investigating"
     missing = await cases.show(bot, EDITOR, "en", "ffffffff")
     assert "TWR-GEN-002" in missing.text or "TWR-DOS-001" in missing.text
 
@@ -146,21 +141,16 @@ async def test_case_reject_and_errors(bot: GateClient) -> None:
     await cases.take(bot, EDITOR, "en", pid)
     r = await cases.reject(bot, EDITOR, "en", pid, "not checkable")
     assert "rejected" in r.text
-    assert (await bot.get_case(EDITOR, pid))["status"] == "rejected"
+    assert (await bot.get_case(EDITOR, pid))["status"] == "closed"
     r = await cases.take(bot, EDITOR, "en", pid)
     assert "TWR-DOS-002" in r.text and r.ephemeral
 
     pid2 = await open_case(bot)
     await cases.take(bot, REVIEWER, "en", pid2)
-    forbidden = await cases.validate(bot, REVIEWER, "en", pid2)
-    assert "TWR-AUTH-005" in forbidden.text and forbidden.ephemeral
     r = await cases.publish(bot, EDITOR, "en", pid2, "https://x.com/a/status/1")
     assert "TWR-DOS-002" in r.text
     r = await cases.show(bot, EDITOR, "en", "00000000-0000-0000-0000-000000000000")
     assert "TWR-DOS-001" in r.text
-    await cases.validate(bot, EDITOR, "en", pid2)
-    r = await cases.publish(bot, EDITOR, "en", pid2, "not a link")
-    assert "TWR-DOS-003" in r.text
 
 
 # --- incidents ---------------------------------------------------------------------

@@ -100,6 +100,7 @@ async def test_framing_defaults_and_revision_needs_reason_after_research(db: Dat
             s, INVESTIGATOR, case, **{**FRAMING, "intuition": "Now otherwise"}, reason="New data"
         )
         assert row.revisions == 1 and row.research_started_at is not None
+        await s.flush()
         events = (await s.scalars(select(CaseEvent).where(CaseEvent.kind == "framing"))).all()
         traced = [e for e in events if e.reason == "New data"]
         assert len(traced) == 1

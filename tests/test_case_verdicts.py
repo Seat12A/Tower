@@ -647,7 +647,7 @@ async def test_published_case_is_readable_and_premortem_flag(db: Database) -> No
 
 
 async def test_factcheck_status_three_states(db: Database) -> None:
-    anon = person(9003)
+    anon = Actor.anonymous()
     team = person(9004, "reviewer")
 
     async def status(actor: Actor, ext: str = EXT) -> dict[str, Any]:
