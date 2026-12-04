@@ -149,6 +149,10 @@ async def db(settings: Settings, _schema: None) -> AsyncIterator[Database]:
     await database.dispose()
 
 
+TEST_ACCOUNT_IDS = (1001, 1002, 1003)
+"""Accounts created for every test (``person(1001..1003)`` in tests/actors.py)."""
+
+
 @pytest.fixture(autouse=True)
 async def _clean(request: pytest.FixtureRequest) -> AsyncIterator[None]:
     if "db" not in request.fixturenames:

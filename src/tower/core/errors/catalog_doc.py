@@ -10,6 +10,7 @@ _DOMAINS = {
     "GEN": "Général",
     "AUTH": "Authentification et autorisations",
     "DOS": "Cases",
+    "DSC": "Discussions des cases",
     "EVT": "Bus d'événements",
     "JOB": "File de travaux",
     "DB": "Base de données",

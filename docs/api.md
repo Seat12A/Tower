@@ -146,6 +146,25 @@ premières ; `by_status` : équipe seulement ; `timeline` : créations de cases 
 
 Case inconnu ou non publié (public) → `404` `TWR-DOS-001`.
 
+## Discussions
+
+Fil de discussion de chaque case (règles : [discussions.md](discussions.md)). Corps en `extra="forbid"`, identifiants en chaînes. Lecture publique pour un case publié ; l'équipe lit aussi les cases en cours. Un compte restreint ne peut plus écrire mais lit toujours.
+
+| Méthode | Chemin | Permission | Description |
+|---|---|---|---|
+| GET | `/v1/cases/{case_id}/discussion` | `discussions:read` (public si publié) | Fil chronologique `{case, slow_mode_s, closed, closed_until, reason, summary: {pending, handled}, messages}` ; filtres `kind`, `after` (curseur), `limit` (≤ 200). Un message masqué a `body: null` (visible des modérateurs) |
+| POST | `/v1/cases/{case_id}/discussion/messages` | `discussions:post` (quota `discussions.post`) | `{kind, body, lang, source_url?, parent_id?, ai_assisted?}` → `201 {id, kind, created_at, response, post_author, team}`. `kind` : `question`, `refutes`, `supports`, `method_objection`, `correction_request`, `comment`. Une réponse à une réponse s'attache au message racine |
+| POST | `/v1/discussion/messages/{id}/hide` | `discussions:moderate` | `{reason}` : masque le message avec un motif public |
+| POST | `/v1/discussion/messages/{id}/restore` | `discussions:moderate` | `{}` : rend le message visible |
+| POST | `/v1/discussion/messages/{id}/response` | `cases:respond` | `{decision: accepted\|rejected, text}` : réponse motivée à une objection de méthode ou une demande de correction |
+| POST | `/v1/discussion/messages/{id}/transfer` | auteur du message, ou `cases:review` | `{source_rank, summary?, quote?}` → `201 {evidence_id, status}` : verse un élément sourcé `refutes`/`supports` au case comme élément de preuve (accepté d'emblée pour l'enquêteur, proposé sinon) |
+| POST | `/v1/discussion/messages/{id}/reports` | `discussions:read` (compte connecté) | `{reason: attack\|off_topic\|spam\|camp_call\|other, note?}` → `201 {id}` ; un signalement par personne et par message |
+| GET | `/v1/discussion/reports` | `discussions:moderate` | Signalements (`status=open` par défaut, `limit`), du plus ancien au plus récent, avec `reports` (nombre de signalements ouverts du message) |
+| POST | `/v1/discussion/reports/{id}` | `discussions:moderate` | `{decision: upheld\|dismissed, reason?}` → `{closed: n}` : retenir masque le message ; la décision vaut pour tous les signalements ouverts du message |
+| PUT | `/v1/cases/{case_id}/discussion/settings` | `discussions:moderate` | `{slow_mode_s?, closed?, closed_until?, reason?}` : mode lent (≤ 3600 s) et fermeture temporaire (motif et fin obligatoires, 30 jours au plus) ; les demandes de correction restent ouvertes |
+
+Erreurs : `TWR-DSC-001` (message invalide, 422), `002` (introuvable, 404), `003` (fil fermé, 409), `004` (mode lent, 429, `details.retry_after_s`, sans en-tête `Retry-After`), `005` (parent invalide, 422), `006` (non répondable, 409), `007` (son propre message, 403), `008` (non versable, 409), `009` (déjà signalé, 409), `010` (signalement introuvable, 404), `011` (réglages invalides, 422), `012` (connexion requise, 401) ; `TWR-DOS-001` si le case est inconnu ou non visible. Voir [errors.md](errors.md).
+
 ## Événements (SSE)
 
 `GET /v1/events` — permission `events:read`. Voir [events.md](events.md).
@@ -221,7 +240,7 @@ reçoit un compte au premier usage. Les IDs (comptes, rôles, Discord) sont des 
 | POST | `/v1/roles` | `roles:manage` ; `{name, permissions[], public, position?}` → `201` (position par défaut : 1, en bas des rôles personnalisés) |
 | PATCH | `/v1/roles/{role_id}` | `roles:manage` ; `{name?, permissions?, public?, position?}` (déplacer décale les autres rôles) |
 | DELETE | `/v1/roles/{role_id}` | `roles:manage` ; `204` ; rôles personnalisés seulement |
-| POST | `/v1/accounts/{account_id}/status` | `{status, reason, confirmation?}` : `restricted` avec `users:restrict` ; `banned` ou levée avec `users:ban` (session sécurisée, reconfirmation par clé pour bannir) ; jamais sur soi |
+| POST | `/v1/accounts/{account_id}/status` | `{status, reason, until?, confirmation?}` (`until` : fin d'une restriction, date avec fuseau, un an au plus, seulement avec `restricted` ; `restricted_until` est exposé dans les comptes) : `restricted` avec `users:restrict` ; `banned` ou levée avec `users:ban` (session sécurisée, reconfirmation par clé pour bannir) ; jamais sur soi |
 | GET | `/v1/audit?account_id=&action=&target_type=&target_id=&outcome=&before=&limit=` | `audit:read`, ou `account_id` = soi-même ; du plus récent au plus ancien ; `next_before` pour la page suivante |
 
 `AccountOut` : `id`, `display_name`, `status` (`active`, `restricted`, `banned`),

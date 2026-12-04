@@ -18,9 +18,9 @@ from tower.core.adapters.knowledge.wikidata_sites import (
     SubjectSites,
 )
 from tower.core.config import Settings
-from tower.core.errors import get_reporter
 from tower.core.db.database import Database
 from tower.core.domain import error_codes as ec
+from tower.core.errors import get_reporter
 from tower.core.factcheck import names, runtime
 from tower.core.factcheck.standings import apply_identities, identity_lookup
 from tower.core.jobs.queue import JobRecord, PermanentError, RetryLater

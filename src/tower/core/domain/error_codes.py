@@ -320,6 +320,67 @@ DOS_NO_CONTENT = _define(
     severity=_INFO,
 )
 
+# --- DSC: case discussions ------------------------------------------------------
+DSC_BAD_MESSAGE = _define(
+    "TWR-DSC-001", "Invalid discussion message", http_status=422, severity=_INFO
+)
+DSC_NOT_FOUND = _define(
+    "TWR-DSC-002", "Discussion message not found", http_status=404, severity=_INFO
+)
+DSC_THREAD_CLOSED = _define(
+    "TWR-DSC-003",
+    "The discussion is closed (correction requests stay open)",
+    http_status=409,
+    severity=_INFO,
+)
+DSC_SLOW_MODE = _define(
+    "TWR-DSC-004",
+    "Slow mode: wait before posting again on this discussion",
+    http_status=429,
+    severity=_INFO,
+    retryable=True,
+    hint="The context gives the seconds to wait (retry_after_s).",
+)
+DSC_BAD_PARENT = _define(
+    "TWR-DSC-005",
+    "Invalid reply: the parent message is not a visible message of this case",
+    http_status=422,
+    severity=_INFO,
+)
+DSC_NOT_RESPONDABLE = _define(
+    "TWR-DSC-006",
+    "Only method objections and correction requests receive a team response",
+    http_status=409,
+    severity=_INFO,
+)
+DSC_OWN_MESSAGE = _define(
+    "TWR-DSC-007",
+    "You cannot respond to, transfer or report your own message this way",
+    http_status=403,
+    severity=_INFO,
+)
+DSC_NOT_TRANSFERABLE = _define(
+    "TWR-DSC-008",
+    "Only a sourced, visible element for or against the claim can be transferred",
+    http_status=409,
+    severity=_INFO,
+)
+DSC_ALREADY_REPORTED = _define(
+    "TWR-DSC-009", "You already reported this message", http_status=409, severity=_INFO
+)
+DSC_REPORT_NOT_FOUND = _define(
+    "TWR-DSC-010", "Discussion report not found or already handled", http_status=404, severity=_INFO
+)
+DSC_BAD_SETTINGS = _define(
+    "TWR-DSC-011", "Invalid discussion settings", http_status=422, severity=_INFO
+)
+DSC_ACCOUNT_REQUIRED = _define(
+    "TWR-DSC-012",
+    "Signing in is required to write in a discussion",
+    http_status=401,
+    severity=_INFO,
+)
+
 # --- EVT: event bus ----------------------------------------------------
 EVT_BAD_CURSOR = _define("TWR-EVT-001", "Invalid event cursor", http_status=422, severity=_INFO)
 EVT_CONSUMER_FAILED = _define(

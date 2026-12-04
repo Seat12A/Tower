@@ -257,6 +257,20 @@ Détails : [cases.md](cases.md).
 
 La migration 0023 ajoute aussi `cases:read` au rôle de base.
 
+## Discussions des cases (migration 0024)
+
+Détails : [discussions.md](discussions.md).
+
+| Table | Rôle |
+|---|---|
+| `case_discussions` | Réglages d'un fil (une ligne seulement si un modérateur les a changés) : `slow_mode_s` (0 à 3600), fermeture temporaire `closed_at` / `closed_until`, `reason` |
+| `discussion_messages` | Messages typés (`kind` : `question`, `refutes`, `supports`, `method_objection`, `correction_request`, `comment`), `parent_id` (un niveau de fil), `lang`, `source_url`, `ai_assisted`, auteur (`author_account_id`, `author_label`), marques `post_author` (droit de réponse) et `team`, modération (`status` `visible` / `hidden`, motif), réponse de l'équipe (`response` `pending` / `accepted` / `rejected`, texte, auteur, date), `evidence_id` après versement au case |
+| `discussion_reports` | Signalements (un par message et par compte) : `reason` (`attack`, `off_topic`, `spam`, `camp_call`, `other`), note, `status` `open` / `upheld` / `dismissed` |
+
+La migration 0024 ajoute aussi `accounts.restricted_until` (fin d'une restriction
+d'écriture) et **resserre** `ck_cases_status` sur les cinq statuts du circuit (contract
+de la session 4 ; les valeurs héritées restantes sont d'abord réécrites).
+
 ## Index notables
 
 - `jobs` : index partiel `(queue, priority DESC, run_at, id) WHERE status = 'queued'`

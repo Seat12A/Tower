@@ -17,6 +17,7 @@ import httpx
 import pytest
 from sqlalchemy import select, update
 
+from tests.conftest import TEST_ACCOUNT_IDS
 from tower.core.db.database import Database
 from tower.core.domain.auth import (
     SecurePolicy,
@@ -407,7 +408,9 @@ async def test_provider_sign_in_sign_up_link_and_limits(app: Any, db: Database) 
         r = await c.delete(f"/v1/auth/methods/github/{methods[0]['id']}")
         assert code(r) == "TWR-AUTH-014"  # last method
     async with db.session() as s:
-        assert (await s.scalar(select(Account.display_name))) == "octo"
+        assert (
+            await s.scalar(select(Account.display_name).where(Account.id.not_in(TEST_ACCOUNT_IDS)))
+        ) == "octo"
     # Sign-ups per network are limited.
     for i in range(5):
         provider.subject = f"new-{i}"
@@ -720,11 +723,19 @@ async def test_ops_write_preview_then_commit(app: Any, db: Database) -> None:
         row = await sign_and_run("preview")
         assert row.status == "previewed" and row.stage == "commit" and row.preview is not None
         async with db.session() as s:
-            assert (await s.scalar(select(Account.display_name))) is None  # rolled back
+            assert (
+                await s.scalar(
+                    select(Account.display_name).where(Account.id.not_in(TEST_ACCOUNT_IDS))
+                )
+            ) is None  # rolled back
         row = await sign_and_run("commit")
         assert row.status == "succeeded", row.error
         async with db.session() as s:
-            assert (await s.scalar(select(Account.display_name))) == "renamed"
+            assert (
+                await s.scalar(
+                    select(Account.display_name).where(Account.id.not_in(TEST_ACCOUNT_IDS))
+                )
+            ) == "renamed"
 
 
 async def test_four_eyes_with_two_trusted_holders(

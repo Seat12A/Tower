@@ -301,6 +301,13 @@ def check_rank(actor_rank: int, target_rank: int, *, bypass: bool, target_is_own
         )
 
 
+RESTRICTED_WRITE = frozenset(
+    {Permission.DISCUSSIONS_POST, Permission.CASE_CONTRIBUTE, Permission.CASE_CREATE}
+)
+"""Removed from a ``restricted`` account while the restriction lasts (writing
+suspended: discussions, contributions, requests)."""
+
+
 @dataclass(frozen=True, slots=True)
 class Actor:
     kind: ActorKind

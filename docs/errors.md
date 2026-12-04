@@ -150,6 +150,23 @@ Format : `TWR-<DOMAINE>-<NNN>`. Un code n'est jamais renuméroté ni réutilisé
 | `TWR-DOS-026` | Invalid correction | 422 | info | non | non |  |
 | `TWR-DOS-027` | The case has no content to investigate | 409 | info | non | non |  |
 
+## DSC : Discussions des cases
+
+| Code | Titre | HTTP | Sévérité | Stocké | Relançable | Piste |
+|---|---|---|---|---|---|---|
+| `TWR-DSC-001` | Invalid discussion message | 422 | info | non | non |  |
+| `TWR-DSC-002` | Discussion message not found | 404 | info | non | non |  |
+| `TWR-DSC-003` | The discussion is closed (correction requests stay open) | 409 | info | non | non |  |
+| `TWR-DSC-004` | Slow mode: wait before posting again on this discussion | 429 | info | non | oui | The context gives the seconds to wait (retry_after_s). |
+| `TWR-DSC-005` | Invalid reply: the parent message is not a visible message of this case | 422 | info | non | non |  |
+| `TWR-DSC-006` | Only method objections and correction requests receive a team response | 409 | info | non | non |  |
+| `TWR-DSC-007` | You cannot respond to, transfer or report your own message this way | 403 | info | non | non |  |
+| `TWR-DSC-008` | Only a sourced, visible element for or against the claim can be transferred | 409 | info | non | non |  |
+| `TWR-DSC-009` | You already reported this message | 409 | info | non | non |  |
+| `TWR-DSC-010` | Discussion report not found or already handled | 404 | info | non | non |  |
+| `TWR-DSC-011` | Invalid discussion settings | 422 | info | non | non |  |
+| `TWR-DSC-012` | Signing in is required to write in a discussion | 401 | info | non | non |  |
+
 ## EVT : Bus d'événements
 
 | Code | Titre | HTTP | Sévérité | Stocké | Relançable | Piste |

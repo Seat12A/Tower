@@ -37,7 +37,7 @@ Les propriétaires, l'acteur système et les acteurs sans compte ne sont pas lim
 (`INSERT … ON CONFLICT DO UPDATE … WHERE used + n <= limite`) : deux requêtes concurrentes
 ne dépassent jamais la limite. Le premier insert respecte aussi la limite.
 `consume_subject` fait de même pour un sujet hors compte (inscriptions par IP).
-Le mécanisme n'est branché sur aucun endpoint existant pour l'instant.
+Branchements : `cases.create` (demandes de case), `contributions.submit` (éléments et notes proposés), `factcheck.ai_request` (une demande dédoublonnée ne coûte rien), `discussions.post` (messages des discussions, voir [discussions.md](discussions.md)).
 
 ## Limites par rôle
 

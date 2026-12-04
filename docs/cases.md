@@ -34,11 +34,12 @@ requested ──▶ investigating ──▶ reviewing ──▶ published
   (409) avec `details.allowed` ; raison manquante : `TWR-DOS-022`.
 - `POST /v1/cases/{id}/transitions` refuse `reviewing` et `published` (`TWR-DOS-002`) :
   ces étapes passent par leurs cas d'usage, qui vérifient la méthode.
-- **Anciens statuts** (expand) : `received`, `in_review`, `validated`, `rejected` restent
-  admis par la contrainte `CHECK`. La migration 0023 a converti les lignes (→ `requested`,
-  `investigating`, `published`, `closed`) ; le code lit encore un ancien statut comme son
-  équivalent (`normalize_status`) et accepte un ancien nom comme cible de transition. Le
-  contract (contrainte resserrée) part en session 5.
+- **Anciens statuts** : `received`, `in_review`, `validated`, `rejected`. La migration
+  0023 a converti les lignes (→ `requested`, `investigating`, `published`, `closed`) et la
+  migration 0024 a resserré la contrainte `CHECK` sur les cinq statuts (contract). Le code
+  traduit encore un ancien nom (`normalize_status`), par exemple comme filtre ou cible de
+  transition envoyée par un ancien client.
+- **Discussion** : chaque case a un fil de discussion, voir [discussions.md](discussions.md).
 - Concurrence : la ligne est verrouillée pendant chaque écriture ; `expected_version`
   facultatif (`TWR-GEN-003`).
 - Brouillons du pipeline (`review_draft`) : leur relecture à quatre yeux (avis favorable
