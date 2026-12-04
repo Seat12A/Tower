@@ -6,30 +6,30 @@ from dataclasses import asdict
 from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Request
-from pydantic import BaseModel
 
 from tower.core.domain.security import Permission
 from tower.core.llm.usage import get_usage
+from tower.gate.api_model import ApiModel
 from tower.gate.deps import ActorDep, ReadSession
 
 router = APIRouter(prefix="/v1/llm", tags=["llm"])
 
 
-class FreeUsageOut(BaseModel):
+class FreeUsageOut(ApiModel):
     provider: str
     free_group: str
     used_tokens: int
     allowance_tokens: int
 
 
-class ScopeOut(BaseModel):
+class ScopeOut(ApiModel):
     scope: str
     spent_usd_micros: int
     reserved_usd_micros: int
     cap_usd_micros: int
 
 
-class UsageOut(BaseModel):
+class UsageOut(ApiModel):
     day: date
     usage_tier: int
     free: list[FreeUsageOut]

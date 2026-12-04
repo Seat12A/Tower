@@ -6,12 +6,13 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tower.core.models.cases import CaseReview, CaseVerdict
+from tower.gate.api_model import ApiModel
 
 
-class VerdictIn(BaseModel):
+class VerdictIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
     veracity: str = Field(description="true, misleading, false or unverifiable.")
@@ -26,13 +27,13 @@ class VerdictIn(BaseModel):
     orientation: dict[str, bool] = Field(default_factory=dict)
 
 
-class SubmitIn(BaseModel):
+class SubmitIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
     reason: str | None = Field(default=None, max_length=2000)
 
 
-class ReviewIn(BaseModel):
+class ReviewIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
     decision: Literal["approve", "request_changes"]
@@ -43,7 +44,7 @@ class ReviewIn(BaseModel):
     comment: str | None = Field(default=None, max_length=4000)
 
 
-class ValidateIn(BaseModel):
+class ValidateIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
     reason: str | None = Field(default=None, max_length=2000)
@@ -54,7 +55,7 @@ class CorrectionIn(VerdictIn):
     reason: str = Field(max_length=4000)
 
 
-class VerdictOut(BaseModel):
+class VerdictOut(ApiModel):
     """A version of the case verdict. Writer and validator identities are only given to
     ``cases:review`` holders."""
 
@@ -103,7 +104,7 @@ class VerdictOut(BaseModel):
         )
 
 
-class ReviewOut(BaseModel):
+class ReviewOut(ApiModel):
     decision: str
     reviewer: str
     best_objection: str
@@ -129,7 +130,7 @@ class ReviewOut(BaseModel):
         )
 
 
-class VerdictViewOut(BaseModel):
+class VerdictViewOut(ApiModel):
     case: str
     """Short id of the case."""
     published: VerdictOut | None
@@ -141,7 +142,7 @@ class VerdictViewOut(BaseModel):
     """Banner « En instruction, pas un verdict »: nothing is validated yet."""
 
 
-class CorrectionOut(BaseModel):
+class CorrectionOut(ApiModel):
     id: uuid.UUID
     case: str
     version: int
@@ -152,7 +153,7 @@ class CorrectionOut(BaseModel):
     date: datetime | None
 
 
-class FactcheckStatusOut(BaseModel):
+class FactcheckStatusOut(ApiModel):
     status: Literal["unverified", "in_progress", "verified"]
     case: str | None
     veracity: str | None

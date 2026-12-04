@@ -10,7 +10,7 @@ import orjson
 from fastapi import APIRouter, Depends, Header, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import ConfigDict, Field, ValidationError
 
 from tower.core.domain import error_codes as ec
 from tower.core.domain.errors import InvalidInput
@@ -18,6 +18,7 @@ from tower.core.domain.ingestion import AuthorInput, ItemInput, MediaInput
 from tower.core.domain.privacy import validate_installation_token
 from tower.core.domain.security import Actor
 from tower.core.usecases import ingestion as uc
+from tower.gate.api_model import ApiModel
 from tower.gate.deps import ReadSession, WriteSession, current_actor
 from tower.gate.ratelimit import client_ip
 
@@ -27,19 +28,19 @@ MAX_BODY_BYTES = 256 * 1024
 CONFIG_CACHE_CONTROL = "public, max-age=300"
 
 
-class AuthorIn(BaseModel):
+class AuthorIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     external_id: str | None = Field(default=None, max_length=512)
     handle: str | None = Field(default=None, max_length=512)
 
 
-class MediaIn(BaseModel):
+class MediaIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     kind: str = Field(max_length=32)
     url: str
 
 
-class ItemIn(BaseModel):
+class ItemIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     platform: str = Field(max_length=32)
     external_id: str = Field(max_length=512)
@@ -74,19 +75,19 @@ class ItemIn(BaseModel):
         )
 
 
-class IngestBatch(BaseModel):
+class IngestBatch(ApiModel):
     model_config = ConfigDict(extra="forbid")
     filter_version: str | None = Field(default=None, max_length=64)
     source: str | None = Field(default=None, max_length=16)
     items: list[ItemIn]
 
 
-class ItemErrorOut(BaseModel):
+class ItemErrorOut(ApiModel):
     index: int
     code: str
 
 
-class IngestOut(BaseModel):
+class IngestOut(ApiModel):
     accepted: int
     new: int
     duplicates: int
@@ -94,7 +95,7 @@ class IngestOut(BaseModel):
     errors: list[ItemErrorOut]
 
 
-class FiltersOut(BaseModel):
+class FiltersOut(ApiModel):
     version: str | None
     filters: dict[str, Any]
 

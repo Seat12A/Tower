@@ -18,7 +18,7 @@ from typing import Annotated
 import orjson
 from fastapi import APIRouter, Header, Query, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 from sqlalchemy import text
 
 from tower.core.domain.cases import with_legacy_topics
@@ -26,6 +26,7 @@ from tower.core.domain.security import Permission
 from tower.core.events.channels import EVENTS
 from tower.core.events.outbox import Cursor, read_events
 from tower.core.usecases import event_cursors as cursors_uc
+from tower.gate.api_model import ApiModel
 from tower.gate.deps import ActorDep, DbDep, ReadSession, WriteSession
 
 router = APIRouter(prefix="/v1/events", tags=["events"])
@@ -39,13 +40,13 @@ _LATEST = text(
 )
 
 
-class CursorOut(BaseModel):
+class CursorOut(ApiModel):
     name: str
     cursor: str | None
     updated_at: datetime | None
 
 
-class CursorIn(BaseModel):
+class CursorIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     cursor: str = Field(max_length=64)
 

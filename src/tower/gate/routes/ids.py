@@ -5,9 +5,9 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import APIRouter
-from pydantic import BaseModel
 
 from tower.core.usecases import ids as uc
+from tower.gate.api_model import ApiModel
 from tower.gate.deps import ActorDep, ReadSession
 
 router = APIRouter(prefix="/v1/ids", tags=["ids"])
@@ -24,7 +24,7 @@ Kind = Literal[
 ]
 
 
-class ResolvedId(BaseModel):
+class ResolvedId(ApiModel):
     kind: Kind
     id: str
 

@@ -16,12 +16,13 @@ from tower.core.models.atlas import (
 )
 from tower.core.models.factcheck import SourceRegistryEntry
 from tower.core.usecases import registry as uc
+from tower.gate.api_model import ApiModel
 from tower.gate.deps import ActorDep, ReadSession, WriteSession
 
 router = APIRouter(tags=["registry"])
 
 
-class EntryOut(BaseModel):
+class EntryOut(ApiModel):
     id: str
     domain: str
     publisher: str
@@ -45,7 +46,7 @@ class EntryOut(BaseModel):
     reviewed_at: str | None
 
 
-class VersionOut(BaseModel):
+class VersionOut(ApiModel):
     version: int
     change: str
     reason: str | None
@@ -54,14 +55,14 @@ class VersionOut(BaseModel):
     snapshot: dict[str, Any]
 
 
-class ExportOut(BaseModel):
+class ExportOut(ApiModel):
     generated_at: str
     count: int
     digest: str
     entries: list[dict[str, Any]]
 
 
-class EntryIn(BaseModel):
+class EntryIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     domain: str = Field(max_length=300)
     publisher: str = Field(max_length=500)
@@ -78,7 +79,7 @@ class EntryIn(BaseModel):
     independence_basis: str | None = Field(default=None, max_length=32)
 
 
-class EntryPatch(BaseModel):
+class EntryPatch(ApiModel):
     """Only the fields present in the body change (``null`` clears where allowed)."""
 
     model_config = ConfigDict(extra="forbid")
@@ -97,13 +98,13 @@ class EntryPatch(BaseModel):
     independence_basis: str | None = Field(default=None, max_length=32)
 
 
-class DeactivateIn(BaseModel):
+class DeactivateIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     version: int = Field(ge=1)
     reason: str = Field(max_length=2000)
 
 
-class SeedControlOut(BaseModel):
+class SeedControlOut(ApiModel):
     enqueued: bool
 
 
@@ -196,7 +197,7 @@ async def seed_control(ref: str, actor: ActorDep, session: WriteSession) -> Seed
 # --- country registries -----------------------------------------------------------------
 
 
-class SourceOut(BaseModel):
+class SourceOut(ApiModel):
     id: str
     country: str
     source_type: str
@@ -211,7 +212,7 @@ class SourceOut(BaseModel):
     updated_by: str | None
 
 
-class SourceIn(BaseModel):
+class SourceIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     source_type: str = Field(max_length=32)
     key: str = Field(max_length=100)
@@ -224,7 +225,7 @@ class SourceIn(BaseModel):
     version: int | None = Field(default=None, ge=1)
 
 
-class PortalOut(BaseModel):
+class PortalOut(ApiModel):
     id: str
     country: str
     name: str
@@ -239,7 +240,7 @@ class PortalOut(BaseModel):
     updated_by: str | None
 
 
-class PortalIn(BaseModel):
+class PortalIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(max_length=500)
     url: str = Field(max_length=2000)
@@ -251,7 +252,7 @@ class PortalIn(BaseModel):
     version: int | None = Field(default=None, ge=1)
 
 
-class ElectionOut(BaseModel):
+class ElectionOut(ApiModel):
     id: str
     country: str
     kind: str
@@ -264,7 +265,7 @@ class ElectionOut(BaseModel):
     updated_by: str | None
 
 
-class ElectionIn(BaseModel):
+class ElectionIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     kind: str = Field(max_length=16)
     name: str = Field(max_length=500)

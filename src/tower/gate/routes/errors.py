@@ -6,17 +6,18 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tower.core.domain.error_codes import CATALOG
 from tower.core.errors import service
 from tower.core.models.errors import ErrorReport
+from tower.gate.api_model import ApiModel
 from tower.gate.deps import ActorDep, ReadSession, WriteSession
 
 router = APIRouter(prefix="/v1/errors", tags=["errors"])
 
 
-class ErrorReportOut(BaseModel):
+class ErrorReportOut(ApiModel):
     model_config = ConfigDict(from_attributes=True)
     fingerprint: str
     code: str
@@ -42,12 +43,12 @@ class ErrorReportDetail(ErrorReportOut):
     retryable: bool = False
 
 
-class ResolveIn(BaseModel):
+class ResolveIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     note: str | None = Field(default=None, max_length=1000)
 
 
-class ErrorCodeOut(BaseModel):
+class ErrorCodeOut(ApiModel):
     code: str
     title: str
     http_status: int

@@ -7,10 +7,11 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Path, Request
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from tower.core.models.login import OpsCommand
 from tower.core.usecases import ops as uc
+from tower.gate.api_model import ApiModel
 from tower.gate.deps import ActorDep, ReadSession, WriteSession
 from tower.gate.routes.auth import _rp, _settings
 
@@ -18,13 +19,13 @@ router = APIRouter(prefix="/v1/ops", tags=["ops"])
 CommandId = Annotated[int, Path(ge=1)]
 
 
-class CommandIn(BaseModel):
+class CommandIn(ApiModel):
     kind: Literal["sql", "python"]
     mode: Literal["read", "write"] = "read"
     body: str = Field(min_length=1, max_length=uc.MAX_BODY)
 
 
-class CommandOut(BaseModel):
+class CommandOut(ApiModel):
     id: str
     account_id: str
     kind: str
@@ -58,7 +59,7 @@ class CommandOut(BaseModel):
         )
 
 
-class SignatureIn(BaseModel):
+class SignatureIn(ApiModel):
     credential: dict[str, Any]
 
 

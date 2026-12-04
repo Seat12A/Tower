@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Path, Query, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from tower.core.auth import passkeys
 from tower.core.config import Settings
@@ -21,6 +21,7 @@ from tower.core.domain.errors import DomainError, NotFound, Unauthenticated
 from tower.core.domain.security import Actor, ActorKind
 from tower.core.errors import capture
 from tower.core.usecases import factors, signin
+from tower.gate.api_model import ApiModel
 from tower.gate.cookies import clear_cookies, form_fields, set_secure_cookie, set_web_cookie
 from tower.gate.deps import ActorDep, DbDep, ReadSession, WriteSession
 from tower.gate.ratelimit import client_ip
@@ -111,11 +112,11 @@ def _require_person(actor: Actor) -> int:
 # --- Schemas ---------------------------------------------------------------------------
 
 
-class ProvidersOut(BaseModel):
+class ProvidersOut(ApiModel):
     methods: list[str]
 
 
-class SessionOut(BaseModel):
+class SessionOut(ApiModel):
     id: str
     kind: str
     method: str | None
@@ -128,7 +129,7 @@ class SessionOut(BaseModel):
     current: bool = False
 
 
-class CurrentSessionOut(BaseModel):
+class CurrentSessionOut(ApiModel):
     account_id: str
     session_id: str
     channel: str | None
@@ -138,19 +139,19 @@ class CurrentSessionOut(BaseModel):
     """Critical permissions held but needing a secure session."""
 
 
-class MethodOut(BaseModel):
+class MethodOut(ApiModel):
     kind: str
     id: str
     label: str | None
     created_at: datetime
 
 
-class CeremonyOut(BaseModel):
+class CeremonyOut(ApiModel):
     handle: str
     options: dict[str, Any]
 
 
-class CeremonyIn(BaseModel):
+class CeremonyIn(ApiModel):
     handle: str
     credential: dict[str, Any]
 
@@ -159,12 +160,12 @@ class RegisterIn(CeremonyIn):
     name: str | None = Field(default=None, max_length=60)
 
 
-class RegisterOptionsIn(BaseModel):
+class RegisterOptionsIn(ApiModel):
     passkey: bool = False
     """Discoverable credential usable to sign in without a username."""
 
 
-class CredentialOut(BaseModel):
+class CredentialOut(ApiModel):
     id: str
     name: str | None
     passkey: bool
@@ -173,40 +174,40 @@ class CredentialOut(BaseModel):
     last_used_at: datetime | None
 
 
-class FactorsOut(BaseModel):
+class FactorsOut(ApiModel):
     credentials: list[CredentialOut]
     totp: bool
     recovery_codes_left: int
 
 
-class TotpEnrollOut(BaseModel):
+class TotpEnrollOut(ApiModel):
     otpauth_uri: str
     secret: str
 
 
-class CodeIn(BaseModel):
+class CodeIn(ApiModel):
     code: str = Field(min_length=6, max_length=20)
 
 
-class RecoveryOut(BaseModel):
+class RecoveryOut(ApiModel):
     recovery_codes: list[str]
     """Shown once: store them offline."""
 
 
-class SecureOptionsOut(BaseModel):
+class SecureOptionsOut(ApiModel):
     handle: str | None
     webauthn: dict[str, Any] | None
     totp: bool
 
 
-class SecureOpenIn(BaseModel):
+class SecureOpenIn(ApiModel):
     handle: str | None = None
     credential: dict[str, Any] | None = None
     totp_code: str | None = Field(default=None, max_length=10)
     recovery_code: str | None = Field(default=None, max_length=40)
 
 
-class SecureOut(BaseModel):
+class SecureOut(ApiModel):
     session_id: str
     factor: str
     expires_at: datetime
@@ -214,16 +215,16 @@ class SecureOut(BaseModel):
     idle_seconds: int
 
 
-class PresenceOut(BaseModel):
+class PresenceOut(ApiModel):
     deadline: datetime
 
 
-class ConfirmationIn(BaseModel):
+class ConfirmationIn(ApiModel):
     action: Literal["users:ban", "accounts:delete"]
     target: str = Field(min_length=1, max_length=64)
 
 
-class EmailIn(BaseModel):
+class EmailIn(ApiModel):
     email: str = Field(min_length=3, max_length=254)
     return_to: str | None = None
 

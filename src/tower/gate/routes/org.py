@@ -10,10 +10,11 @@ from __future__ import annotations
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tower.core.usecases import badge_affiliations as aff
 from tower.core.usecases import badges as uc
+from tower.gate.api_model import ApiModel
 from tower.gate.deps import ActorDep, ReadSession, WriteSession
 from tower.gate.routes.badges import AccountIn
 
@@ -38,7 +39,7 @@ async def list_affiliations(
     return await aff.list_affiliations(session, actor, status=status, limit=limit, offset=offset)
 
 
-class OrgAffiliationIn(BaseModel):
+class OrgAffiliationIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     member: AccountIn
     title: str | None = Field(default=None, max_length=120)

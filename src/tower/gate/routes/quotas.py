@@ -6,11 +6,12 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Path
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tower.core.domain.quotas import DEFAULT_LIMITS, INTERNAL_QUOTAS
 from tower.core.domain.security import Permission
 from tower.core.usecases import quotas as uc
+from tower.gate.api_model import ApiModel
 from tower.gate.deps import ActorDep, ReadSession, WriteSession
 
 router = APIRouter(tags=["quotas"])
@@ -18,7 +19,7 @@ router = APIRouter(tags=["quotas"])
 RoleId = Annotated[int, Path(ge=1, description="Role id")]
 
 
-class QuotaUsageOut(BaseModel):
+class QuotaUsageOut(ApiModel):
     quota: str
     limit: int
     """Effective daily limit of the account (role limit scaled by its trust tier)."""
@@ -28,26 +29,26 @@ class QuotaUsageOut(BaseModel):
     """Next UTC midnight."""
 
 
-class MyQuotas(BaseModel):
+class MyQuotas(ApiModel):
     items: list[QuotaUsageOut]
 
 
-class QuotaCatalogItem(BaseModel):
+class QuotaCatalogItem(ApiModel):
     quota: str
     default_limit: int
 
 
-class QuotaCatalog(BaseModel):
+class QuotaCatalog(ApiModel):
     items: list[QuotaCatalogItem]
 
 
-class RoleQuotasIn(BaseModel):
+class RoleQuotasIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     limits: dict[str, int] = Field(default_factory=dict)
     """Daily limit per quota name; 0 disables the quota; absent means the default."""
 
 
-class RoleQuotasOut(BaseModel):
+class RoleQuotasOut(ApiModel):
     role_id: str
     limits: dict[str, int]
 

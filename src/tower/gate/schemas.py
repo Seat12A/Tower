@@ -8,13 +8,14 @@ from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import Path
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tower.core.domain.cases import CaseKind, CaseStatus, normalize_status
 from tower.core.domain.factcheck.values import ReviewDecision, ReviewOutcome
 from tower.core.models.cases import Case, CaseEvent
 from tower.core.usecases.case_views import CaseDetails
 from tower.core.usecases.drafts import DraftView, PublicVerdict
+from tower.gate.api_model import ApiModel
 
 CaseId = Annotated[
     str,
@@ -28,7 +29,7 @@ CaseId = Annotated[
 ]
 
 
-class CaseOut(BaseModel):
+class CaseOut(ApiModel):
     short_id: str
     """Identifier to show and link everywhere (``/v1/cases/{short_id}``)."""
     public_id: uuid.UUID
@@ -76,7 +77,7 @@ class CaseOut(BaseModel):
         )
 
 
-class CasePublicOut(BaseModel):
+class CasePublicOut(ApiModel):
     """Public website view: published cases only, no internal data."""
 
     short_id: str
@@ -88,7 +89,7 @@ class CasePublicOut(BaseModel):
     updated_at: datetime
 
 
-class CaseSummaryOut(BaseModel):
+class CaseSummaryOut(ApiModel):
     """One case of a search result. Internal fields (``status``, ``priority``,
     ``assigned_to``) are ``null`` for the public, who only sees published cases."""
 
@@ -118,7 +119,7 @@ class CaseSummaryOut(BaseModel):
     assigned_to: str | None = None
 
 
-class CasePageOut(BaseModel):
+class CasePageOut(ApiModel):
     items: list[CaseSummaryOut]
     page: int
     per_page: int
@@ -126,14 +127,14 @@ class CasePageOut(BaseModel):
     pages: int
 
 
-class CaseContentOut(BaseModel):
+class CaseContentOut(ApiModel):
     platform: str
     external_id: str
     url: str | None
     lang: str
 
 
-class CaseClaimOut(BaseModel):
+class CaseClaimOut(ApiModel):
     text: str
     """In the requested language when it is French, otherwise in the post language."""
     lang: str
@@ -146,7 +147,7 @@ class CaseClaimOut(BaseModel):
     jurisdictions: list[str]
 
 
-class CaseVerdictOut(BaseModel):
+class CaseVerdictOut(ApiModel):
     id: uuid.UUID
     veracity: str
     context_need: str
@@ -156,7 +157,7 @@ class CaseVerdictOut(BaseModel):
     state: str | None
 
 
-class CaseTimelineOut(BaseModel):
+class CaseTimelineOut(ApiModel):
     status: CaseStatus
     at: datetime
     from_status: CaseStatus | None = None
@@ -164,7 +165,7 @@ class CaseTimelineOut(BaseModel):
     reason: str | None = None
 
 
-class CaseInternalOut(BaseModel):
+class CaseInternalOut(ApiModel):
     discord_thread_id: str | None
     draft_id: uuid.UUID | None
     verdict_status: str | None
@@ -202,7 +203,7 @@ class CaseDetailsOut(CaseSummaryOut):
         )
 
 
-class CaseStatsOut(BaseModel):
+class CaseStatsOut(ApiModel):
     """Counts of the matching cases (public: published cases, validated verdicts)."""
 
     total: int
@@ -218,7 +219,7 @@ class CaseStatsOut(BaseModel):
     generated_at: datetime
 
 
-class CaseEventOut(BaseModel):
+class CaseEventOut(ApiModel):
     from_status: CaseStatus | None
     to_status: CaseStatus
     actor: str
@@ -236,11 +237,11 @@ class CaseEventOut(BaseModel):
         )
 
 
-class DiscordThreadIn(BaseModel):
+class DiscordThreadIn(ApiModel):
     thread_id: str = Field(pattern=r"^[0-9]{1,20}$", description="Discord thread id")
 
 
-class CaseCreate(BaseModel):
+class CaseCreate(ApiModel):
     model_config = ConfigDict(extra="forbid")
     kind: CaseKind
     x_post_id: str | None = Field(default=None, pattern=r"^\d{1,20}$")
@@ -249,7 +250,7 @@ class CaseCreate(BaseModel):
     reason: str | None = Field(default=None, max_length=1000)
 
 
-class TransitionIn(BaseModel):
+class TransitionIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     to: CaseStatus
     reason: str | None = Field(default=None, max_length=1000)
@@ -257,13 +258,13 @@ class TransitionIn(BaseModel):
     published_url: str | None = Field(default=None, max_length=300)
 
 
-class PublishIn(BaseModel):
+class PublishIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     url: str = Field(max_length=300)
     expected_version: int | None = None
 
 
-class QueueScoreOut(BaseModel):
+class QueueScoreOut(ApiModel):
     """Readable score, blind to the author: every part and the total."""
 
     requests: float
@@ -274,12 +275,12 @@ class QueueScoreOut(BaseModel):
     total: float
 
 
-class QueueEntryOut(BaseModel):
+class QueueEntryOut(ApiModel):
     case: CaseOut
     score: QueueScoreOut
 
 
-class QueueChangeIn(BaseModel):
+class QueueChangeIn(ApiModel):
     """``queue:manage``: at least one of ``adjustment``, ``risk``, ``reach``."""
 
     model_config = ConfigDict(extra="forbid")
@@ -292,7 +293,7 @@ class QueueChangeIn(BaseModel):
 # --- Fact-check drafts, manual requests and the public verdict -----------------------
 
 
-class FactcheckRequestIn(BaseModel):
+class FactcheckRequestIn(ApiModel):
     """Give a content URL, or a platform and an external id."""
 
     model_config = ConfigDict(extra="forbid")
@@ -301,14 +302,14 @@ class FactcheckRequestIn(BaseModel):
     url: str | None = Field(default=None, max_length=2048)
 
 
-class FactcheckRequestOut(BaseModel):
+class FactcheckRequestOut(ApiModel):
     platform: str
     external_id: str
     accepted: bool
     duplicate: bool
 
 
-class ManualNoteIn(BaseModel):
+class ManualNoteIn(ApiModel):
     """A claim, a verdict and a context note written by the team (no model).
     Give a content URL, or a platform and an external id."""
 
@@ -330,7 +331,7 @@ class ManualNoteIn(BaseModel):
     fact_sheet: str | None = Field(default=None, max_length=8000)
 
 
-class ManualNoteOut(BaseModel):
+class ManualNoteOut(ApiModel):
     platform: str
     external_id: str
     status: Literal["drafted", "queued"]
@@ -339,14 +340,14 @@ class ManualNoteOut(BaseModel):
     duplicate: bool
 
 
-class DraftSourceOut(BaseModel):
+class DraftSourceOut(ApiModel):
     url: str
     publisher: str | None
     title: str | None
     tier: str
 
 
-class DraftCitationOut(BaseModel):
+class DraftCitationOut(ApiModel):
     label: str | None
     quote: str
     valid: bool
@@ -355,25 +356,25 @@ class DraftCitationOut(BaseModel):
     source: DraftSourceOut | None
 
 
-class DraftRationaleOut(BaseModel):
+class DraftRationaleOut(ApiModel):
     assertion: str
     citations: list[DraftCitationOut]
 
 
-class DraftClaimOut(BaseModel):
+class DraftClaimOut(ApiModel):
     text_original: str | None = None
     lang: str | None = None
     text_fr: str | None = None
 
 
-class DraftContentOut(BaseModel):
+class DraftContentOut(ApiModel):
     platform: str
     external_id: str
     url: str | None
     lang: str
 
 
-class PendingRequestOut(BaseModel):
+class PendingRequestOut(ApiModel):
     model_config = ConfigDict(from_attributes=True)
 
     step: Literal["reading", "extracting"]
@@ -389,7 +390,7 @@ class PendingRequestOut(BaseModel):
     created_at: datetime
 
 
-class RunningInvestigationOut(BaseModel):
+class RunningInvestigationOut(ApiModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
@@ -413,46 +414,46 @@ class RunningInvestigationOut(BaseModel):
     job_error: str | None
 
 
-class FactcheckInProgressOut(BaseModel):
+class FactcheckInProgressOut(ApiModel):
     model_config = ConfigDict(from_attributes=True)
 
     requests: list[PendingRequestOut]
     investigations: list[RunningInvestigationOut]
 
 
-class DraftCaseOut(BaseModel):
+class DraftCaseOut(ApiModel):
     id: str
     short_id: str | None = None
     status: str
     discord_thread_id: str | None = None
 
 
-class DraftNoteOut(BaseModel):
+class DraftNoteOut(ApiModel):
     text: str
     fact_sheet: str | None
     origin: str
 
 
-class DraftGroupOut(BaseModel):
+class DraftGroupOut(ApiModel):
     id: str
     level: str
     members: int
 
 
-class DraftPostOut(BaseModel):
+class DraftPostOut(ApiModel):
     platform: str
     external_id: str
     url: str | None
     posted_at: str | None
 
 
-class DraftReusableOut(BaseModel):
+class DraftReusableOut(ApiModel):
     id: str
     veracity: str
     group_id: str
 
 
-class DraftFactOut(BaseModel):
+class DraftFactOut(ApiModel):
     indicator: str
     label: str
     value: str | None
@@ -463,13 +464,13 @@ class DraftFactOut(BaseModel):
     status: str
 
 
-class DraftBandOut(BaseModel):
+class DraftBandOut(ApiModel):
     band: str
     side: str
     label: str
 
 
-class DraftOut(BaseModel):
+class DraftOut(ApiModel):
     """A fact-check draft as shown to reviewers (``draft_id`` = public verdict id)."""
 
     draft_id: str
@@ -499,20 +500,20 @@ class DraftOut(BaseModel):
     drafted_at: datetime | None
     notified_at: datetime | None
     group: DraftGroupOut | None = None
-    other_posts: list[DraftPostOut] = []
-    platforms: list[str] = []
+    other_posts: list[DraftPostOut] = Field(default_factory=list)
+    platforms: list[str] = Field(default_factory=list)
     reusable_verdict: DraftReusableOut | None = None
     reference_fact: DraftFactOut | None = None
     band: DraftBandOut | None = None
     outdated: bool = False
-    external_factchecks: list[dict[str, str]] = []
+    external_factchecks: list[dict[str, str]] = Field(default_factory=list)
 
     @classmethod
     def of(cls, view: DraftView) -> DraftOut:
         return cls.model_validate(asdict(view))
 
 
-class ReviewIn(BaseModel):
+class ReviewIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     decision: ReviewDecision
     veracity: str | None = Field(default=None, max_length=32)
@@ -525,12 +526,12 @@ class ReviewIn(BaseModel):
     """With a validation: also validate the value band of the group (editors)."""
 
 
-class ReviewOut(BaseModel):
+class ReviewOut(ApiModel):
     outcome: ReviewOutcome
     draft: DraftOut
 
 
-class PublicNoteOut(BaseModel):
+class PublicNoteOut(ApiModel):
     lang: str
     text: str
     fact_sheet: str | None
@@ -538,7 +539,7 @@ class PublicNoteOut(BaseModel):
     links: list[str]
 
 
-class PublicInheritedOut(BaseModel):
+class PublicInheritedOut(ApiModel):
     """The verdict covers this post through another one (identical signature or band)."""
 
     rule: str
@@ -546,7 +547,7 @@ class PublicInheritedOut(BaseModel):
     origin_url: str | None
 
 
-class PublicClaimOut(BaseModel):
+class PublicClaimOut(ApiModel):
     text: str
     lang: str
     veracity: str
@@ -557,14 +558,14 @@ class PublicClaimOut(BaseModel):
     inherited: PublicInheritedOut | None = None
 
 
-class VerdictBucketOut(BaseModel):
+class VerdictBucketOut(ApiModel):
     platform: str
     bucket: str
     hashes: list[str]
     """Full sha256 (hex) of the native ids of the bucket's posts with a visible verdict."""
 
 
-class PublicVerdictOut(BaseModel):
+class PublicVerdictOut(ApiModel):
     """Validated verdicts of a content, for the website and the extension."""
 
     platform: str

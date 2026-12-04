@@ -6,10 +6,11 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Path, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tower.core.usecases import accounts as uc
 from tower.core.usecases import audit_log
+from tower.gate.api_model import ApiModel
 from tower.gate.deps import ActorDep, ReadSession, WriteSession
 
 router = APIRouter(tags=["accounts"])
@@ -19,7 +20,7 @@ RoleId = Annotated[int, Path(ge=1, description="Role id")]
 DiscordId = Annotated[int, Path(ge=1, description="Discord id")]
 
 
-class RoleOut(BaseModel):
+class RoleOut(ApiModel):
     id: str
     name: str
     kind: str
@@ -43,7 +44,7 @@ class RoleOut(BaseModel):
         )
 
 
-class AccountOut(BaseModel):
+class AccountOut(ApiModel):
     id: str
     display_name: str | None
     status: str
@@ -83,15 +84,15 @@ class MeOut(AccountOut):
     """Permissions through this client (already ∩ the service token's scopes)."""
 
 
-class AccountList(BaseModel):
+class AccountList(ApiModel):
     items: list[AccountOut]
 
 
-class RoleList(BaseModel):
+class RoleList(ApiModel):
     items: list[RoleOut]
 
 
-class RoleCreate(BaseModel):
+class RoleCreate(ApiModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=100)
     permissions: list[str] = Field(default_factory=list, max_length=64)
@@ -99,7 +100,7 @@ class RoleCreate(BaseModel):
     position: int | None = Field(default=None, ge=1)
 
 
-class RoleUpdate(BaseModel):
+class RoleUpdate(ApiModel):
     model_config = ConfigDict(extra="forbid")
     name: str | None = Field(default=None, min_length=1, max_length=100)
     permissions: list[str] | None = Field(default=None, max_length=64)
@@ -107,19 +108,19 @@ class RoleUpdate(BaseModel):
     position: int | None = Field(default=None, ge=1)
 
 
-class RolesChange(BaseModel):
+class RolesChange(ApiModel):
     model_config = ConfigDict(extra="forbid")
     add: list[str] = Field(default_factory=list, max_length=32)
     remove: list[str] = Field(default_factory=list, max_length=32)
 
 
-class PermissionsChange(BaseModel):
+class PermissionsChange(ApiModel):
     model_config = ConfigDict(extra="forbid")
     changes: dict[str, Literal["allow", "deny"] | None] = Field(max_length=64)
     """Permission -> ``allow``, ``deny`` or ``null`` (back to inherited)."""
 
 
-class AuditOut(BaseModel):
+class AuditOut(ApiModel):
     id: str
     created_at: datetime
     actor: str
@@ -135,7 +136,7 @@ class AuditOut(BaseModel):
     critical: bool
 
 
-class AuditPage(BaseModel):
+class AuditPage(ApiModel):
     items: list[AuditOut]
     next_before: str | None
     """Pass as ``before`` to read older entries."""
@@ -351,12 +352,12 @@ async def list_audit(
     return AuditPage(items=items, next_before=items[-1].id if len(items) == limit else None)
 
 
-class Confirmation(BaseModel):
+class Confirmation(ApiModel):
     handle: str
     credential: dict[str, Any]
 
 
-class StatusChange(BaseModel):
+class StatusChange(ApiModel):
     status: Literal["active", "restricted", "banned"]
     reason: str = Field(min_length=1, max_length=500)
     until: datetime | None = None

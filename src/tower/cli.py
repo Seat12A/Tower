@@ -94,6 +94,12 @@ def cmd_ops(args: argparse.Namespace) -> None:
     sys.stdout.write(message + "\n")
 
 
+def cmd_api(args: argparse.Namespace) -> None:
+    from tower.gate.api_doc import render_markdown
+
+    sys.stdout.write(render_markdown())
+
+
 def cmd_errors(args: argparse.Namespace) -> None:
     if args.action == "catalog":
         from tower.core.errors.catalog_doc import render_markdown
@@ -258,6 +264,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("action", choices=["trust-key", "untrust-key"])
     p.add_argument("credential_id", type=int, help="Key id (GET /v1/auth/factors)")
     p.set_defaults(func=cmd_ops)
+
+    p = sub.add_parser("api", help="HTTP API reference (Markdown, from the OpenAPI schema)")
+    p.add_argument("action", choices=["reference"])
+    p.set_defaults(func=cmd_api)
 
     p = sub.add_parser("errors", help="Stored errors and the error code catalog")
     p.add_argument("action", choices=["list", "resolve", "catalog"])

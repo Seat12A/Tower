@@ -10,7 +10,7 @@ from typing import Annotated, Any, Literal
 
 import orjson
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tower.core.domain import error_codes as ec
 from tower.core.domain.badges import (
@@ -28,6 +28,7 @@ from tower.core.usecases import badge_affiliations as aff
 from tower.core.usecases import badge_sources as sources
 from tower.core.usecases import badge_submissions as sub
 from tower.core.usecases import badges as uc
+from tower.gate.api_model import ApiModel
 from tower.gate.deps import ActorDep, ReadSession, WriteSession
 from tower.gate.ratelimit import client_ip
 
@@ -46,7 +47,7 @@ def submit_rate_limit(request: Request) -> None:
 SubmitLimit = Depends(submit_rate_limit)
 
 
-class AccountIn(BaseModel):
+class AccountIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     platform: Platform = "x"
     external_id: ExternalId
@@ -60,7 +61,7 @@ class AccountIn(BaseModel):
 # --- Public ------------------------------------------------------------------------------
 
 
-class CategoryOut(BaseModel):
+class CategoryOut(ApiModel):
     category: BadgeCategory
     color: str
     """Light theme."""
@@ -104,7 +105,7 @@ async def logo(
     )
 
 
-class LookupBadge(BaseModel):
+class LookupBadge(ApiModel):
     category: BadgeCategory
     color: str
     color_dark: str
@@ -113,7 +114,7 @@ class LookupBadge(BaseModel):
     """Field of an expert badge (French free text), else None."""
 
 
-class LookupOrg(BaseModel):
+class LookupOrg(ApiModel):
     platform: str
     external_id: str
     category: BadgeCategory
@@ -123,12 +124,12 @@ class LookupOrg(BaseModel):
     logo_url: str | None
 
 
-class LookupAffiliation(BaseModel):
+class LookupAffiliation(ApiModel):
     org: LookupOrg
     title: str | None
 
 
-class LookupEntry(BaseModel):
+class LookupEntry(ApiModel):
     category: BadgeCategory | None
     """Check mark to display: the account's own badge only (None: no check mark)."""
     color: str | None
@@ -142,7 +143,7 @@ class LookupEntry(BaseModel):
     """Active affiliations, primary first (at most 5)."""
 
 
-class LookupOut(BaseModel):
+class LookupOut(ApiModel):
     platform: str
     accounts: dict[str, LookupEntry]
     """Native id → badge. An id absent from the map has no Seat 12A badge."""
@@ -184,7 +185,7 @@ async def account_details(
     return await uc.account_badge_details(session, actor, uc.parse_ref(platform, external_id))
 
 
-class RequestIn(BaseModel):
+class RequestIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     kind: Literal["badge", "affiliation"]
     account: AccountIn
@@ -200,7 +201,7 @@ class RequestIn(BaseModel):
     )
 
 
-class SubmittedOut(BaseModel):
+class SubmittedOut(ApiModel):
     public_id: str
     status: str
 
@@ -224,7 +225,7 @@ async def submit_request(body: RequestIn, actor: ActorDep, session: WriteSession
     return SubmittedOut(public_id=str(r.public_id), status=r.status)
 
 
-class ReportIn(BaseModel):
+class ReportIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     account: AccountIn
     reason: ReportReason
@@ -240,12 +241,12 @@ async def submit_report(body: ReportIn, actor: ActorDep, session: WriteSession) 
     return SubmittedOut(public_id=str(r.public_id), status=r.status)
 
 
-class HintsIn(BaseModel):
+class HintsIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     ids: list[Annotated[str, Field(max_length=19)]] = Field(min_length=1, max_length=50)
 
 
-class HintsOut(BaseModel):
+class HintsOut(ApiModel):
     queued: int
 
 
@@ -304,7 +305,7 @@ async def resolve_x_handle(request: Request, handle: str, actor: ActorDep) -> di
 # --- Team: badges ------------------------------------------------------------------------
 
 
-class BadgeIn(BaseModel):
+class BadgeIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     category: BadgeCategory
     label: str | None = Field(default=None, max_length=120)
@@ -316,7 +317,7 @@ class BadgeIn(BaseModel):
     version: int | None = None
 
 
-class ReasonIn(BaseModel):
+class ReasonIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     reason: str | None = Field(default=None, max_length=2000)
 
@@ -418,7 +419,7 @@ async def history(
 # --- Team: organisation keys ----------------------------------------------------------
 
 
-class OrgKeyIn(BaseModel):
+class OrgKeyIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     label: str | None = Field(default=None, max_length=120)
 
@@ -460,7 +461,7 @@ async def revoke_org_key(public_id: str, actor: ActorDep, session: WriteSession)
 # --- Affiliations (team, or the organisation for its own) ------------------------------
 
 
-class AffiliationIn(BaseModel):
+class AffiliationIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     member: AccountIn
     org: AccountIn
@@ -559,7 +560,7 @@ async def primary_affiliation(
 # --- Team: requests, reports, imports -------------------------------------------------
 
 
-class DecisionIn(BaseModel):
+class DecisionIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     category: BadgeCategory | None = None
     """Approval of a badge request: overrides the requested category."""
@@ -614,7 +615,7 @@ async def reject_request(
     return sub.request_payload(r, account, org, with_contact=False)
 
 
-class ResolveIn(BaseModel):
+class ResolveIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     status: Literal["resolved", "dismissed"]
     note: str | None = Field(default=None, max_length=2000)
@@ -644,7 +645,7 @@ async def resolve_report(
     return await sub.report_with_account(session, r)
 
 
-class ImportIn(BaseModel):
+class ImportIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     scopes: list[Annotated[str, Field(max_length=16)]] | None = Field(default=None, max_length=50)
     """Country QIDs or ``intl``; default: ``TOWER_BADGES_WIKIDATA_SCOPES``."""

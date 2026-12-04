@@ -5,13 +5,14 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tower.core.models.cases import CaseEvidence, CaseInstruction, CaseNoteProposal
 from tower.core.usecases.case_instruction import InstructionView
+from tower.gate.api_model import ApiModel
 
 
-class FramingIn(BaseModel):
+class FramingIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
     neutral_claim: str = Field(max_length=4000)
@@ -23,7 +24,7 @@ class FramingIn(BaseModel):
     """Mandatory once research started (the change is traced)."""
 
 
-class EvidenceIn(BaseModel):
+class EvidenceIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
     side: str = Field(max_length=20, description="refutes | supports")
@@ -40,7 +41,7 @@ class EvidenceIn(BaseModel):
     conflict_of_interest: str | None = Field(default=None, max_length=4000)
 
 
-class NoteIn(BaseModel):
+class NoteIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
     text: str = Field(max_length=4000)
@@ -50,14 +51,14 @@ class NoteIn(BaseModel):
     conflict_of_interest: str | None = Field(default=None, max_length=4000)
 
 
-class DecisionIn(BaseModel):
+class DecisionIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
     accept: bool
     reason: str | None = Field(default=None, max_length=2000)
 
 
-class FramingOut(BaseModel):
+class FramingOut(ApiModel):
     neutral_claim: str
     true_if: str
     false_if: str
@@ -83,7 +84,7 @@ class FramingOut(BaseModel):
         )
 
 
-class EvidenceOut(BaseModel):
+class EvidenceOut(ApiModel):
     id: uuid.UUID
     side: str
     summary: str
@@ -139,7 +140,7 @@ class EvidenceOut(BaseModel):
         )
 
 
-class NoteProposalOut(BaseModel):
+class NoteProposalOut(ApiModel):
     id: uuid.UUID
     text: str
     lang: str
@@ -181,7 +182,7 @@ class NoteProposalOut(BaseModel):
         )
 
 
-class InstructionOut(BaseModel):
+class InstructionOut(ApiModel):
     framing: FramingOut | None
     evidence: list[EvidenceOut]
     notes: list[NoteProposalOut]
@@ -198,6 +199,6 @@ class InstructionOut(BaseModel):
         )
 
 
-class AiRequestOut(BaseModel):
+class AiRequestOut(ApiModel):
     job_id: str | None
     duplicate: bool

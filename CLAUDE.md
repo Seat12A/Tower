@@ -110,6 +110,10 @@ travail. Une décision durable est aussi reportée dans `docs/decisions.md`.
   **dans le même commit**.
 - `docs/errors.md` est **généré** : `uv run tower errors catalog --markdown > docs/errors.md`
   (un test échoue s'il est obsolète).
+- `docs/api-reference.md` est **généré** : `uv run tower api reference > docs/api-reference.md`
+  (un test échoue s'il est obsolète) ; à régénérer après tout changement d'endpoint ou de
+  modèle de gate. Les modèles de gate héritent de `ApiModel` (`gate/api_model.py`) : la
+  docstring d'un champ devient sa description.
 - Nouvelle variable → `docs/configuration.md` et `.env.example`. Nouvelle table →
   `docs/database.md`. Nouveau topic → `docs/events.md`. Nouvel endpoint → `docs/api.md`.
 
@@ -211,6 +215,7 @@ uv run pytest -q                          # PostgreSQL réel requis (TOWER_DATAB
 uv run alembic revision --autogenerate -m "…"   # puis relire et nettoyer
 uv run alembic check                      # modèles = migrations
 uv run tower errors catalog --markdown > docs/errors.md
+uv run tower api reference > docs/api-reference.md
 ```
 
 Les tests utilisent une **vraie base PostgreSQL** (par défaut

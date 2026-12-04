@@ -6,16 +6,17 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tower.core.usecases import group_views
 from tower.core.usecases import groups as uc
+from tower.gate.api_model import ApiModel
 from tower.gate.deps import ActorDep, ReadSession, WriteSession
 
 router = APIRouter(prefix="/v1/groups", tags=["groups"])
 
 
-class MemberOut(BaseModel):
+class MemberOut(ApiModel):
     claim_id: str
     text_original: str
     lang: str
@@ -28,7 +29,7 @@ class MemberOut(BaseModel):
     removed_reason: str | None
 
 
-class GroupOut(BaseModel):
+class GroupOut(ApiModel):
     id: str
     level: str
     state: str
@@ -44,13 +45,13 @@ class GroupOut(BaseModel):
     journal: list[dict[str, Any]] = Field(description="Newest first, at most 50 rows.")
 
 
-class MergeIn(BaseModel):
+class MergeIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     source_group_id: uuid.UUID
     reason: str = Field(max_length=1000)
 
 
-class SplitIn(BaseModel):
+class SplitIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     claim_ids: list[uuid.UUID] = Field(max_length=200)
     reason: str = Field(max_length=1000)

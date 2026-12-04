@@ -4,17 +4,18 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tower.core.domain.platforms import PublicRole
 from tower.core.models.ingestion import PlatformAccount, WatchedAccount
 from tower.core.usecases import watchlist as uc
+from tower.gate.api_model import ApiModel
 from tower.gate.deps import ActorDep, ReadSession, WriteSession
 
 router = APIRouter(prefix="/v1/watched-accounts", tags=["watchlist"])
 
 
-class WatchedOut(BaseModel):
+class WatchedOut(ApiModel):
     public_id: uuid.UUID
     platform: str
     external_id: str | None
@@ -30,7 +31,7 @@ class WatchedOut(BaseModel):
         return cls.model_validate(uc.watched_account_payload(w, a))
 
 
-class WatchedCreate(BaseModel):
+class WatchedCreate(ApiModel):
     model_config = ConfigDict(extra="forbid")
     platform: str = Field(max_length=32)
     external_id: str | None = Field(default=None, max_length=512)
@@ -40,7 +41,7 @@ class WatchedCreate(BaseModel):
     note: str | None = Field(default=None, max_length=2000)
 
 
-class WatchedUpdate(BaseModel):
+class WatchedUpdate(ApiModel):
     model_config = ConfigDict(extra="forbid")
     version: int
     category: PublicRole | None = None

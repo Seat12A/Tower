@@ -7,11 +7,12 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tower.core.domain import discussions as dd
 from tower.core.models.discussions import DiscussionMessage
 from tower.core.usecases import discussions as uc
+from tower.gate.api_model import ApiModel
 from tower.gate.deps import ActorDep, ReadSession, WriteSession
 from tower.gate.schemas import CaseId
 
@@ -21,7 +22,7 @@ MessageId = Annotated[uuid.UUID, Path(description="Id of the discussion message"
 Emoji = Annotated[str, Path(max_length=64, description="Emoji or :shortcode: (URL-encoded)")]
 
 
-class ReactionOut(BaseModel):
+class ReactionOut(ApiModel):
     emoji: str
     count: int
     mine: bool
@@ -32,7 +33,7 @@ class ReactionOut(BaseModel):
         return cls(emoji=r.emoji, count=r.count, mine=r.mine)
 
 
-class MessageOut(BaseModel):
+class MessageOut(ApiModel):
     id: str
     parent_id: str | None
     body: str | None
@@ -69,7 +70,7 @@ class MessageOut(BaseModel):
         )
 
 
-class ThreadOut(BaseModel):
+class ThreadOut(ApiModel):
     case: str
     closed: bool
     closed_until: datetime | None
@@ -77,7 +78,7 @@ class ThreadOut(BaseModel):
     messages: list[MessageOut]
 
 
-class PostIn(BaseModel):
+class PostIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     body: str = Field(max_length=dd.MAX_BODY * 2)
     lang: str = Field(max_length=8)
@@ -85,7 +86,7 @@ class PostIn(BaseModel):
     ai_assisted: bool = False
 
 
-class PostedOut(BaseModel):
+class PostedOut(ApiModel):
     id: str
     parent_id: str | None
     mentions: list[str]
@@ -93,12 +94,12 @@ class PostedOut(BaseModel):
     created_at: datetime
 
 
-class ReasonIn(BaseModel):
+class ReasonIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(max_length=dd.MAX_REASON * 2)
 
 
-class MessageStateOut(BaseModel):
+class MessageStateOut(ApiModel):
     id: str
     status: str
     moderation_reason: str | None
@@ -110,7 +111,7 @@ class MessageStateOut(BaseModel):
         )
 
 
-class ClosureIn(BaseModel):
+class ClosureIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     closed: bool
     until: datetime | None = None
@@ -118,7 +119,7 @@ class ClosureIn(BaseModel):
     reason: str | None = Field(default=None, max_length=dd.MAX_REASON * 2)
 
 
-class ClosureOut(BaseModel):
+class ClosureOut(ApiModel):
     closed: bool
     until: datetime | None
     reason: str | None

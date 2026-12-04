@@ -27,6 +27,7 @@ modération.
 | [errors.md](errors.md) | Catalogue des codes d'erreur (**généré**) |
 | [logging.md](logging.md) | Logs structurés et affichage dans Railway |
 | [api.md](api.md) | Référence de l'API HTTP (gate) |
+| [api-reference.md](api-reference.md) | Référence générée de l'API : chaque endpoint, ses paramètres, son corps et les champs de ses réponses |
 | [llm.md](llm.md) | Routeur de modèles : routes, cache de contenu, budgets, allocation gratuite, prompts, adaptateurs |
 | [extension-api.md](extension-api.md) | API de l'extension Chromium : ce qu'elle envoie et reçoit, route par route |
 | [ingestion.md](ingestion.md) | Ingestion multi-plateforme : API de l'extension, quotas, vie privée, partitions, copies, liste de suivi |

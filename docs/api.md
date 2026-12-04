@@ -4,6 +4,14 @@ Base : `https://<domaine-gate>/`. Réponses JSON. IDs X et Discord **en chaînes
 Documentation interactive : `/docs` (hors production). Format d'erreur : voir
 [error-handling.md](error-handling.md).
 
+Cette page est la **vue d'ensemble** : endpoints, permissions, règles et codes d'erreur.
+Le **détail exact** de chaque endpoint (paramètres et leurs contraintes, corps de requête,
+champs de chaque réponse avec leur type, valeurs possibles) est dans
+[api-reference.md](api-reference.md), **générée** depuis le schéma OpenAPI de gate
+(`uv run tower api reference > docs/api-reference.md` ; un test échoue si elle est
+obsolète). Les deux pages vont ensemble : en cas de doute sur un champ, la référence
+générée fait foi.
+
 ## En-têtes
 
 | En-tête | Usage |

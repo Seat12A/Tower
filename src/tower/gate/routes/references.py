@@ -8,7 +8,7 @@ from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,12 +19,13 @@ from tower.core.models.factcheck import Verdict
 from tower.core.models.factcheck_v1 import ReferenceFact, VerdictBand
 from tower.core.usecases import group_views
 from tower.core.usecases import references as uc
+from tower.gate.api_model import ApiModel
 from tower.gate.deps import ActorDep, ReadSession, WriteSession
 
 router = APIRouter(tags=["references"])
 
 
-class FactOut(BaseModel):
+class FactOut(ApiModel):
     id: str
     indicator: str
     label: str
@@ -46,7 +47,7 @@ class FactOut(BaseModel):
     validated_at: str | None
 
 
-class BandOut(BaseModel):
+class BandOut(ApiModel):
     id: str
     fact_id: str
     band: str
@@ -63,7 +64,7 @@ class BandOut(BaseModel):
     revoked_at: str | None
 
 
-class FactIn(BaseModel):
+class FactIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     indicator: str = Field(max_length=100)
     label: str = Field(max_length=300)
@@ -83,7 +84,7 @@ class FactIn(BaseModel):
     previous_fact_id: uuid.UUID | None = None
 
 
-class FactFromVerdictIn(BaseModel):
+class FactFromVerdictIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     verdict_id: uuid.UUID
     value: Decimal
@@ -97,12 +98,12 @@ class FactFromVerdictIn(BaseModel):
     label: str | None = Field(default=None, max_length=300)
 
 
-class ReasonIn(BaseModel):
+class ReasonIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(max_length=1000)
 
 
-class BandIn(BaseModel):
+class BandIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     fact_id: uuid.UUID
     band: Band
@@ -113,7 +114,7 @@ class BandIn(BaseModel):
     source_verdict_id: uuid.UUID | None = None
 
 
-class BandFromVerdictIn(BaseModel):
+class BandFromVerdictIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
     verdict_id: uuid.UUID
 
