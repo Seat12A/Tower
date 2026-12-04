@@ -1,6 +1,6 @@
 # Plan d'implémentation de la refonte
 
-> **Statut** : proposition du 2026-12-03. Met en œuvre [strategie.md](strategie.md) et
+> **Statut** : proposition du 2026-12-03 ; sessions 1 à 6 réalisées (dernière : 2026-12-04). Met en œuvre [strategie.md](strategie.md) et
 > [methodologie.md](methodologie.md). **Six sessions**, chacune livrant un lot complet et
 > déployable (tests, ruff, mypy strict, `alembic check`, migrations aller-retour, smoke
 > test, documentation, résumé de session), selon les règles de `CLAUDE.md`.

@@ -729,3 +729,20 @@ modifiables.
 | Contract de la session 4 dans la migration 0024 : `ck_cases_status` sur les cinq statuts | Le code déployé n'écrit plus les anciennes valeurs depuis la session 4 |
 | Une source relevée par le juge (modèle) ne compte plus pour la corroboration (affichée, mais tier d'origine pour l'indépendance) | Le statut d'une source ne vient jamais d'un modèle ; test existant qui échouait |
 | Une demande d'IA dédoublonnée ne consomme pas le quota `factcheck.ai_request` | Défaut trouvé en exécutant enfin les tests de la session 4 |
+
+## Session 6 de la refonte : serveur MCP (2026-12-04)
+
+| Décision | Raison |
+|---|---|
+| Serveur MCP écrit dans gate (`gate/mcp/`), sans le SDK Python officiel : JSON-RPC sur Streamable HTTP, réponses JSON uniques (pas de SSE) | Quelques centaines de lignes, aucune dépendance ni RAM en plus ; rien à diffuser en flux (outils courts) |
+| « Double ère » : révision moderne `2026-07-28` (sans état, `_meta` par requête, en-têtes `MCP-Protocol-Version`/`Mcp-Method`/`Mcp-Name` vérifiés, `server/discover`) **et** révisions `2025-11-25`, `2025-06-18`, `2025-03-26` (`initialize`, servi sans état, aucun `Mcp-Session-Id`) | Spécification vérifiée le 2026-12-04 ; les clients du marché ne sont pas tous passés à la révision moderne |
+| Connexion obligatoire, y compris pour `server/discover` et `initialize` : jeton OAuth d'audience `…/mcp` seulement ; 401 avec `WWW-Authenticate` (`resource_metadata`) | Un client découvre le serveur d'autorisation par ce 401 ; audiences séparées REST / MCP |
+| Origine vérifiée : sans `Origin` admis (clients serveur) ; sinon origines du site et `TOWER_MCP_ALLOWED_ORIGINS`, 403 ailleurs | Exigence de la spécification (DNS rebinding) |
+| Outils visibles et appelables selon les permissions effectives de la personne (jamais les critiques, déjà dormantes par OAuth) ; quota `mcp.calls` par appel d'outil (pas pour la liste ni la découverte) | Plan, session 6 |
+| `read_post` lit la base de Tower seulement (aucun appel à l'API X, aucun scraping) ; un post inconnu renvoie vers `request_factcheck` | Coût de l'API X et règle « aucun scraping » |
+| Aucun outil ne renvoie l'auteur d'un post (ni pseudo, ni identifiant) ni un niveau de traitement | Règle « les modèles ne reçoivent jamais l'auteur » |
+| `atlas_lookup` n'interroge que l'Atlas local (index des actualités, miroir LEGI, faits de référence validés) | Aucun appel payant (recherche web, API) déclenché par un modèle tiers ; le modèle de la personne fait sa propre recherche |
+| `check_citation` : `HttpFetcher` (SSRF, robots.txt, 2 Mo), page en cache `source_cache` (24 h ; échec 10 min), quota `citations.check` à la lecture réelle seulement ; correspondance normalisée (`found`, `close_match`, `partial`, `not_found`) ; PDF non lus | Protections existantes réutilisées ; une page déjà lue ne coûte rien |
+| Garde-fous : texte tiers balisé `{"untrusted": …}`, verdict de Seat 12A seulement dans `seat12a_verdict`, consignes du serveur qui le rappellent ; contribution toujours marquée « préparée avec une IA » et rattachée à la personne | Injection de prompt ; ne pas attribuer à Seat 12A une conclusion du modèle |
+| Banc d'essai `tower mcp bench` : boucle d'outils neutre vis-à-vis du fournisseur (une étape JSON : appeler un outil ou conclure), outils exécutés par le même code que `/mcp` ; notes : justesse, validité des citations (vérifiées par `check_citation` dans les deux bras), part de sources primaires ; modèle factice déterministe avec `TOWER_LLM_FAKE=1` | Les adaptateurs de modèles n'exposent que des sorties structurées ; la mesure réelle demande des clés |
+

@@ -142,6 +142,29 @@ def cmd_atlas(args: argparse.Namespace) -> None:
         asyncio.run(run_legi_sync(settings))
 
 
+def cmd_mcp(args: argparse.Namespace) -> None:
+    import json
+    from pathlib import Path
+
+    from tower.gate.mcp.bench import SAMPLE, markdown, run_bench
+
+    settings = _settings("cli")
+    report = asyncio.run(
+        run_bench(
+            settings,
+            dataset=Path(args.set) if args.set else SAMPLE,
+            discord_id=args.discord_id,
+            provider_name=args.provider,
+            model=args.model,
+            max_steps=args.max_steps,
+            limit=args.limit,
+        )
+    )
+    if args.report:
+        Path(args.report).write_text(json.dumps(report, ensure_ascii=False, indent=2))
+    sys.stdout.write(markdown(report["summary"], model=report["model"], fake=report["fake"]))
+
+
 def cmd_factcheck(args: argparse.Namespace) -> None:
     settings = _settings("cli")
     if args.action == "seed-registry":
@@ -293,6 +316,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     pb.set_defaults(func=cmd_badges)
 
+    p = sub.add_parser("mcp", help="MCP server tools: benchmark with and without MCP")
+    msub = p.add_subparsers(dest="action", required=True)
+    pm = msub.add_parser("bench", help="Score a model with and without the MCP tools")
+    pm.add_argument("--set", metavar="PATH", help="JSONL claims (default: built-in sample)")
+    pm.add_argument("--discord-id", type=int, required=True, help="benchmark account")
+    pm.add_argument("--provider", default="anthropic", help="anthropic, openai…")
+    pm.add_argument("--model", default="claude-sonnet-5-5", help="model id of the provider")
+    pm.add_argument("--max-steps", type=int, default=6, metavar="N")
+    pm.add_argument("--limit", type=int, metavar="N", help="only the first N claims")
+    pm.add_argument("--report", metavar="PATH", help="write the JSON report here")
+    pm.set_defaults(func=cmd_mcp)
     p = sub.add_parser("factcheck", help="Fact-check tools: evaluation and registry seed")
     fsub = p.add_subparsers(dest="action", required=True)
     pe = fsub.add_parser("eval", help="Run an evaluation set (JSONL) through the pipeline")

@@ -252,7 +252,7 @@ Règles : [auth.md](auth.md#connexion). Les secrets restent dans les variables R
 
 | Variable | Défaut | Description |
 |---|---|---|
-| `TOWER_PUBLIC_URL` | vide | URL publique de gate (`https://api…`) : retours des fournisseurs, émetteur et audience OAuth (`…/mcp` pour le futur MCP) |
+| `TOWER_PUBLIC_URL` | vide | URL publique de gate (`https://api…`) : retours des fournisseurs, émetteur et audience OAuth (`…/mcp` pour le serveur MCP) |
 | `TOWER_WEB_URL` | vide | URL du site : redirections après connexion, origine de confiance (avec `TOWER_CORS_ORIGINS`) |
 | `TOWER_AUTH_COOKIE_DOMAIN` | vide | Domaine des cookies (`.seat12a.fr` si site et API sont sur deux sous-domaines) |
 | `TOWER_AUTH_COOKIE_SECURE` | `true` | Attribut `Secure` des cookies (`false` seulement en local sans HTTPS) |
@@ -273,6 +273,14 @@ Règles : [auth.md](auth.md#connexion). Les secrets restent dans les variables R
 | `TOWER_SMTP_FROM` | vide | Expéditeur des liens de connexion |
 | `TOWER_OAUTH_ACCESS_TTL` | `3600` | Durée d'un jeton d'accès OAuth (s) |
 | `TOWER_OAUTH_REFRESH_DAYS` | `30` | Durée d'un jeton de rafraîchissement |
+
+## Serveur MCP (gate, [mcp.md](mcp.md))
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `TOWER_MCP_ENABLED` | `false` | Monte `POST /mcp` dans gate ; sinon le code du MCP n'est pas chargé. Exige `TOWER_PUBLIC_URL` (audience `…/mcp`) |
+| `TOWER_MCP_ALLOWED_ORIGINS` | vide | Origines de navigateur admises en plus de celles du site (virgules) ; une requête sans en-tête `Origin` est toujours admise |
+| `TOWER_MCP_CITATION_CACHE_S` | `86400` | Durée de réutilisation d'une page lue par `check_citation` (s, 60 à 30 jours) |
 
 ## Exécution à distance (réplica `ops` seulement)
 
