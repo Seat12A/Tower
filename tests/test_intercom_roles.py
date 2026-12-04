@@ -246,6 +246,16 @@ async def test_roles_list_denied_is_an_error_card() -> None:
     assert reply.accent == "warning" and "TWR-AUTH-005" in reply.footer
 
 
+async def test_secure_session_required_shows_a_clear_message() -> None:
+    class Secure(FakeGate):
+        def handle(self, request: httpx.Request) -> httpx.Response:
+            return self.error(403, "TWR-AUTH-006")
+
+    reply = await h.roles_list(Secure([]).client, ME, "en")
+    assert "TWR-AUTH-006" in reply.footer and reply.accent == "warning"
+    assert "secure session on the Seat 12A website" in reply.text
+
+
 async def test_role_panel_for_owner_offers_every_category_within_the_v2_limit() -> None:
     fake = FakeGate([], me_owner=True)
     reply = await h.role_panel(fake.client, ME, "en", ROLE_ID, notice="Permissions saved.")

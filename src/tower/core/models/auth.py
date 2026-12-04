@@ -58,23 +58,6 @@ class ServiceClient(Base):
     revoked_at: Mapped[datetime | None]
 
 
-class StaffMember(Base):
-    """Ranked team member, identified by their Discord ID.
-
-    ``roles`` are legacy presets (CLI); ``permissions`` is the explicit individual list,
-    the single source of truth once a member's permissions have been edited."""
-
-    __tablename__ = "staff_members"
-
-    discord_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
-    display_name: Mapped[str | None] = mapped_column(Text)
-    roles: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
-    permissions: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
-    active: Mapped[bool] = mapped_column(server_default=text("true"))
-    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
-
-
 class Account(Base):
     """A person (one type for everyone: team and public). Owners are not stored: they
     are the accounts linked to a Discord ID listed in ``TOWER_ADMIN_DISCORD_IDS``."""
@@ -129,6 +112,8 @@ class Role(Base):
     position: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     permissions: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
     public: Mapped[bool] = mapped_column(server_default=text("false"))
+    quotas: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'"))
+    """Daily limit per quota name for holders of the role (see docs/quotas.md)."""
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

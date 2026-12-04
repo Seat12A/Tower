@@ -134,6 +134,7 @@ rôle Visiteurs, rôles personnalisés) et des **permissions personnelles à tro
 | `budget.threshold_reached` | `TOWER_DISCORD_CHANNEL_BUDGET` | jaune, rouge à 100 % |
 | `case.opened`, `case.transitioned`, `draft.ready`, `draft.reviewed` | Forum `TOWER_DISCORD_FORUM_CASES` (un post par case, voir ci-dessous) ; repli sans forum : salon texte `TOWER_DISCORD_CHANNEL_CASES` | voir ci-dessous |
 | `watchlist.changed`, `extension_filters.published` | `TOWER_DISCORD_CHANNEL_ADMIN` | bleu |
+| `ALERT_TOPICS` (alertes de sécurité, voir ci-dessous) | `TOWER_DISCORD_SECURITY_CHANNEL_ID` | rouge |
 
 Cartes V2 publiques (titre avec icône, corps, détails), avec la plateforme d'origine quand l'événement en porte une, **toujours en
 anglais** : les lecteurs d'un salon ou d'un forum sont inconnus (`TOWER_DISCORD_LOCALE`
@@ -262,6 +263,29 @@ un ensemble borné (2 048) ; un doublon n'est pas renvoyé. Flux coupé : `TWR-B
 journalisé, reprise avec recul (1 à 30 s) depuis le dernier curseur. Échec d'envoi
 Discord : `TWR-BOT-003` journalisé, la boucle continue. Deux réplicas ne cassent rien
 (doublons possibles mais pas de perte) ; un seul est prévu.
+
+### Alertes de sécurité
+
+Les événements de `ALERT_TOPICS` (`core/events/audit.py` : `auth.secure_session_opened`,
+`auth.factor_added/removed/failed`, `auth.identity_linked/unlinked`,
+`auth.recovery_codes_regenerated`, `account.status_changed`, `account.roles_changed`,
+`account.permissions_changed`, `role.*`, `role.quotas_updated`, `ops.command_*`,
+`ops.key_trusted/untrusted`) sont postés dans le salon des propriétaires
+`TOWER_DISCORD_SECURITY_CHANNEL_ID`. Une carte par événement, en anglais : titre stable,
+compte (`account_id`), résumé propre au topic (facteur, appareil, commande, statut, session) et
+horodatage. L'**IP** n'apparaît que dans ce salon, jamais dans un salon public. Sans la variable
+(défaut), les alertes sont désactivées : les topics ne sont même pas lus sur le flux. Le
+notifier réutilise le flux SSE existant (curseur, dédoublonnage borné) ; aucun appel réseau
+supplémentaire. Tests : `tests/test_intercom_notifier.py`.
+
+### Refus des permissions critiques
+
+Les permissions critiques (`CRITICAL_PERMISSIONS`) ne sont jamais utilisables par le bot, même
+pour un propriétaire : gate répond 403 `TWR-AUTH-006`. Toute commande passant par `guarded`
+(`/roles`, `/member`, `/audit` pour autrui…) affiche alors la carte « Secure session required » :
+« This action needs a secure session on the Seat 12A website (critical permission). » (accent
+jaune, code en pied). Les parties en lecture seule qui n'exigent aucune permission critique
+continuent de fonctionner.
 
 ## Identifiants courts
 

@@ -84,6 +84,16 @@ def cmd_audit(args: argparse.Namespace) -> None:
     raise SystemExit(1)
 
 
+def cmd_ops(args: argparse.Namespace) -> None:
+    settings = _settings("cli")
+    from tower.core.admin import set_ops_trust
+
+    message = asyncio.run(
+        set_ops_trust(settings, args.credential_id, trusted=args.action == "trust-key")
+    )
+    sys.stdout.write(message + "\n")
+
+
 def cmd_errors(args: argparse.Namespace) -> None:
     if args.action == "catalog":
         from tower.core.errors.catalog_doc import render_markdown
@@ -220,6 +230,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("audit", help="Action log tools")
     p.add_argument("action", choices=["verify"], help="verify: check the critical hash chain")
     p.set_defaults(func=cmd_audit)
+
+    p = sub.add_parser("ops", help="Remote execution: trust security keys (ops replica only)")
+    p.add_argument("action", choices=["trust-key", "untrust-key"])
+    p.add_argument("credential_id", type=int, help="Key id (GET /v1/auth/factors)")
+    p.set_defaults(func=cmd_ops)
 
     p = sub.add_parser("errors", help="Stored errors and the error code catalog")
     p.add_argument("action", choices=["list", "resolve", "catalog"])

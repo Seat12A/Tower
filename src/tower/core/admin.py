@@ -124,3 +124,43 @@ async def publish_filters_from_file(settings: Settings, path: str, version: str)
     finally:
         await db.dispose()
     sys.stdout.write(f"Published extension filters version {version} ({summary})\n")
+
+
+async def set_ops_trust(settings: Settings, credential_id: int, *, trusted: bool) -> str:
+    """Trust (or distrust) a security key for remote execution. Needs the executor's
+    secret: run it on the ops replica only (``railway run``/shell of that service)."""
+    from sqlalchemy import select
+
+    from tower.core.events.outbox import publish
+    from tower.core.models.login import WebAuthnCredential
+    from tower.core.usecases.ops import ops_mac
+
+    if settings.ops_signing_key is None:
+        raise SystemExit("TOWER_OPS_SIGNING_KEY is not set: run this on the ops replica")
+    key = settings.ops_signing_key.get_secret_value()
+    db = Database(settings)
+    try:
+        async with db.transaction() as session:
+            cred = await session.scalar(
+                select(WebAuthnCredential).where(WebAuthnCredential.id == credential_id)
+            )
+            if cred is None:
+                raise SystemExit(f"Unknown credential {credential_id}")
+            cred.ops_mac = (
+                ops_mac(key, cred.account_id, cred.credential_id, cred.public_key)
+                if trusted
+                else None
+            )
+            await publish(
+                session,
+                "ops.key_trusted" if trusted else "ops.key_untrusted",
+                {"credential_id": str(cred.id), "account_id": str(cred.account_id)},
+                aggregate_type="account",
+                aggregate_id=cred.account_id,
+                actor="system:cli",
+            )
+            return f"key {cred.id} of account {cred.account_id} " + (
+                "trusted" if trusted else "no longer trusted"
+            )
+    finally:
+        await db.dispose()

@@ -27,7 +27,6 @@ PostgreSQL 16 (Railway). SQLAlchemy 2 en asynchrone (asyncpg), migrations Alembi
 | `event_cursors` | Position de chaque consommateur nommé dans l'outbox |
 | `jobs` | File de travaux (file, type, payload, priorité, statut, tentatives, bail, dédoublonnage) |
 | `service_clients` | Clients machine : nom, empreinte SHA-256 du token, scopes, révocation |
-| `staff_members` | **Plus lue** depuis la migration 0021 (remplacée par les comptes) ; supprimée au déploiement suivant |
 | `error_reports` | Erreurs stockées, agrégées par empreinte (voir [error-handling.md](error-handling.md)) |
 
 ## Tables du routeur de modèles (migration 0002)
@@ -207,6 +206,8 @@ Règles : [auth.md](auth.md#comptes-rôles-et-permissions-personnelles).
 | `accounts` | Un compte par personne (équipe et public) : `display_name`, `status` (`active`, `restricted`, `banned`) |
 | `account_links` | Identités liées : `provider` (`discord`, `x`), `external_id` (`BIGINT`) ; unique par fournisseur et identifiant, et par compte et fournisseur |
 | `roles` | Rôles ordonnés : `name` (unique sans casse), `kind` (`base`, `visitors`, `custom` ; un seul `base` et un seul `visitors`), `position` (≥ 0, plus haut = plus élevé), `permissions` (`TEXT[]`), `public` |
+| `roles.quotas` | Colonne `JSONB` (défaut `{}`) : limite quotidienne par nom de quota pour les titulaires du rôle (voir [quotas.md](quotas.md)) |
+| `quota_counters` | Compteurs quotidiens : clé primaire (`subject`, `quota`, `day`), `used` ; `subject` = `account:<id>` ou `ip:<hash à clé>` ; purgés après 7 jours |
 | `account_roles` | Attributions (compte, rôle) ; le rôle de base n'y figure jamais (implicite) |
 | `account_permissions` | Permissions personnelles : (compte, permission) → `state` (`allow`, `deny`) ; absence = héritée |
 
@@ -221,6 +222,25 @@ Partitions `audit_log_yAAAAmMM` créées par `audit_log_create_partition(date)` 
 `audit_log_default` ; trigger `audit_log_immutable` (refuse `UPDATE` et `DELETE`). Index :
 `(account_id, created_at)`, `(action, created_at)`, `(target_type, target_id)`, `id`
 partiel `WHERE critical`. Fonctionnement : [auth.md](auth.md#journal-des-actions).
+
+## Connexion, sessions, seconds facteurs, OAuth, exécution à distance (migration 0022)
+
+Règles : [auth.md](auth.md#connexion), [ops.md](ops.md). La migration supprime aussi
+`staff_members` (plus lue depuis la 0021 ; recréée vide au retour arrière).
+
+| Table | Rôle |
+|---|---|
+| `account_identities` | Identités de connexion hors X et Discord : `provider` (`google`, `apple`, `github`, `email`), `subject` (ID chez le fournisseur ou adresse normalisée), unique par (`provider`, `subject`), `last_used_at` |
+| `webauthn_credentials` | Clés de sécurité et clés d'accès : `credential_id` (unique), `public_key` (COSE), `sign_count`, `name`, `discoverable` (connexion sans identifiant), `ops_mac` (HMAC posé par l'exécuteur `ops` seulement), `last_used_at` |
+| `totp_factors` | Application d'authentification, une par compte : `secret_enc` (AES-GCM, nonce en tête), `confirmed_at`, `last_step` (dernier pas accepté) |
+| `recovery_codes` | Codes de secours : empreinte SHA-256 (unique), `used_at` |
+| `auth_sessions` | Sessions côté serveur : `kind` (`web`, `secure`, `oauth`), `token_hash` et `refresh_hash` (SHA-256, uniques), `parent_id` (session normale d'une session sécurisée, ou famille de jetons OAuth ; `ON DELETE CASCADE`), `client_id`, `audience`, `scope`, `method`, `factor` (`webauthn`, `totp`, `recovery`), `user_agent`, `ip` (sessions sécurisées seulement), `last_seen_at`, `last_presence_at`, `expires_at`, `refresh_expires_at`, `revoked_at` |
+| `auth_challenges` | Défis et demandes à usage unique : `handle_hash` (unique), `purpose` (`oauth_login`, `email_login`, `webauthn_register`, `webauthn_login`, `secure_open`, `confirm`, `authorize`, `auth_code`), `account_id`, `session_id`, `challenge`, `data` JSONB, `expires_at`, `used_at` ; purgés un jour après expiration |
+| `oauth_clients` | Clients OAuth publics : `client_id` (aléatoire `t12c_…` ou URL de document de métadonnées), `name`, `redirect_uris` |
+| `ops_commands` | Commandes à distance : `kind` (`sql`, `python`), `mode` (`read`, `write`), `body`, `status`, `stage` (`run`, `preview`, `commit`), `nonce`, `expires_at`, `signatures` JSONB, `preview`, `result`, `error` |
+
+La maintenance de hangar purge les défis expirés depuis un jour et les sessions mortes
+depuis sept jours.
 
 ## Index notables
 

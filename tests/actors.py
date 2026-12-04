@@ -28,6 +28,15 @@ def person(
     for role in roles:
         held |= PRESETS[role]
     rank = 2 if "editor" in roles else 1 if roles else 0
+    # Without a service, the person acts in a website secure session (critical
+    # permissions usable); through a service they stay dormant.
     return Actor.account(
-        discord_id, frozenset(held), via, discord_id=discord_id, is_owner=is_owner, rank=rank
+        discord_id,
+        frozenset(held),
+        via,
+        discord_id=discord_id,
+        is_owner=is_owner,
+        rank=rank,
+        channel="web",
+        secure_factor=None if via is not None else "webauthn",
     )

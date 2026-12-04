@@ -9,7 +9,9 @@ Documentation interactive : `/docs` (hors production). Format d'erreur : voir
 | En-tête | Usage |
 |---|---|
 | `Authorization: Bearer t12a_…` | Client de service (bot, outils) |
-| `X-Acting-Discord-Id: <id>` | Membre de l'équipe qui agit via le service |
+| `X-Acting-Discord-Id: <id>` | Personne qui agit via le service (jamais de permission critique) |
+| `Authorization: Bearer t12u_…` | Jeton d'accès OAuth d'une personne (client MCP…), audience `TOWER_PUBLIC_URL` |
+| Cookies `t12a_session`, `t12a_secure` | Site : session normale et session sécurisée ; écritures depuis une origine de confiance (`Origin`) |
 | `X-Request-ID` | Optionnel ; renvoyé dans la réponse et dans les erreurs |
 | `Last-Event-ID` | Reprise du flux SSE |
 
@@ -151,6 +153,17 @@ data: {"id":"1300-42","topic":"case.transitioned","aggregate_type":"case",...}
 Erreurs : `TWR-EVT-003` (nom invalide), `TWR-EVT-001` (curseur invalide). Voir
 [events.md](events.md#curseurs-stockés-des-clients-de-service).
 
+## Quotas quotidiens
+
+| Méthode | Chemin | Permission |
+|---|---|---|
+| GET | `/v1/me/quotas` → `{items: [{quota, limit, used, remaining, resets_at}]}` | compte connecté (sinon `401`/`403`) |
+| GET | `/v1/quotas` → `{items: [{quota, default_limit}]}` (catalogue) | `usage:read` |
+| PUT | `/v1/roles/{role_id}/quotas` `{limits: {<quota>: <entier 0..1000000>}}` → `{role_id, limits}` (remplace) | `quotas:manage` (critique : session sécurisée) |
+
+Quota atteint sur un endpoint mesuré : `429` `TWR-QTA-001` (`details` : `quota`, `limit`,
+`resets_at`). Nom inconnu ou limite invalide : `422` `TWR-QTA-002`. Voir [quotas.md](quotas.md).
+
 ## Usage et budgets
 
 | Méthode | Chemin | Permission |
@@ -190,6 +203,7 @@ reçoit un compte au premier usage. Les IDs (comptes, rôles, Discord) sont des 
 | POST | `/v1/roles` | `roles:manage` ; `{name, permissions[], public, position?}` → `201` (position par défaut : 1, en bas des rôles personnalisés) |
 | PATCH | `/v1/roles/{role_id}` | `roles:manage` ; `{name?, permissions?, public?, position?}` (déplacer décale les autres rôles) |
 | DELETE | `/v1/roles/{role_id}` | `roles:manage` ; `204` ; rôles personnalisés seulement |
+| POST | `/v1/accounts/{account_id}/status` | `{status, reason, confirmation?}` : `restricted` avec `users:restrict` ; `banned` ou levée avec `users:ban` (session sécurisée, reconfirmation par clé pour bannir) ; jamais sur soi |
 | GET | `/v1/audit?account_id=&action=&target_type=&target_id=&outcome=&before=&limit=` | `audit:read`, ou `account_id` = soi-même ; du plus récent au plus ancien ; `next_before` pour la page suivante |
 
 `AccountOut` : `id`, `display_name`, `status` (`active`, `restricted`, `banned`),
@@ -205,6 +219,50 @@ Entrée du journal : `id`, `created_at`, `actor`, `account_id`, `channel`, `acti
 `request_id`, `critical`.
 
 Les routes `/v1/staff` sont **supprimées** (session 2 de la refonte).
+
+Toutes les permissions critiques (`roles:manage`, `permissions:*`, `audit:read`…)
+exigent une session sécurisée sur le site : `TWR-AUTH-006` par le bot ou un client OAuth.
+
+## Connexion, sessions et seconds facteurs
+
+Règles détaillées : [auth.md](auth.md#connexion). Préfixe `/v1/auth`.
+
+| Méthode | Chemin | Rôle |
+|---|---|---|
+| GET | `/providers` | Méthodes disponibles (`{"methods": [...]}`) |
+| GET | `/login/{provider}?return_to=&link=` | Redirige vers le fournisseur (`link=true` : liaison, connexion récente) |
+| GET, POST | `/callback/{provider}` | Retour du fournisseur : cookie de session, redirection vers `return_to` (`?error=TWR-…` en cas d'échec) |
+| POST | `/email` | `{email, return_to?}` → 202, lien de connexion par e-mail |
+| GET, POST | `/email/verify` | Page du lien, puis connexion |
+| POST | `/passkey/options`, `/passkey` | Connexion par clé d'accès |
+| GET | `/session` | Session courante : `account_id`, `channel`, `secure`, `secure_factor`, `critical_dormant` |
+| POST | `/logout` | Fin de la session (204) |
+| GET, DELETE | `/sessions`, `/sessions/{id}` | Mes sessions ; révocation |
+| GET, DELETE | `/methods`, `/methods/{kind}/{id}` | Mes méthodes de connexion ; retrait (connexion récente, jamais la dernière) |
+| GET | `/factors` | Clés (`ops_trusted`), TOTP, codes de secours restants |
+| POST | `/webauthn/options`, `/webauthn` | Enregistrer une clé (`{passkey}` puis `{handle, credential, name?}`) |
+| DELETE | `/webauthn/{id}` | Retirer une clé (session sécurisée) |
+| POST | `/totp`, `/totp/confirm` | Activer une application d'authentification ; renvoie dix codes de secours |
+| DELETE | `/totp` | Retirer l'application (session sécurisée) |
+| POST | `/recovery-codes` | Nouveaux codes de secours (session sécurisée) |
+| POST | `/secure/options`, `/secure` | Ouvrir une session sécurisée (`{handle, credential}`, `{totp_code}` ou `{recovery_code}`) |
+| POST | `/secure/presence` | Signal de présence de la fenêtre (toutes les 30 à 60 s) |
+| DELETE | `/secure` | Fermer la session sécurisée |
+| POST | `/confirmations` | `{action, target}` → défi de reconfirmation par clé (`users:ban`, `accounts:delete`) |
+
+## Serveur d'autorisation OAuth
+
+Voir [auth.md](auth.md#serveur-dautorisation-oauth-mcp-et-autres-clients) : 
+`/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`
+(et `/mcp`), `POST /oauth/register`, `GET /oauth/authorize`,
+`POST /oauth/authorize/decision`, `POST /oauth/token`, `POST /oauth/revoke`. Réponses au
+format OAuth (`error`, `error_description`).
+
+## Exécution à distance
+
+Voir [ops.md](ops.md) : `POST /v1/ops/commands`, `POST /v1/ops/commands/{id}/options`,
+`POST /v1/ops/commands/{id}/signatures`, `GET /v1/ops/commands[/{id}]` (`ops:execute`,
+session sécurisée ouverte avec une clé).
 
 ## Ingestion et liste de suivi
 

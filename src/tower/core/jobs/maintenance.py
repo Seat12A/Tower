@@ -26,6 +26,15 @@ _TRY_LOCK = text("SELECT pg_try_advisory_xact_lock(hashtext(:name))")
 _PURGE_RESOLVED_ERRORS = text(
     "DELETE FROM error_reports WHERE resolved_at < now() - make_interval(days => :days)"
 )
+# Raw SQL: the maintenance must not load the ORM models into every hangar replica.
+_PURGE_QUOTA_COUNTERS = text("DELETE FROM quota_counters WHERE day < current_date - 7")
+_PURGE_AUTH = (
+    text("DELETE FROM auth_challenges WHERE expires_at < now() - interval '1 day'"),
+    text(
+        "DELETE FROM auth_sessions"
+        " WHERE coalesce(refresh_expires_at, expires_at) < now() - interval '7 days'"
+    ),
+)
 _PURGE_EVENTS = text(
     """
     DELETE FROM events WHERE id IN (
@@ -76,7 +85,9 @@ async def run_maintenance(
         errors = await session.execute(
             _PURGE_RESOLVED_ERRORS, {"days": settings.error_retention_days}
         )
-        return jobs + int(events.rowcount) + int(errors.rowcount)  # type: ignore[attr-defined]
+        purged = [await session.execute(sql) for sql in (_PURGE_QUOTA_COUNTERS, *_PURGE_AUTH)]
+        rows: list[int] = [r.rowcount for r in (events, errors, *purged)]  # type: ignore[attr-defined]
+        return jobs + sum(rows)
 
     async def audit_partitions(session: AsyncSession) -> int:
         today = datetime.now(UTC).date()

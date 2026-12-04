@@ -106,7 +106,13 @@ CRITICAL_PERMISSIONS = frozenset(
         Permission.OPS_EXECUTE,
     }
 )
-"""Their use is chained in the audit log (secure session enforcement: session 3)."""
+"""Usable only in a secure session opened on the website with a second factor; never
+through a service (bot), an OAuth client (MCP) or a normal session. Their use is chained
+in the audit log."""
+
+RECONFIRM_PERMISSIONS = frozenset({Permission.USERS_BAN, Permission.OPS_EXECUTE})
+"""Each use needs a fresh security-key signature bound to the action, even in a secure
+session (account deletion too)."""
 
 VISITOR_ALLOWED = frozenset(
     {
@@ -305,6 +311,15 @@ class Actor:
     is_owner: bool = False
     rank: int = 0
     """Position of the account's highest role (``OWNER_RANK`` for an owner)."""
+    dormant: frozenset[Permission] = field(default_factory=frozenset)
+    """Critical permissions held but not usable here (no secure session, or a channel
+    that never allows them)."""
+    session_id: int | None = None
+    """Server-side session (web, secure or OAuth) the actor was resolved from."""
+    secure_factor: str | None = None
+    """Second factor of the open secure session (``webauthn``, ``totp``, ``recovery``)."""
+    channel: str | None = None
+    """``web``, ``oauth`` (client id in ``via``), or None (service, CLI, job)."""
 
     @property
     def label(self) -> str:
@@ -319,7 +334,17 @@ class Actor:
     def can(self, permission: Permission) -> bool:
         return permission in self.permissions
 
+    @property
+    def secure(self) -> bool:
+        return self.secure_factor is not None
+
     def require(self, permission: Permission) -> None:
+        if permission in self.dormant:
+            raise PermissionDenied(
+                f"Permission {permission.value} needs a secure session",
+                code=ec.AUTH_SECURE_SESSION_REQUIRED,
+                permission=permission.value,
+            )
         if permission not in self.permissions:
             raise PermissionDenied(
                 f"Missing permission: {permission.value}", permission=permission.value
@@ -360,18 +385,32 @@ class Actor:
         discord_id: int | None = None,
         is_owner: bool = False,
         rank: int = 0,
+        session_id: int | None = None,
+        secure_factor: str | None = None,
+        channel: str | None = None,
+        client_id: str | None = None,
     ) -> Actor:
         """A person. Through a service, rights = effective permissions ∩ the service's
-        scopes (a bot token never widens what the person holds)."""
+        scopes (a bot token never widens what the person holds).
+
+        Critical permissions stay dormant unless the person acts directly on the website
+        (``channel="web"``) in a secure session (``secure_factor`` set): never through a
+        service or an OAuth client, owners included."""
         held = GRANTABLE_PERMISSIONS if is_owner else permissions & GRANTABLE_PERMISSIONS
         if via is not None:
             held = held & via.permissions
+        usable_critical = via is None and channel == "web" and secure_factor is not None
+        dormant = frozenset() if usable_critical else held & CRITICAL_PERMISSIONS
         return cls(
             ActorKind.ACCOUNT,
             str(account_id),
-            held,
-            via=via.id if via is not None else None,
+            held - dormant,
+            via=via.id if via is not None else client_id,
             discord_id=discord_id,
             is_owner=is_owner,
             rank=OWNER_RANK if is_owner else rank,
+            dormant=dormant,
+            session_id=session_id,
+            secure_factor=secure_factor if usable_critical else None,
+            channel=channel,
         )

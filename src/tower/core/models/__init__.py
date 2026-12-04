@@ -19,7 +19,6 @@ from tower.core.models.auth import (
     AuditEntry,
     Role,
     ServiceClient,
-    StaffMember,
 )
 from tower.core.models.badges import (
     Badge,
@@ -88,14 +87,28 @@ from tower.core.models.llm import (
     LLMModel,
     LLMRoute,
 )
+from tower.core.models.login import (
+    AccountIdentity,
+    AuthChallenge,
+    AuthSession,
+    OAuthClient,
+    OpsCommand,
+    QuotaCounter,
+    RecoveryCode,
+    TotpFactor,
+    WebAuthnCredential,
+)
 
 __all__ = [
     "Account",
+    "AccountIdentity",
     "AccountLink",
     "AccountPermission",
     "AccountRole",
     "AtlasSyncState",
     "AuditEntry",
+    "AuthChallenge",
+    "AuthSession",
     "Badge",
     "BadgeAffiliation",
     "BadgeEvent",
@@ -149,9 +162,13 @@ __all__ = [
     "MediaAsset",
     "NewsFeed",
     "NewsItem",
+    "OAuthClient",
     "Observation",
     "ObservationCounter",
+    "OpsCommand",
     "PlatformAccount",
+    "QuotaCounter",
+    "RecoveryCode",
     "ReferenceFact",
     "Review",
     "Role",
@@ -160,9 +177,10 @@ __all__ = [
     "SourceCacheEntry",
     "SourceRegistryEntry",
     "SourceRegistryVersion",
-    "StaffMember",
+    "TotpFactor",
     "Verdict",
     "VerdictBand",
     "WatchedAccount",
     "WatchedAccountEvent",
+    "WebAuthnCredential",
 ]

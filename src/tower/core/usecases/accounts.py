@@ -14,7 +14,7 @@ Every write publishes its event, which ``outbox.publish`` records in the audit l
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -41,7 +41,14 @@ from tower.core.domain.security import (
     to_permission,
 )
 from tower.core.events.outbox import publish
-from tower.core.models.auth import Account, AccountLink, AccountPermission, AccountRole, Role
+from tower.core.models.auth import (
+    Account,
+    AccountLink,
+    AccountPermission,
+    AccountRole,
+    AccountStatus,
+    Role,
+)
 
 _MAX_NAME = 100
 DISCORD = "discord"
@@ -649,3 +656,65 @@ async def seed_default_roles(session: AsyncSession) -> None:
                 )
             )
     await session.flush()
+
+
+# --- Account status (restriction, ban) ------------------------------------------------
+
+
+async def set_account_status(
+    session: AsyncSession,
+    actor: Actor,
+    account_id: int,
+    status: str,
+    *,
+    reason: str,
+    admin_ids: Collection[int],
+    confirm: Callable[[str, str], Awaitable[None]] | None = None,
+) -> AccountView:
+    """Restrict (``users:restrict``), ban or unban (``users:ban``) an account. A ban is
+    reconfirmed with a security key bound to this target (``confirm``)."""
+    if status not in {s.value for s in AccountStatus}:
+        raise InvalidInput("Unknown account status", status=status[:20])
+    account = await _account(session, account_id, lock=True)
+    needs_ban = AccountStatus.BANNED.value in (status, account.status)
+    actor.require(Permission.USERS_BAN if needs_ban else Permission.USERS_RESTRICT)
+    if actor.account_id == account_id:
+        raise PermissionDenied("You cannot change your own status", code=ec.ACC_HIERARCHY)
+    await _target_rank(session, actor, account, admin_ids)
+    if status == AccountStatus.BANNED.value:
+        if confirm is None:
+            raise PermissionDenied(
+                "A ban must be confirmed with a security key",
+                code=ec.AUTH_CONFIRMATION_REQUIRED,
+            )
+        await confirm("users:ban", str(account_id))
+    previous = account.status
+    if previous == status:
+        return await account_view(session, account, admin_ids)
+    account.status = status
+    account.updated_at = func.now()
+    await session.flush()
+    if status == AccountStatus.BANNED.value:
+        # A ban ends every session at once.
+        from tower.core.models.login import AuthSession
+
+        await session.execute(
+            update(AuthSession)
+            .where(AuthSession.account_id == account_id, AuthSession.revoked_at.is_(None))
+            .values(revoked_at=func.now())
+        )
+    await publish(
+        session,
+        "account.status_changed",
+        {
+            "account_id": str(account_id),
+            "from": previous,
+            "to": status,
+            "reason": reason[:500],
+        },
+        aggregate_type="account",
+        aggregate_id=account_id,
+        actor=actor.label,
+    )
+    await session.refresh(account)
+    return await account_view(session, account, admin_ids)

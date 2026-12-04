@@ -19,7 +19,8 @@ modération.
 | [events.md](events.md) | Bus d'événements (outbox, LISTEN/NOTIFY, consommateurs, SSE) |
 | [jobs.md](jobs.md) | File de travaux, worker hangar, relances, bail, maintenance |
 | [services.md](services.md) | Écrire et brancher un service (fact-check, modération…) |
-| [auth.md](auth.md) | Acteurs, rôles, permissions, tokens de service |
+| [auth.md](auth.md) | Acteurs, rôles, permissions, connexion, sessions, session sécurisée, seconds facteurs, serveur OAuth, tokens de service |
+| [ops.md](ops.md) | Exécution à distance (`ops:execute`) : exécuteur séparé, commandes signées par clé, deux temps, quatre yeux |
 | [error-handling.md](error-handling.md) | Gestion des erreurs : codes, stockage, incidents |
 | [errors.md](errors.md) | Catalogue des codes d'erreur (**généré**) |
 | [logging.md](logging.md) | Logs structurés et affichage dans Railway |
@@ -29,6 +30,7 @@ modération.
 | [ingestion.md](ingestion.md) | Ingestion multi-plateforme : API de l'extension, quotas, vie privée, partitions, copies, liste de suivi |
 | [extension.md](extension.md) | Guide d'implémentation de l'extension Chromium : présentation du projet, contrat avec l'API, i18n obligatoire, architecture MV3, étapes (observations, verdicts, badges), vie privée, tests, points ouverts |
 | [fact-check.md](fact-check.md) | Fact-check implémenté (lot 3) : flux, services et jobs, enquête, Atlas, confiance, quota, revue, langues, budgets, fournisseur factice, évaluation, réglages |
+| [quotas.md](quotas.md) | Quotas quotidiens par compte : catalogue, limites par défaut, paliers de confiance, limites par rôle, API, stockage, purge |
 | [badges.md](badges.md) | Badges de vérification Seat 12A : catégories, affiliations, clés d'organisation, demandes, signalements, import Wikidata, vérification X, lookup de l'extension |
 | [radar.md](radar.md) | Radar : lecture des comptes suivis par l'API X, planification adaptative, coûts, vérifications de l'API |
 | [intercom.md](intercom.md) | Bot Discord : commandes, notifications, reprise du flux, langues, RAM |
