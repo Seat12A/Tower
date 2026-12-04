@@ -488,10 +488,11 @@ async def request_ai(session: AsyncSession, actor: Actor, ref: CaseRef) -> int |
         raise InvalidInput(
             "The case has no content to investigate", code=ec.DOS_NO_CONTENT, case=case.short_id
         )
-    await quotas.consume(session, actor, Quota.FACTCHECK_AI_REQUEST)
     result = await drafts.request_factcheck(
         session, actor, platform=platform, external_id=external_id
     )
+    if not result.duplicate:  # a deduplicated request costs nothing
+        await quotas.consume(session, actor, Quota.FACTCHECK_AI_REQUEST)
     await case_uc.add_case_event(
         session, case, actor, "ai_request", data={"duplicate": result.duplicate}
     )

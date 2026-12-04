@@ -485,7 +485,8 @@ async def test_accept_by_editor_validates(db: Database) -> None:
     assert {r.origin for r in rows.values()} == {"original"}
     assert all(r.validated_by == EDITOR.label for r in rows.values()) and set(rows) == {"fr", "en"}
     topics = [e.topic for e in await events(db)]
-    assert topics == [
+    assert topics == [  # requested -> investigating -> reviewing -> published
+        "case.transitioned",
         "case.transitioned",
         "case.transitioned",
         "draft.reviewed",

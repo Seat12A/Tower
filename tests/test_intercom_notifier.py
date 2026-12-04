@@ -317,3 +317,31 @@ async def test_security_topics_subscribed_only_when_alert_channel_is_configured(
     disabled = FakeGate([[case_event("1-1")]])
     await run_until(disabled, send, lambda: len(sent) == 2)
     assert "auth.factor_failed" not in disabled.calls[0][1]
+
+
+def test_discussion_topics_are_subscribed_and_rendered() -> None:
+    assert TOPIC_CHANNELS["discussion.message_posted"] == "cases"
+    assert TOPIC_CHANNELS["discussion.message_reported"] == "cases"
+    base = {"short_id": "abcd1234", "case_id": CASE}
+    posted = format_event(
+        ev(
+            "d-1", "discussion.message_posted", {**base, "kind": "method_objection", "excerpt": "x"}
+        ),
+        "en",
+    )
+    assert posted is not None and posted[0] == "cases" and not posted[1].ephemeral
+    assert "abcd1234" in posted[1].text and "method_objection" in posted[1].text
+    fr = format_event(
+        ev("d-1", "discussion.message_posted", {**base, "kind": "correction_request"}), "fr"
+    )
+    assert fr is not None and "réponse" in fr[1].title
+    reported = format_event(
+        ev("d-2", "discussion.message_reported", {**base, "kind": "comment", "reason": "spam"}),
+        "en",
+    )
+    assert reported is not None and "`spam`" in reported[1].text and "abcd1234" in reported[1].text
+
+
+def test_discussion_comment_is_not_notified() -> None:
+    comment = ev("d-3", "discussion.message_posted", {"short_id": "abcd1234", "kind": "comment"})
+    assert format_event(comment, "en") is None

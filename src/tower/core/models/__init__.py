@@ -41,6 +41,7 @@ from tower.core.models.cases import (
     CaseReview,
     CaseVerdict,
 )
+from tower.core.models.discussions import CaseDiscussion, DiscussionMessage, DiscussionReport
 from tower.core.models.errors import ErrorReport
 from tower.core.models.events import Event, EventCursor
 from tower.core.models.factcheck import (
@@ -131,6 +132,7 @@ __all__ = [
     "BudgetReservation",
     "Case",
     "CaseClaimGroup",
+    "CaseDiscussion",
     "CaseEvent",
     "CaseEvidence",
     "CaseInstruction",
@@ -151,6 +153,8 @@ __all__ = [
     "ContentSnapshot",
     "ContextNote",
     "ContextNoteTranslation",
+    "DiscussionMessage",
+    "DiscussionReport",
     "DomainIdentity",
     "ElectionEntry",
     "Entity",

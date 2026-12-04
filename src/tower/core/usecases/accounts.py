@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -28,6 +28,7 @@ from tower.core.domain.security import (
     DEFAULT_ROLES,
     GRANTABLE_PERMISSIONS,
     OWNER_RANK,
+    RESTRICTED_WRITE,
     VISITOR_ALLOWED,
     Actor,
     ActorKind,
@@ -66,6 +67,9 @@ class RoleView:
     members: int
 
 
+MAX_RESTRICTION = timedelta(days=365)
+
+
 @dataclass(frozen=True, slots=True)
 class AccountView:
     id: int
@@ -80,6 +84,7 @@ class AccountView:
     denied: tuple[str, ...]
     effective: tuple[str, ...]
     created_at: datetime
+    restricted_until: datetime | None = None
 
 
 def _values(permissions: Iterable[Permission]) -> tuple[str, ...]:
@@ -132,6 +137,10 @@ async def account_view(
     effective = effective_permissions(granted, allowed, denied, is_owner=is_owner)
     if account.status == "banned":
         effective = frozenset()
+    elif account.status == "restricted" and (
+        account.restricted_until is None or account.restricted_until > datetime.now(UTC)
+    ):
+        effective = effective - RESTRICTED_WRITE
     rank = OWNER_RANK if is_owner else max((r.position for r in roles), default=0)
     return AccountView(
         account.id,
@@ -145,6 +154,7 @@ async def account_view(
         tuple(denied),
         _values(effective),
         account.created_at,
+        account.restricted_until,
     )
 
 
@@ -670,11 +680,19 @@ async def set_account_status(
     reason: str,
     admin_ids: Collection[int],
     confirm: Callable[[str, str], Awaitable[None]] | None = None,
+    until: datetime | None = None,
 ) -> AccountView:
-    """Restrict (``users:restrict``), ban or unban (``users:ban``) an account. A ban is
-    reconfirmed with a security key bound to this target (``confirm``)."""
+    """Restrict (``users:restrict``, writing suspended until ``until`` or until lifted),
+    ban or unban (``users:ban``) an account. A ban is reconfirmed with a security key
+    bound to this target (``confirm``)."""
     if status not in {s.value for s in AccountStatus}:
         raise InvalidInput("Unknown account status", status=status[:20])
+    if until is not None:
+        now = datetime.now(UTC)
+        if status != AccountStatus.RESTRICTED.value or until.tzinfo is None:
+            raise InvalidInput("An end date only applies to a restriction", field="until")
+        if not now < until <= now + MAX_RESTRICTION:
+            raise InvalidInput("A restriction ends within a year", field="until")
     account = await _account(session, account_id, lock=True)
     needs_ban = AccountStatus.BANNED.value in (status, account.status)
     actor.require(Permission.USERS_BAN if needs_ban else Permission.USERS_RESTRICT)
@@ -689,9 +707,11 @@ async def set_account_status(
             )
         await confirm("users:ban", str(account_id))
     previous = account.status
-    if previous == status:
+    restricted_until = until if status == AccountStatus.RESTRICTED.value else None
+    if previous == status and account.restricted_until == restricted_until:
         return await account_view(session, account, admin_ids)
     account.status = status
+    account.restricted_until = restricted_until
     account.updated_at = func.now()
     await session.flush()
     if status == AccountStatus.BANNED.value:
@@ -710,6 +730,7 @@ async def set_account_status(
             "account_id": str(account_id),
             "from": previous,
             "to": status,
+            "until": None if restricted_until is None else restricted_until.isoformat(),
             "reason": reason[:500],
         },
         aggregate_type="account",

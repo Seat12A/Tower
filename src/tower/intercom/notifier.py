@@ -51,6 +51,8 @@ TOPIC_CHANNELS: dict[str, str] = {
     "case.opened": "cases",
     "case.transitioned": "cases",
     DRAFT_READY: "cases",
+    "discussion.message_posted": "cases",
+    "discussion.message_reported": "cases",
     "watchlist.changed": "admin",
     "extension_filters.published": "admin",
 }
@@ -180,6 +182,34 @@ def format_event(event: SseEvent, locale: str) -> tuple[str, Reply] | None:
                 _detail(locale, "platform", _platform(p)),
                 _detail(locale, "from", _status(locale, p.get("from"))),
                 _detail(locale, "to", _status(locale, p.get("to"))),
+            ),
+        )
+    elif topic == "discussion.message_posted":
+        if p.get("kind") not in ("method_objection", "correction_request"):
+            return None  # only messages that need a team response are notified
+        reply = _notification(
+            locale,
+            "notify.title.discussion.message_posted",
+            emojis.EXCLAMATION,
+            "warning",
+            details=(
+                _detail(locale, "case", case_short(p, "case_id")),
+                _detail(locale, "kind", p.get("kind")),
+                _detail(
+                    locale, "excerpt", short(" ".join(str(p.get("excerpt") or "-").split()), 200)
+                ),
+            ),
+        )
+    elif topic == "discussion.message_reported":
+        reply = _notification(
+            locale,
+            "notify.title.discussion.message_reported",
+            emojis.WARNING,
+            "warning",
+            details=(
+                _detail(locale, "case", case_short(p, "case_id")),
+                _detail(locale, "kind", p.get("kind")),
+                _detail(locale, "reason", p.get("reason", "?")),
             ),
         )
     elif topic == "watchlist.changed":

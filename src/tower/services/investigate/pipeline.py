@@ -886,7 +886,16 @@ def assess_judgement(
         )
         for label in valid_labels
     ]
-    independence = assess_independence(refs)
+    # A tier raised by the judge is shown, but never counts towards corroboration:
+    # the standing of a source never comes from a model.
+    independence = assess_independence(
+        [
+            r
+            if by_label[r.passage_id].first_party or r.passage_id not in judged
+            else replace(r, tier=by_label[r.passage_id].tier)
+            for r in refs
+        ]
+    )
     veracity, need, downgraded = apply_independence_rule(
         judge.veracity,
         judge.context_need,

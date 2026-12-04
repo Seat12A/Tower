@@ -20,6 +20,7 @@ from tower.core.adapters.knowledge.wikidata_sites import (
 from tower.core.config import Settings
 from tower.core.db.database import Database
 from tower.core.domain import error_codes as ec
+from tower.core.errors import get_reporter
 from tower.core.factcheck import names, runtime
 from tower.core.factcheck.standings import apply_identities, identity_lookup
 from tower.core.jobs.queue import JobRecord, PermanentError, RetryLater
@@ -116,6 +117,7 @@ async def test_identity_refresh_errors(db: Database, settings: Settings) -> None
 
     with pytest.raises(RetryLater):
         await identity_refresh(_ctx(db, settings, {"class": "Q11032"}), stream=broken)
+    await get_reporter().flush()
     reports = await scalar(db, "SELECT count(*) FROM error_reports WHERE code = 'TWR-ATL-016'")
     assert reports == 1
 
@@ -205,4 +207,5 @@ async def test_subject_sites_failure_does_not_stop_the_investigation(
     assert await scalar(db, "SELECT stage FROM investigations WHERE id = :i", i=inv_id) == (
         "completed"
     )
+    await get_reporter().flush()
     assert await scalar(db, "SELECT count(*) FROM error_reports WHERE code = 'TWR-ATL-017'") == 1

@@ -56,6 +56,8 @@ class AccountOut(BaseModel):
     denied: list[str]
     """Personal permissions in the ``deny`` state (win over every role)."""
     effective_permissions: list[str]
+    restricted_until: datetime | None
+    """End of a temporary restriction (``null``: until lifted)."""
     created_at: datetime
 
     @classmethod
@@ -71,6 +73,7 @@ class AccountOut(BaseModel):
             allowed=list(a.allowed),
             denied=list(a.denied),
             effective_permissions=list(a.effective),
+            restricted_until=a.restricted_until,
             created_at=a.created_at,
         )
 
@@ -356,6 +359,8 @@ class Confirmation(BaseModel):
 class StatusChange(BaseModel):
     status: Literal["active", "restricted", "banned"]
     reason: str = Field(min_length=1, max_length=500)
+    until: datetime | None = None
+    """End of a restriction (timezone-aware, at most one year); only with ``restricted``."""
     confirmation: Confirmation | None = None
     """Security-key confirmation (``POST /v1/auth/confirmations``), required to ban."""
 
@@ -397,6 +402,7 @@ async def change_account_status(
         reason=body.reason,
         admin_ids=_admin_ids(request),
         confirm=confirm,
+        until=body.until,
     )
     _forget(request, background)
     return AccountOut.of(view)

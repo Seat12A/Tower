@@ -68,6 +68,8 @@ class Account(Base):
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     display_name: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, server_default=text("'active'"))
+    restricted_until: Mapped[datetime | None] = mapped_column()
+    """End of a temporary write suspension (``restricted``); ``None``: until lifted."""
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

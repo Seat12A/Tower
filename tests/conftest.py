@@ -149,6 +149,10 @@ async def db(settings: Settings, _schema: None) -> AsyncIterator[Database]:
     await database.dispose()
 
 
+TEST_ACCOUNT_IDS = (1001, 1002, 1003)
+"""Accounts created for every test (``person(1001..1003)`` in tests/actors.py)."""
+
+
 @pytest.fixture(autouse=True)
 async def _clean(request: pytest.FixtureRequest) -> AsyncIterator[None]:
     if "db" not in request.fixturenames:
@@ -158,6 +162,14 @@ async def _clean(request: pytest.FixtureRequest) -> AsyncIterator[None]:
     async with database.transaction() as session:
         await session.execute(text(f"TRUNCATE {', '.join(TABLES)} RESTART IDENTITY CASCADE"))
         await seed_default_roles(session)
+        # Use-case tests act as ``person(1001..1003)`` (tests/actors.py): those account
+        # ids exist, as they would for any real person (foreign keys to accounts).
+        await session.execute(
+            text(
+                "INSERT INTO accounts (id, display_name) OVERRIDING SYSTEM VALUE "
+                "VALUES (1001, 'test 1001'), (1002, 'test 1002'), (1003, 'test 1003')"
+            )
+        )
     reporter = ErrorReporter(database, process="test")
     set_reporter(reporter)
     yield

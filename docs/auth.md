@@ -238,8 +238,11 @@ un client OAuth (MCP), elles ne sont jamais utilisables.
   n'est pas accepté ici. La suppression de compte utilisera le même mécanisme
   (`accounts:delete`) quand elle existera.
 - **Statut d'un compte** : `POST /v1/accounts/{id}/status` `{status, reason,
-  confirmation?}` : `restricted` avec `users:restrict`, `banned` ou levée d'un bannissement
-  avec `users:ban` (critique, reconfirmation par clé pour bannir) ; jamais sur soi.
+  confirmation?, until?}` : `restricted` avec `users:restrict`, `banned` ou levée d'un
+  bannissement avec `users:ban` (critique, reconfirmation par clé pour bannir) ; jamais sur
+  soi. Une restriction retire `discussions:post`, `cases:contribute` et `cases:create`
+  (`RESTRICTED_WRITE`) des permissions effectives jusqu'à `until` (au plus un an ; sans
+  date, jusqu'à la levée) ; la lecture reste possible.
 - **Alertes** : chaque ouverture de session sécurisée, ajout ou retrait de facteur, échec
   de facteur et action critique est notifié aux propriétaires par intercom
   (`ALERT_TOPICS`, voir [intercom.md](intercom.md)).

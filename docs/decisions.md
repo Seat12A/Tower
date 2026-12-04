@@ -709,3 +709,23 @@ modifiables.
 | `cases:read` ajouté au rôle de base (migration 0023), pas encore au rôle « Visiteurs » | Le verdict proposé est masqué ; les réponses anonymes sont mises en cache et l'extension lit sans compte : ouverture aux anonymes à décider avec le site |
 | Palier de quota lié aux contributions acceptées branché (preuves et notes acceptées) | Point ouvert de la session 3 |
 | Tests de cette session écrits mais **non exécutés** sur PostgreSQL : pgvector ≥ 0.7 introuvable dans le conteneur (installation refusée) | Voir le résumé de session ; à exécuter avant déploiement |
+
+## Session 5 de la refonte : discussions des cases (2026-12-04)
+
+| Décision | Raison |
+|---|---|
+| Types de message en anglais dans l'API : `question`, `refutes` (à charge), `supports` (à décharge), `method_objection`, `correction_request`, `comment` | `refutes`/`supports` reprennent les côtés des éléments d'instruction : le versement au case est direct |
+| Un seul niveau de fil (une réponse à une réponse est rattachée au message de départ) | Lisible, sans arbre de débat à modérer |
+| Réponse de l'équipe portée par le message (`pending` / `accepted` / `rejected` + texte motivé obligatoire), révisable | Compteur « en attente / traitées » par une seule requête ; la révision reste au journal |
+| Pas de modification ni de suppression d'un message par son auteur | Un débat sur les preuves doit rester vérifiable ; la modération masque avec un motif public |
+| Message masqué : place, type et motif gardés, texte et lien retirés (modérateurs : tout) | Transparence de la modération |
+| Fermeture temporaire : motif et fin obligatoires (30 jours au plus) ; les demandes de correction restent ouvertes ; les modérateurs écrivent toujours | Stratégie, section 6 |
+| Mode lent par compte et par fil, sans effet sur l'équipe (`cases:respond`) et les modérateurs | L'équipe doit pouvoir répondre aux objections |
+| Signalement : `discussions:read` et un compte, un par message et par compte ; maintenu = message masqué, tous les signalements du message traités ensemble | Un compte restreint peut encore signaler un abus |
+| Versement au case : par l'auteur du message ou un vérificateur (`cases:review`), une seule fois, élément sourcé seulement, via `add_evidence` (mêmes règles, quota `contributions.submit`) | Passerelle vers les contributions sans circuit parallèle |
+| Droit de réponse : compte X lié par OAuth = vérifié ; comparaison avec l'auteur du contenu du case | Pas de vérification manuelle à maintenir |
+| Restriction d'un compte : `accounts.restricted_until` (au plus un an) ; retire `discussions:post`, `cases:contribute`, `cases:create` tant qu'elle court | « Suspendre temporairement l'écriture » (stratégie, section 5) |
+| Notifications Discord : objections, demandes de correction et signalements seulement, dans le canal des cases ; aucun message recopié dans le forum | Bruit et modération (stratégie, section 6) |
+| Contract de la session 4 dans la migration 0024 : `ck_cases_status` sur les cinq statuts | Le code déployé n'écrit plus les anciennes valeurs depuis la session 4 |
+| Une source relevée par le juge (modèle) ne compte plus pour la corroboration (affichée, mais tier d'origine pour l'indépendance) | Le statut d'une source ne vient jamais d'un modèle ; test existant qui échouait |
+| Une demande d'IA dédoublonnée ne consomme pas le quota `factcheck.ai_request` | Défaut trouvé en exécutant enfin les tests de la session 4 |

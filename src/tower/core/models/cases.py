@@ -27,7 +27,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from tower.core.db.base import Base
-from tower.core.domain.cases import CaseKind, CaseStatus
+from tower.core.domain.cases import CURRENT_STATUSES, CaseKind
 from tower.core.domain.factcheck.values import ContextNeed
 from tower.core.domain.methodology import (
     VERDICTS,
@@ -58,7 +58,7 @@ class Case(Base):
     __tablename__ = "cases"
     __table_args__ = (
         check_in("kind", CaseKind, "kind"),
-        check_in("status", CaseStatus, "status"),
+        check_in("status", CURRENT_STATUSES, "status"),
         check_in("risk", Risk, "risk"),
         CheckConstraint("request_count >= 0", name="request_count"),
         CheckConstraint("reach IS NULL OR reach >= 0", name="reach"),

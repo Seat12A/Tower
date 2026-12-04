@@ -27,6 +27,7 @@ from tower.gate.routes import (
     case_verdicts,
     case_views,
     cases,
+    discussions,
     errors,
     events,
     factcheck,
@@ -100,6 +101,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(cases.router)
     app.include_router(case_instruction.router)
     app.include_router(case_verdicts.router)
+    app.include_router(discussions.router)
     app.include_router(case_verdicts.public_router)  # before factcheck: /v1/factcheck/status
     # Old /v1/dossiers paths (site, extension, tokens of older clients): same handlers,
     # hidden from the schema. Expand step of the dossier -> case rename.

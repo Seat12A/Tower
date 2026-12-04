@@ -133,6 +133,7 @@ rôle Visiteurs, rôles personnalisés) et des **permissions personnelles à tro
 | `incident.opened`, `incident.reopened` | `TOWER_DISCORD_CHANNEL_INCIDENTS` | rouge |
 | `budget.threshold_reached` | `TOWER_DISCORD_CHANNEL_BUDGET` | jaune, rouge à 100 % |
 | `case.opened`, `case.transitioned`, `draft.ready`, `draft.reviewed` | Forum `TOWER_DISCORD_FORUM_CASES` (un post par case, voir ci-dessous) ; repli sans forum : salon texte `TOWER_DISCORD_CHANNEL_CASES` | voir ci-dessous |
+| `discussion.message_posted` (seulement les objections de méthode et demandes de correction : réponse attendue de l'équipe), `discussion.message_reported` | `TOWER_DISCORD_CHANNEL_CASES` (carte : id court du case, type, extrait ou motif) | jaune |
 | `watchlist.changed`, `extension_filters.published` | `TOWER_DISCORD_CHANNEL_ADMIN` | bleu |
 | `ALERT_TOPICS` (alertes de sécurité, voir ci-dessous) | `TOWER_DISCORD_SECURITY_CHANNEL_ID` | rouge |
 
