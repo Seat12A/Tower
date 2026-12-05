@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -29,6 +29,7 @@ from tower.core.domain.methodology import (
     ContributionStatus,
     CorrectionKind,
     EvidenceItem,
+    OrientationTest,
     ReviewVerdict,
     Risk,
     SourceRank,
@@ -203,6 +204,11 @@ def _is_drafter(actor: Actor, row: CaseVerdict) -> bool:
     if row.drafter_account_id is not None and actor.account_id == row.drafter_account_id:
         return True
     return actor.label == row.drafted_by
+
+
+def is_writer(actor: Actor, row: CaseVerdict) -> bool:
+    """Did this person write the verdict row (then they never review or validate it)?"""
+    return _is_drafter(actor, row)
 
 
 def _drafter_error(case: Case) -> PermissionDenied:
@@ -401,12 +407,21 @@ async def review_verdict(
     decision: str,
     best_objection: str,
     objection_answer: str | None = None,
-    orientation: dict[str, bool],
+    orientation: Mapping[str, bool] | None = None,
+    confirm_orientation: bool = False,
     premortem: str | None = None,
     comment: str | None = None,
+    publish: bool = False,
+    reason: str | None = None,
 ) -> CaseReview:
     """Review the submitted verdict (never its writer). Approving verifies the six tests
-    and answers the written best objection; requesting changes sends the verdict back."""
+    and answers the written best objection; requesting changes sends the verdict back.
+
+    ``confirm_orientation`` checks the six tests at once: the reviewer confirms the
+    writer's checks and written answers instead of ticking them one by one.
+    ``publish`` (approve only, ``cases:decide``): the approving reviewer is also the
+    validator, and the verdict is published in the same transaction. Four eyes still
+    hold: the reviewer is never the writer."""
     actor.require(Permission.CASE_REVIEW)
     try:
         verdict_decision = ReviewVerdict(decision)
@@ -414,8 +429,15 @@ async def review_verdict(
         raise _bad(
             "Unknown review decision", code=ec.DOS_BAD_REVIEW, decision=str(decision)[:32]
         ) from None
+    if publish:
+        if verdict_decision is not ReviewVerdict.APPROVE:
+            raise _bad("Only an approval can publish", code=ec.DOS_BAD_REVIEW, field="publish")
+        actor.require(Permission.CASE_DECIDE)
     objection = check_objection(best_objection)
-    checks = parse_orientation(orientation)
+    if confirm_orientation:
+        checks = {t.value: True for t in OrientationTest}
+    else:
+        checks = parse_orientation(orientation or {})
     answer = _clean_text(objection_answer, "objection_answer")
     note = _clean_text(premortem, "premortem")
     remark = _clean_text(comment, "comment")
@@ -469,6 +491,8 @@ async def review_verdict(
         row.updated_at = func.now()
         await session.flush()
         await apply_transition(session, actor, case, CaseStatus.INVESTIGATING, reason=remark)
+    elif publish:
+        await _validate_row(session, actor, case, row, reason)
     return review
 
 
@@ -565,6 +589,27 @@ async def _bridge(
     return verdict
 
 
+async def fresh_approvals(session: AsyncSession, row: CaseVerdict) -> list[CaseReview]:
+    """Approving reviews of the submitted row by someone other than its writer. A review
+    counts only for the content it saw: after a send-back and a new submission, earlier
+    approvals are void."""
+    approvals = (
+        await session.scalars(
+            select(CaseReview).where(
+                CaseReview.case_verdict_id == row.id,
+                CaseReview.decision == ReviewVerdict.APPROVE.value,
+            )
+        )
+    ).all()
+    return [
+        r
+        for r in approvals
+        if r.reviewer_account_id is not None
+        and r.reviewer_account_id != row.drafter_account_id
+        and (row.submitted_at is None or r.created_at >= row.submitted_at)
+    ]
+
+
 async def validate(
     session: AsyncSession, actor: Actor, ref: CaseRef, *, reason: str | None = None
 ) -> Case:
@@ -579,29 +624,19 @@ async def validate(
         raise InvalidInput("No submitted verdict to validate", code=ec.DOS_NO_VERDICT)
     if _is_drafter(actor, row):
         raise _drafter_error(case)
-    approvals = (
-        await session.scalars(
-            select(CaseReview).where(
-                CaseReview.case_verdict_id == row.id,
-                CaseReview.decision == ReviewVerdict.APPROVE.value,
-            )
-        )
-    ).all()
-    # A review counts only for the content it saw: after a send-back and a new
-    # submission, earlier approvals are void.
-    fresh = [
-        r
-        for r in approvals
-        if r.reviewer_account_id is not None
-        and r.reviewer_account_id != row.drafter_account_id
-        and (row.submitted_at is None or r.created_at >= row.submitted_at)
-    ]
-    if not fresh:
+    if not await fresh_approvals(session, row):
         raise InvalidInput(
             "An approving review by another person is required",
             code=ec.DOS_REVIEW_REQUIRED,
             case=case.short_id,
         )
+    return await _validate_row(session, actor, case, row, reason)
+
+
+async def _validate_row(
+    session: AsyncSession, actor: Actor, case: Case, row: CaseVerdict, reason: str | None
+) -> Case:
+    """Publish the approved submitted row and move the case to ``published``."""
     await _publish_row(session, actor, case, row)
     await add_case_event(
         session,

@@ -537,6 +537,7 @@ async def test_build_atlas_from_settings(db: Database) -> None:
             "eurlex",
             "fedlex",
             "canada_laws",
+            "boe",
             "gdelt",
         }
         assert built._search is not None
@@ -555,6 +556,7 @@ async def test_build_atlas_from_settings(db: Database) -> None:
                 "eurlex",
                 "fedlex",
                 "canada_laws",
+                "boe",
                 "gdelt",
                 "insee",  # packaged INSEE series (TOWER_INSEE_SERIES empty)
             }

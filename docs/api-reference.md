@@ -1078,9 +1078,9 @@ Permissions named: `cases:create`
 
 ### `POST /v1/cases/{case_id}/reviews`
 
-Review the submitted verdict (`cases:review`, never its writer).
+Review the submitted verdict (`cases:review`, never its writer). With `publish`, an editor (`cases:decide`) approves and publishes in one action.
 
-Permissions named: `cases:review`
+Permissions named: `cases:decide`, `cases:review`
 
 | Parameter | In | Type | Required | Constraints | Description |
 |---|---|---|---|---|---|
@@ -4593,8 +4593,11 @@ Unknown fields are refused (`extra="forbid"`).
 | `best_objection` | string | yes | max. length 4000 |  |
 | `objection_answer` | string \| null | no | max. length 4000 |  |
 | `orientation` | dict[string, boolean] | no |  |  |
+| `confirm_orientation` | boolean | no | default `False` | Check the six orientation tests at once: you confirm the writer's checks and written answers (`orientation` is then ignored). |
 | `premortem` | string \| null | no | max. length 4000 |  |
 | `comment` | string \| null | no | max. length 4000 |  |
+| `publish` | boolean | no | default `False` | Approve and publish in one action (`approve` only, `cases:decide`): no separate validation. The reviewer is still never the writer of the verdict. |
+| `reason` | string \| null | no | max. length 2000 | Validation reason recorded with the publication (`publish` only). |
 
 <a id="schema-tower-gate-schemas-verdicts-reviewout"></a>
 
@@ -4611,3 +4614,4 @@ Unknown fields are refused (`extra="forbid"`).
 | `comment` | string \| null | yes |  |  |
 | `premortem_suggested` | boolean | yes |  |  |
 | `created_at` | string (date-time) | yes |  |  |
+| `case_status` | string \| null | no |  | Status of the case right after this review (`published` when it also published); only in the answer to the review itself. |

@@ -177,7 +177,9 @@ Comparer les preuves aux conditions écrites à l'étape 2, choisir le verdict (
 
 Rédiger la note (section 5), passer le contrôle d'orientation (section 6), puis
 relecture contradictoire par une **deuxième personne** (section 8). Rien n'est publié
-sans cette relecture.
+sans cette relecture. Le relecteur se fait d'abord son propre avis **sans voir le verdict
+proposé** (cadrage, éléments, sources), puis il le compare au verdict de l'auteur : un
+désaccord devient sa meilleure objection.
 
 ---
 
@@ -343,7 +345,9 @@ noir sur blanc dans le case, il ne se contente pas de « je ne vois pas de
 problème ». C'est le principe de l'avocat du diable, rendu obligatoire. Ce n'est pas un
 détail de forme : demander explicitement d'examiner la possibilité inverse corrige
 mieux les jugements biaisés que de demander d'« être juste et impartial » (Lord, Lepper
-et Preston, 1984).
+et Preston, 1984). Le relecteur peut faire préparer l'objection par sa propre IA, à
+partir de sa lecture à l'aveugle (jamais par l'IA de l'auteur, ancrée sur le verdict) ; il
+la relit, la reprend à son compte et en reste responsable.
 
 ### Le poids dû, pas l'égalité
 
@@ -400,7 +404,9 @@ La méthode est la même pour tous. Ce qui change avec l'ouverture :
   (employé de l'organisation concernée, militant du parti visé, auteur du post).
   Ce n'est pas disqualifiant ; le cacher l'est.
 - **Relecture à quatre yeux** : celui qui rédige ne valide jamais seul. Le relecteur
-  écrit la meilleure objection (test 6).
+  écrit la meilleure objection (test 6). Quand le relecteur est éditeur, relire et
+  publier sont un seul geste : il n'y a pas de troisième passage. L'approbation d'un
+  vérificateur attend la validation d'un éditeur, qui engage Seat 12A.
 - **Désaccord** entre vérificateur et éditeur : il se tranche par les preuves, et il est
   consigné dans le case. Un désaccord persistant sur un point du milieu de l'échelle
   est un signal pour « Invérifiable » ou pour une note plus prudente, pas pour un vote.
