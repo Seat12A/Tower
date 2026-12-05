@@ -33,7 +33,17 @@ la page d'autorisation avec « Authorization error — Unsupported grant_types �
   sans pgvector >= 0.8, compilation de pgvector refusée par le contrôle de permissions).
   Le test modifié reste à lancer en CI ou en local.
 
+- **Production, après déploiement de `4645eb7`** : connexion OAuth de Claude réussie ;
+  outils en lecture appelés pour de vrai depuis Claude Code : `get_method` (aperçu et
+  étape), `search_factchecks`, `registry_lookup`, `atlas_lookup` (réponses vides),
+  `read_post` (`TWR-MCP-005` attendu pour un post inconnu), `check_citation`
+  (`example.com` : `close_match`, correct ; Légifrance : `unreachable`, `TWR-WEB-005`).
+  Aucun outil d'écriture appelé.
+
 ## Points ouverts / suite
-- Redéployer gate puis refaire la connexion depuis Claude.
+- Base de production apparemment vide (fact-checks, registre, statistiques de l'Atlas) :
+  à alimenter pour que les outils de lecture soient utiles.
+- Légifrance injoignable par `check_citation` (blocage du site ou robots.txt ?) : à
+  regarder, c'est une source primaire importante.
 - Si l'erreur d'origine persiste : vérifier que `TOWER_PUBLIC_URL` a exactement l'origine
   (schéma + domaine) sous laquelle la page de consentement est servie.
