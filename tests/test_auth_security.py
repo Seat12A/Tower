@@ -500,6 +500,14 @@ async def test_oauth_flow_audience_rotation_and_no_critical(app: Any, db: Databa
         client_id = reg.json()["client_id"]
         bad = await c.post("/oauth/register", json={"redirect_uris": ["http://evil.test/cb"]})
         assert bad.json()["error"] == "invalid_redirect_uri"
+        # Extra grant types (as in Claude's metadata document) are ignored, but
+        # authorization_code is required.
+        uris = ["http://127.0.0.1:9999/cb"]
+        jwt = "urn:ietf:params:oauth:grant-type:jwt-bearer"
+        extra = {"redirect_uris": uris, "grant_types": ["authorization_code", jwt]}
+        assert (await c.post("/oauth/register", json=extra)).status_code == 201
+        none = await c.post("/oauth/register", json={"redirect_uris": uris, "grant_types": [jwt]})
+        assert none.json()["error"] == "invalid_client_metadata"
     verifier = "v" * 50
     async with browser(app, await web_cookies(db, OWNER)) as c:
         # Unregistered redirect URI: error page, never a redirect.

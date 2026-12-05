@@ -83,8 +83,11 @@ def _validate_metadata(meta: dict[str, Any]) -> tuple[str, tuple[str, ...]]:
             "Only public clients (token_endpoint_auth_method=none) are supported",
             code=ec.OAU_UNSUPPORTED,
         )
+    # Extra grant types are ignored rather than refused: a Client ID Metadata Document
+    # is shared by every server a client talks to (Claude declares jwt-bearer), and the
+    # token endpoint only ever honours authorization_code and refresh_token.
     grants = meta.get("grant_types", ["authorization_code"])
-    if not isinstance(grants, list) or not set(grants) <= {"authorization_code", "refresh_token"}:
+    if not isinstance(grants, list) or "authorization_code" not in grants:
         raise OAuthError(
             "invalid_client_metadata", "Unsupported grant_types", code=ec.OAU_UNSUPPORTED
         )

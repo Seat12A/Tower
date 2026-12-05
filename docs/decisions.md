@@ -761,3 +761,10 @@ modifiables.
 | Réactions : un emoji ou un `:code:`, une par personne et par emoji, 20 emojis différents par message ; aucun effet sur l'ordre du fil ni sur un verdict | Les réactions ne doivent pas devenir un vote |
 | Fermeture : jusqu'à réouverture ou jusqu'à une date (un an au plus), motif facultatif ; les modérateurs écrivent toujours | Plus simple que la fermeture temporaire obligatoire |
 | Pas de modification ni de suppression par l'auteur | Non demandé ; à ajouter si le site en a besoin |
+
+
+## Métadonnées client OAuth tolérantes (2026-12-05)
+
+| Décision | Raison |
+|---|---|
+| Les `grant_types` inconnus d'un client OAuth sont ignorés au lieu d'être refusés ; `authorization_code` reste obligatoire | Le document client de Claude (`https://claude.ai/oauth/mcp-oauth-client-metadata`) déclare aussi `jwt-bearer` et la connexion échouait (« Unsupported grant_types ») ; `/oauth/token` n'accepte de toute façon que `authorization_code` et `refresh_token` |
