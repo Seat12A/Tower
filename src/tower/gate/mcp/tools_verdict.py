@@ -37,6 +37,7 @@ _FIELDS = (
     "would_change",
     "certainty",
     "orientation",
+    "orientation_notes",
 )
 
 VERDICT_PROPERTIES: dict[str, dict[str, Any]] = {
@@ -85,6 +86,13 @@ VERDICT_PROPERTIES: dict[str, dict[str, Any]] = {
         "true before submission: "
         + " ".join(f"{t.value}: {h}" for t, h in ORIENTATION_HELP.items()),
     },
+    "orientation_notes": {
+        "type": "object",
+        "propertyNames": {"enum": [t.value for t in OrientationTest]},
+        "additionalProperties": {"type": "string", "maxLength": 1000},
+        "description": "Your short written answer to each test you check (what you looked "
+        "at and why the note passes it).",
+    },
 }
 _REQUIRED = ("veracity", "context_need", "note", "note_lang", "would_change", "certainty")
 
@@ -94,6 +102,7 @@ def _fields(args: dict[str, Any]) -> dict[str, Any]:
     out.setdefault("context_types", [])
     out.setdefault("links", [])
     out.setdefault("orientation", {})
+    out.setdefault("orientation_notes", {})
     return out
 
 
@@ -192,5 +201,46 @@ register(
         handler=_submit_verdict,
         permission=Permission.CASE_REVIEW,
         read_only=False,
+    )
+)
+
+
+# --- lint_note ---------------------------------------------------------------------------
+
+
+async def _lint_note(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    from tower.core.domain.methodology import lint_note
+
+    return lint_note(
+        args["note"],
+        args["note_lang"],
+        certainty=args.get("certainty"),
+        veracity=args.get("veracity"),
+        links=list(args.get("links") or []),
+    )
+
+
+register(
+    Tool(
+        name="lint_note",
+        title="Check the writing of a note",
+        description=(
+            "Check a public note before saving it (verdict draft or note proposal); nothing "
+            f"is written. Errors: over {NOTE_MAX_CHARS} characters (links not counted), "
+            "links that are not http(s). Warnings: vague attributions ('it seems', 'some "
+            "say'), uncertainty words off the fixed scale or disagreeing with certainty, "
+            "judgements on people, no date, no source link. Wording rules in fr and en."
+        ),
+        input_schema=schema(
+            {
+                "note": VERDICT_PROPERTIES["note"],
+                "note_lang": VERDICT_PROPERTIES["note_lang"],
+                "certainty": VERDICT_PROPERTIES["certainty"],
+                "veracity": VERDICT_PROPERTIES["veracity"],
+                "links": VERDICT_PROPERTIES["links"],
+            },
+            ["note", "note_lang"],
+        ),
+        handler=_lint_note,
     )
 )

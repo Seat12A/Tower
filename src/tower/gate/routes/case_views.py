@@ -12,7 +12,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response
 
 from tower.core.domain.cases import CaseKind, CaseStatus
-from tower.core.domain.factcheck.values import ClaimType, ContextNeed, Veracity
+from tower.core.domain.factcheck.values import ClaimType, ContextNeed, ContextType, Veracity
 from tower.core.domain.platforms import Platform
 from tower.core.domain.security import Actor, Permission
 from tower.core.usecases import case_views as uc
@@ -32,6 +32,10 @@ Status = Annotated[CaseStatus | None, Query(description="Team only (public: publ
 Veracities = Annotated[list[Veracity] | None, Query(description="Repeatable (OR)")]
 ClaimTypes = Annotated[list[ClaimType] | None, Query(description="Repeatable (OR)")]
 Need = Annotated[ContextNeed | None, Query()]
+ContextTypes = Annotated[
+    list[ContextType] | None,
+    Query(description="Context mechanism of the published verdict, repeatable (OR)"),
+]
 Lang = Annotated[
     str | None, Query(pattern=r"^[A-Za-z]{2,3}$", description="Original claim language")
 ]
@@ -56,6 +60,7 @@ def _search(
     veracity: list[Veracity] | None,
     claim_type: list[ClaimType] | None,
     context_need: ContextNeed | None,
+    context_type: list[ContextType] | None,
     lang: str | None,
     jurisdiction: str | None,
     platform: Platform | None,
@@ -69,6 +74,7 @@ def _search(
         veracity=tuple(v.value for v in veracity or ()),
         claim_type=tuple(c.value for c in claim_type or ()),
         context_need=None if context_need is None else context_need.value,
+        context_type=tuple(t.value for t in context_type or ()),
         lang=lang,
         jurisdiction=jurisdiction,
         platform=None if platform is None else platform.value,
@@ -88,6 +94,7 @@ async def search_cases(
     veracity: Veracities = None,
     claim_type: ClaimTypes = None,
     context_need: Need = None,
+    context_type: ContextTypes = None,
     lang: Lang = None,
     jurisdiction: Jurisdiction = None,
     platform: PlatformQ = None,
@@ -99,7 +106,8 @@ async def search_cases(
 ) -> CasePageOut:
     """Search and filter cases, numbered pages with the total (public: published only)."""
     search = _search(
-        q, kind, status, veracity, claim_type, context_need, lang, jurisdiction, platform,
+        q, kind, status, veracity, claim_type, context_need, context_type, lang, jurisdiction,
+        platform,
         since, until,
     )  # fmt: skip
     result = await uc.search_cases(session, actor, search, page=page, per_page=per_page, sort=sort)
@@ -124,6 +132,7 @@ async def case_stats(
     veracity: Veracities = None,
     claim_type: ClaimTypes = None,
     context_need: Need = None,
+    context_type: ContextTypes = None,
     lang: Lang = None,
     jurisdiction: Jurisdiction = None,
     platform: PlatformQ = None,
@@ -133,7 +142,8 @@ async def case_stats(
 ) -> CaseStatsOut:
     """Counts of the cases matching the same filters as the search."""
     search = _search(
-        q, kind, status, veracity, claim_type, context_need, lang, jurisdiction, platform,
+        q, kind, status, veracity, claim_type, context_need, context_type, lang, jurisdiction,
+        platform,
         since, until,
     )  # fmt: skip
     stats = await uc.case_stats(session, actor, search, interval=interval)

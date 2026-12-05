@@ -104,6 +104,44 @@ class DeactivateIn(ApiModel):
     reason: str = Field(max_length=2000)
 
 
+class ProposalIn(ApiModel):
+    model_config = ConfigDict(extra="forbid")
+    domain: str = Field(max_length=300)
+    publisher: str = Field(max_length=500)
+    tier: str = Field(max_length=16)
+    kind: str = Field(max_length=32)
+    country: str | None = Field(default=None, max_length=8)
+    reason: str = Field(max_length=2000)
+    """Editorial process, corrections policy, ownership: never the political orientation."""
+    evidence_url: str | None = Field(default=None, max_length=2000)
+    """Page that supports the rating (about page, charter, corrections policy)."""
+
+
+class ProposalDecisionIn(ApiModel):
+    model_config = ConfigDict(extra="forbid")
+    accept: bool
+    reason: str = Field(max_length=2000)
+
+
+class ProposalOut(ApiModel):
+    id: str
+    domain: str
+    publisher: str
+    tier: str
+    kind: str
+    country: str | None
+    reason: str
+    evidence_url: str | None
+    status: str
+    ai_assisted: bool
+    """Prepared with an AI assistant (MCP)."""
+    proposed_by: str
+    decided_by: str | None
+    decision_reason: str | None
+    decided_at: str | None
+    created_at: str | None
+
+
 class SeedControlOut(ApiModel):
     enqueued: bool
 
@@ -144,6 +182,36 @@ async def list_entries(
 async def export(actor: ActorDep, session: ReadSession) -> ExportOut:
     """Published registry: every active entry, with a content digest."""
     return ExportOut.model_validate(await uc.export_registry(session, actor))
+
+
+@router.get("/v1/registry/proposals", response_model=list[ProposalOut])
+async def list_proposals(
+    actor: ActorDep,
+    session: ReadSession,
+    status: Annotated[str | None, Query(max_length=16)] = "proposed",
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+) -> list[ProposalOut]:
+    """Rating proposals: all of them for ``registry:write``, one's own otherwise."""
+    rows = await uc.list_proposals(session, actor, status=status, limit=limit)
+    return [ProposalOut.model_validate(uc.proposal_view(r)) for r in rows]
+
+
+@router.post("/v1/registry/proposals", response_model=ProposalOut, status_code=201)
+async def propose(body: ProposalIn, actor: ActorDep, session: WriteSession) -> ProposalOut:
+    """Propose a rating for an unrated source; the team accepts or rejects it."""
+    row = await uc.propose_source(session, actor, **body.model_dump())
+    return ProposalOut.model_validate(uc.proposal_view(row))
+
+
+@router.post("/v1/registry/proposals/{proposal_id}/decision", response_model=ProposalOut)
+async def decide_proposal(
+    proposal_id: str, body: ProposalDecisionIn, actor: ActorDep, session: WriteSession
+) -> ProposalOut:
+    """Accept (creates the registry entry) or reject a pending proposal."""
+    row = await uc.decide_proposal(
+        session, actor, proposal_id, accept=body.accept, reason=body.reason
+    )
+    return ProposalOut.model_validate(uc.proposal_view(row))
 
 
 @router.post("/v1/registry", response_model=EntryOut, status_code=201)

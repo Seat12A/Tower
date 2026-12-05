@@ -26,7 +26,7 @@ from sqlalchemy import (
 from sqlalchemy import (
     text as sa_text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from tower.core.db.base import Base
@@ -234,6 +234,9 @@ class ContentItem(Base):
     metrics: Mapped[dict[str, Any]] = mapped_column(server_default=sa_text("'{}'::jsonb"))
     metrics_at: Mapped[datetime | None] = mapped_column()
     created_at_platform: Mapped[datetime | None] = mapped_column()
+    links: Mapped[list[Any]] = mapped_column(JSONB, server_default=sa_text("'[]'::jsonb"))
+    """Links of the post as the platform expands them (``url``, ``expanded_url``,
+    ``title``, ``description``): never fetched by Tower."""
     first_seen_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
     last_seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
     observation_count: Mapped[int] = mapped_column(Integer, server_default=sa_text("1"))

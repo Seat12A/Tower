@@ -4,7 +4,8 @@ The page is fetched by ``HttpFetcher`` (SSRF protection with DNS pinning, robots
 2 MB cap, no private address), its text cached in ``source_cache`` for
 ``TOWER_MCP_CITATION_CACHE_S`` (failures for 10 minutes), and the quotation searched
 after normalisation (case, Unicode forms, quotes, dashes, spaces). Only a cache miss
-spends the ``citations.check`` quota. PDF and other binary pages are not read.
+spends the ``citations.check`` quota. A PDF is read with pypdf (first pages, imported
+only for a PDF); other binary pages are not read.
 """
 
 from __future__ import annotations
@@ -73,6 +74,53 @@ _JSON_DATE = re.compile(r'"(datePublished|dateModified)"\s*:\s*"([^"]{8,40})"')
 _TIME = re.compile(r'<time\b[^>]*datetime\s*=\s*["\']([^"\']{8,40})["\']', re.IGNORECASE)
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}")
 _HEAD_CHARS = 200_000
+
+
+PDF_MAX_PAGES = 80
+
+
+def _pdf_date(raw: object) -> str | None:
+    """``D:20261120083000+01'00'`` → ``2026-11-20T08:30:00``."""
+    text = str(raw or "").removeprefix("D:")
+    if len(text) < 8 or not text[:8].isdigit():
+        return None
+    out = f"{text[:4]}-{text[4:6]}-{text[6:8]}"
+    if len(text) >= 14 and text[8:14].isdigit():
+        out += f"T{text[8:10]}:{text[10:12]}:{text[12:14]}"
+    return out
+
+
+def pdf_text_and_dates(body: bytes) -> tuple[str | None, dict[str, str | None]]:
+    """Text of the first pages of a PDF (pypdf, imported only here) and the creation
+    and modification dates of its metadata. ``None`` when the PDF cannot be read
+    (scanned image, encrypted, malformed)."""
+    import io
+    import logging
+
+    from pypdf import PdfReader
+    from pypdf.errors import PdfReadError
+
+    logging.getLogger("pypdf").setLevel(logging.ERROR)  # no warning flood on bad files
+    dates: dict[str, str | None] = {"published_at": None, "modified_at": None}
+    try:
+        reader = PdfReader(io.BytesIO(body))
+        if reader.is_encrypted:
+            return None, dates
+        parts: list[str] = []
+        size = 0
+        for page in reader.pages[:PDF_MAX_PAGES]:
+            chunk = page.extract_text() or ""
+            parts.append(chunk)
+            size += len(chunk)
+            if size >= MAX_TEXT:
+                break
+        meta: Any = reader.metadata or {}
+        dates["published_at"] = _pdf_date(meta.get("/CreationDate"))
+        dates["modified_at"] = _pdf_date(meta.get("/ModDate"))
+    except (PdfReadError, ValueError, KeyError, TypeError, OSError):
+        return None, dates
+    text = "\n".join(parts).strip()
+    return (text[:MAX_TEXT] or None), dates
 
 
 def page_dates(html: str) -> dict[str, str | None]:
@@ -223,12 +271,19 @@ async def _page(ctx: ToolContext, url: str) -> dict[str, Any]:
         failure = {"ok": False, "reason": f"http_{page.status}", "message": "HTTP error"}
         await cache.put(ADAPTER, request, failure, ttl_s=FAILURE_TTL_S)
         return failure | {"cached": False}
-    if not page.text:
+    pdf_text: str | None = None
+    pdf_dates: dict[str, str | None] = {}
+    if not page.text and "pdf" in page.content_type and page.body:
+        pdf_text, pdf_dates = pdf_text_and_dates(page.body)
+    if not page.text and not pdf_text:
         failure = {"ok": False, "reason": "unsupported_type", "message": page.content_type}
         await cache.put(ADAPTER, request, failure, ttl_s=FAILURE_TTL_S)
         return failure | {"cached": False}
     dates: dict[str, str | None] = {"published_at": None, "modified_at": None}
-    if "html" in page.content_type:
+    if pdf_text:
+        text, title = pdf_text, None
+        dates = pdf_dates
+    elif "html" in page.content_type:
         extracted = extract_text(page.text)
         text, title = extracted.text, extracted.title
         dates = page_dates(page.text)
@@ -296,7 +351,8 @@ register(
             "'partial', 'not_found', 'unreachable' or 'blocked', with the matching excerpt. "
             "Use it for every quotation or figure you attribute to a source; a short quote "
             "(a figure alone) only counts when found exactly. Also returns the publication "
-            "and update dates the page declares (null if none). PDF pages are not read."
+            "and update dates the page declares (null if none). PDF documents are read (text "
+            "of the first 80 pages; scanned PDFs without text are not)."
         ),
         input_schema=schema(
             {

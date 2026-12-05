@@ -52,7 +52,7 @@ X, CHECK de format (`^[0-9]{1,19}$`, borne `BIGINT`) sur `external_id`.
 | `platform_accounts` | `platform`, `external_id`, `UNIQUE (platform, external_id)`, `handle`, `entity_id` |
 | `watched_accounts` | `public_id`, `account_id` (unique), `category` (rôle public), `priority` (-100..100), `since_cursor`, `active`, `note`, `added_by`, `version` (verrou optimiste) |
 | `watched_account_events` | Audit immuable de la liste de suivi : `action`, `actor`, `changes` JSONB |
-| `content_items` | Clé interne `BIGINT`, `public_id`, `platform`, `external_id` (`UNIQUE (platform, external_id)`), `author_account_id`, `text` (d'origine), `lang`, `lang_confidence`, `lang_hint`, `useful_words`, `content_hash` (32 octets), `simhash BIGINT` et `simhash_b0..b3` (colonnes générées stockées), `parent_external_id`, `quoted_external_id`, `copy_of_id`, `metrics` JSONB, `metrics_at`, `created_at_platform`, `first_seen_at`, `last_seen_at`, `observation_count`, `verification` (`unverified`, `platform`, `verified`, `mismatch`, `unavailable` ; défaut `unverified`), `checked_at` (vérification par l'intégration publique, quel qu'en soit le résultat). **Non partitionnée** |
+| `content_items` | Clé interne `BIGINT`, `public_id`, `platform`, `external_id` (`UNIQUE (platform, external_id)`), `author_account_id`, `text` (d'origine), `lang`, `lang_confidence`, `lang_hint`, `useful_words`, `content_hash` (32 octets), `simhash BIGINT` et `simhash_b0..b3` (colonnes générées stockées), `parent_external_id`, `quoted_external_id`, `copy_of_id`, `metrics` JSONB, `metrics_at`, `created_at_platform`, `first_seen_at`, `last_seen_at`, `observation_count`, `verification` (`unverified`, `platform`, `verified`, `mismatch`, `unavailable` ; défaut `unverified`), `checked_at` (vérification par l'intégration publique, quel qu'en soit le résultat), `links` JSONB (liens t.co développés par X : `url`, `expanded_url`, `title`, `description` ; 10 au plus, http(s), défaut `[]`, migration 0026 ; une nouvelle observation sans liens garde les anciens). **Non partitionnée** |
 | `content_snapshots` | Copie d'un contenu à un instant : `reason` (`case_opened`, `recheck`, `manual`), `text`, `metrics`, `data` |
 | `media_assets` | `kind` (`image`, `video`, `audio`, `document`), `url`, `url_sha256` (unique), `sha256`, `phash` et `phash_b0..b3` (générées ; empreinte perceptuelle calculée par un job ultérieur), `first_seen_at` |
 | `content_media` | PK `(content_id, media_id)`, `position` |
@@ -252,10 +252,20 @@ Détails : [cases.md](cases.md).
 | `case_instructions` | Cadrage (une ligne par case) : affirmation neutre, `true_if`, `false_if`, intuition, hypothèses, `research_started_at`, `revisions` |
 | `case_evidence` | Éléments à charge (`refutes`) ou à décharge (`supports`) avec la pesée de la source (`source_rank`, `origin`, `competent`, `stakeholder`, `discriminating`), `ai_assisted`, conflit d'intérêts déclaré, statut `proposed` / `accepted` / `rejected` et décision |
 | `case_note_proposals` | Notes proposées par les contributeurs, même cycle de décision |
-| `case_verdicts` | Versions du verdict : quatre verdicts, contexte et types, note, « ce qui changerait ce verdict », degré de certitude, contrôle d'orientation (`orientation` JSONB), statut `draft` / `submitted` / `published` / `superseded` (un seul ouvert et un seul publié par case, index uniques partiels), correction (`correction_of_id`, `correction_kind`, `correction_reason`), `verdict_id` (verdict du pipeline activé à la publication) |
+| `case_verdicts` | Versions du verdict : quatre verdicts, contexte et types, note, « ce qui changerait ce verdict », degré de certitude, contrôle d'orientation (`orientation` JSONB) et réponses écrites à chaque test (`orientation_notes` JSONB, défaut `{}`, migration 0026), statut `draft` / `submitted` / `published` / `superseded` (un seul ouvert et un seul publié par case, index uniques partiels), correction (`correction_of_id`, `correction_kind`, `correction_reason`), `verdict_id` (verdict du pipeline activé à la publication) |
 | `case_reviews` | Relectures : décision `approve` / `request_changes`, meilleure objection écrite, réponse, six tests vérifiés, pré-mortem |
 
 La migration 0023 ajoute aussi `cases:read` au rôle de base.
+
+## Retours sur le MCP (migration 0026)
+
+Migration **expand** uniquement (colonnes avec défaut, table nouvelle).
+
+| Table | Rôle |
+|---|---|
+| `source_registry_proposals` | Propositions de rang pour une source (`domain`, `publisher`, `tier`, `kind`, `country`, `reason`, `evidence_url`) ; `status` `proposed` / `accepted` / `rejected` (`CHECK`), `ai_assisted`, auteur (`proposed_by`, `proposer_account_id` FK `accounts` `SET NULL`), décision (`decided_by`, `decision_reason`, `decided_at`), `entry_id` (entrée créée, FK `source_registry` `SET NULL`) ; index sur `domain`. Rien n'entre dans `source_registry` sans décision d'un titulaire de `registry:write` |
+
+Colonnes ajoutées : `content_items.links`, `case_verdicts.orientation_notes` (ci-dessus).
 
 ## Discussions des cases (migrations 0024 et 0025)
 

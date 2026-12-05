@@ -575,6 +575,45 @@ class SourceRegistryEntry(Base):
     reviewed_at: Mapped[datetime | None] = mapped_column()
 
 
+class SourceRegistryProposal(Base):
+    """A rating proposed for an unrated (or misrated) source, reviewed by a
+    ``registry:write`` holder before anything reaches ``source_registry``."""
+
+    __tablename__ = "source_registry_proposals"
+    __table_args__ = (
+        check_in("tier", TIERS, "tier"),
+        check_in("kind", REGISTRY_KINDS, "kind"),
+        CheckConstraint("status IN ('proposed', 'accepted', 'rejected')", name="status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    public_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), unique=True, server_default=sa_text("gen_random_uuid()")
+    )
+    domain: Mapped[str] = mapped_column(Text, index=True)
+    publisher: Mapped[str] = mapped_column(Text)
+    tier: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    country: Mapped[str | None] = mapped_column(Text)
+    reason: Mapped[str] = mapped_column(Text)
+    """Why this tier: editorial process, corrections policy, ownership (never the
+    political orientation)."""
+    evidence_url: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default=sa_text("'proposed'"))
+    ai_assisted: Mapped[bool] = mapped_column(server_default=sa_text("false"))
+    proposed_by: Mapped[str] = mapped_column(Text)
+    proposer_account_id: Mapped[int | None] = mapped_column(
+        ForeignKey("accounts.id", ondelete="SET NULL")
+    )
+    decided_by: Mapped[str | None] = mapped_column(Text)
+    decision_reason: Mapped[str | None] = mapped_column(Text)
+    decided_at: Mapped[datetime | None] = mapped_column()
+    entry_id: Mapped[int | None] = mapped_column(
+        ForeignKey("source_registry.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class SourceCacheEntry(Base):
     """Response cache of knowledge sources and search: a request is never paid twice
     while fresh. ``key`` = SHA-256 of (adapter, canonical request)."""

@@ -40,6 +40,7 @@ _FIELDS = (
     "would_change",
     "certainty",
     "orientation",
+    "orientation_notes",
 )
 
 

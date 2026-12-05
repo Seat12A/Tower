@@ -41,6 +41,8 @@ Format : `TWR-<DOMAINE>-<NNN>`. Un code n'est jamais renuméroté ni réutilisé
 | `TWR-ATL-015` | Wikidata seeding of controlled_by failed | 500 | warning | oui | oui |  |
 | `TWR-ATL-016` | Wikidata refresh of the domain identities failed | 500 | warning | oui | oui | query.wikidata.org unreachable or slow: the job is retried, the existing identities stay in use (stale rows are purged only after 21 days). |
 | `TWR-ATL-017` | Official sites of the claim's subject could not be read from Wikidata | 500 | info | oui | oui | The investigation goes on without the first-party rule for this claim. |
+| `TWR-ATL-018` | Registry proposal not found | 404 | info | non | non |  |
+| `TWR-ATL-019` | Registry proposal already decided | 409 | info | non | non | Only a proposal still in 'proposed' is accepted or rejected. |
 
 ## AUTH : Authentification et autorisations
 
@@ -149,6 +151,7 @@ Format : `TWR-<DOMAINE>-<NNN>`. Un code n'est jamais renuméroté ni réutilisé
 | `TWR-DOS-025` | Contribution already decided | 409 | info | non | non |  |
 | `TWR-DOS-026` | Invalid correction | 422 | info | non | non |  |
 | `TWR-DOS-027` | The case has no content to investigate | 409 | info | non | non |  |
+| `TWR-DOS-028` | Only the contributor can edit or withdraw this contribution | 403 | info | non | non |  |
 
 ## DSC : Discussions des cases
 

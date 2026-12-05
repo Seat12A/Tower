@@ -30,7 +30,7 @@ from tower.core.domain.factcheck.values import (
     TranslationOrigin,
     VerdictStatus,
 )
-from tower.core.domain.ingestion import AuthorInput, ItemInput, MediaInput
+from tower.core.domain.ingestion import AuthorInput, ItemInput, LinkInput, MediaInput
 from tower.core.domain.llm import Level
 from tower.core.domain.security import Actor
 from tower.core.domain.verification import TRUSTED
@@ -494,6 +494,12 @@ def _to_item_input(item: PlatformItem) -> ItemInput:
         parent_external_id=item.parent_external_id,
         quoted_external_id=item.quoted_external_id,
         media=tuple(MediaInput(kind=m.kind, url=m.url) for m in item.media),
+        links=tuple(
+            LinkInput(
+                url=k.url, expanded_url=k.expanded_url, title=k.title, description=k.description
+            )
+            for k in item.links
+        ),
     )
 
 

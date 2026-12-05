@@ -54,9 +54,13 @@ Les anciens chemins `/v1/dossiers…` répondent encore à l'identique (cachés 
 | POST | `/v1/cases/{case_id}/evidence/{evidence_id}/decision` | enquêteur ou `cases:decide` | Accepte ou rejette (`{"accept", "reason"}`) |
 | POST | `/v1/cases/{case_id}/notes` | `cases:contribute` | Propose une note de contexte (201) |
 | POST | `/v1/cases/{case_id}/notes/{note_id}/decision` | enquêteur ou `cases:decide` | Accepte ou rejette une note proposée |
+| PATCH | `/v1/cases/{case_id}/evidence/{evidence_id}` | auteur de l'élément | Corrige son élément (`summary`, `quote`, `url`, `source_date`, `side`, `source_rank`, indicateurs) ; accepté et modifié par un autre que l'enquêteur → repasse `proposed` ; `TWR-DOS-028` si on n'est pas l'auteur ; `case.evidence_edited` |
+| POST | `/v1/cases/{case_id}/evidence/{evidence_id}/withdraw` | auteur de l'élément | Retire l'élément (`{"reason"?}`) : statut `rejected`, motif « Withdrawn by its contributor » ; `case.evidence_withdrawn` |
+| PATCH | `/v1/cases/{case_id}/notes/{note_id}` | auteur de la note | Corrige sa proposition de note (`text`, `links`) ; `case.note_edited` |
+| POST | `/v1/cases/{case_id}/notes/{note_id}/withdraw` | auteur de la note | Retire la proposition (`{"reason"?}`) ; `case.note_withdrawn` |
 | POST | `/v1/cases/{case_id}/ai-request` | `factcheck:ai_request` | Enfile l'enquête automatique (202, `{"job_id", "duplicate"}`) ; `409 TWR-FCK-051` si `TOWER_FC_AI_INVESTIGATIONS` vaut `false` |
 | PUT | `/v1/cases/{case_id}/verdict` | `cases:review` (enquêteur) | Écrit ou remplace le brouillon de verdict (cadrage requis, tests d'orientation partiels admis). Valeurs fermées en `enum` dans le schéma ; toutes les erreurs de méthode d'un coup dans `details.problems` (`field`, `message`, `allowed`). Chaque enregistrement ajoute à l'historique une révision (`revision`, noms des champs changés `changed`, jamais leurs valeurs) |
-| POST | `/v1/cases/{case_id}/verdict/check` | `cases:review` | Vérification à blanc de la soumission, rien n'est écrit : champs du corps (facultatif) ou brouillon enregistré ; répond `ready`, `blocking` (tous les blocages), `warnings` (cadrage qui répète l'affirmation, trou chronologique avant le post, éléments acceptés contraires) et `checklist` |
+| POST | `/v1/cases/{case_id}/verdict/check` | `cases:review` | Vérification à blanc de la soumission, rien n'est écrit : champs du corps (facultatif) ou brouillon enregistré ; répond `ready`, `blocking` (tous les blocages), `warnings` (cadrage qui répète l'affirmation, trou chronologique avant le post, éléments acceptés contraires, test d'orientation coché sans réponse écrite, propositions de note acceptées avant le dernier changement de verdict) et `checklist` |
 | POST | `/v1/cases/{case_id}/verdict/submit` | `cases:review` (enquêteur) | Soumet le brouillon : six tests, preuve suffisante ; case → `reviewing` |
 | GET | `/v1/cases/{case_id}/verdict` | `cases:read_public` | Verdict publié ; brouillon, relectures et auteurs réservés à `cases:review` ; `under_investigation`, `premortem_suggested` |
 | POST | `/v1/cases/{case_id}/reviews` (201) | `cases:review` (pas l'auteur) | Relecture `approve` ou `request_changes` avec la meilleure objection écrite |
@@ -101,6 +105,7 @@ répétées d'un même filtre sont combinées en OU) :
 | `veracity` | Répétable : `true`, `mostly_true`, `misleading`, `false`, `unverifiable` |
 | `claim_type` | Répétable : types d'affirmation (`statistic`, `quote`…) |
 | `context_need` | `none`, `useful`, `necessary` |
+| `context_type` | Répétable : type de contexte du verdict publié (`recycled_media`, `cherry_picking`…) ; un des types suffit |
 | `lang` | Langue originale de l'affirmation (`fr`, `en`…) |
 | `jurisdiction` | Code ISO 3166, `EU` ou `INT` (insensible à la casse) |
 | `platform` | `x`, `bluesky`… |
@@ -382,6 +387,9 @@ dans le corps, sinon `TWR-ATL-014` (409).
 | GET | `/v1/registry/export` | `registry:read` ; registre publié : entrées actives et empreinte (`digest`) — versionné et publiable |
 | GET | `/v1/registry/{ref}` | `registry:read` ; `TWR-ATL-012` |
 | GET | `/v1/registry/{ref}/history` | `registry:read` ; versions (instantané, `change`, `reason`, `changed_by`) |
+| GET | `/v1/registry/proposals?status=&limit=` | `registry:read` ; propositions de rang (toutes pour `registry:write`, les siennes sinon) ; `status` = `proposed` (défaut), `accepted`, `rejected` |
+| POST | `/v1/registry/proposals` | `cases:contribute` ; `{domain, publisher, tier, kind, country?, reason, evidence_url?}` (201) ; une seule proposition en attente par personne et domaine (`TWR-ATL-014`) ; `source_registry.proposed` |
+| POST | `/v1/registry/proposals/{proposal_id}/decision` | `registry:write` ; `{accept, reason}` ; accepter crée l'entrée par `create_entry` (version, instantané, `source_registry.changed`) ; `TWR-ATL-018` (inconnue), `TWR-ATL-019` (déjà décidée) ; `source_registry.proposal_decided` |
 | POST | `/v1/registry` | `registry:write` ; `{domain, publisher, tier, kind, country?, reason, aliases?, qid?, controlled_by?, …, statutory_independence?, independence_basis?}` ; `TWR-ATL-013` (motif vide, domaine invalide, indépendance sans critère externe) ; `source_registry.changed` |
 | PATCH | `/v1/registry/{ref}` | `registry:write` ; `{version, reason, …champs modifiés}` ; un `controlled_by` posé par un humain passe `control_origin` à `team` ; `TWR-ATL-012`, `013`, `014` |
 | POST | `/v1/registry/{ref}/deactivate` | `registry:write` ; `{version, reason}` |

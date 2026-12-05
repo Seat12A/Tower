@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from tower.core.ports.platforms import (
     ContentItem,
+    LinkRef,
     MediaRef,
     Metrics,
     PlatformAuthFailed,
@@ -405,6 +406,26 @@ def parse_post(raw: dict[str, Any], includes: dict[str, Any]) -> ContentItem:
             if m.get("type") in ("photo", "video", "animated_gif") and isinstance(url, str) and url:
                 media.append(MediaRef(kind=kind, url=url))
 
+    links: list[LinkRef] = []
+    entities = raw.get("entities")
+    urls = entities.get("urls") if isinstance(entities, dict) else None
+    for entry in urls if isinstance(urls, list) else []:
+        if not isinstance(entry, dict) or entry.get("media_key"):
+            continue  # media links are already in ``media``
+        short = entry.get("url")
+        expanded = entry.get("unwound_url") or entry.get("expanded_url")
+        if isinstance(short, str) and isinstance(expanded, str) and expanded:
+            title = entry.get("title")
+            description = entry.get("description")
+            links.append(
+                LinkRef(
+                    url=short,
+                    expanded_url=expanded,
+                    title=title if isinstance(title, str) else None,
+                    description=description if isinstance(description, str) else None,
+                )
+            )
+
     return ContentItem(
         platform="x",
         external_id=str(post_id),
@@ -417,4 +438,5 @@ def parse_post(raw: dict[str, Any], includes: dict[str, Any]) -> ContentItem:
         parent_external_id=parent,
         quoted_external_id=quoted,
         media=tuple(media),
+        links=tuple(links),
     )

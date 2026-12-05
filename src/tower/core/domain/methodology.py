@@ -12,6 +12,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from enum import StrEnum
+from typing import Any
 from urllib.parse import urlsplit
 
 from tower.core.domain import error_codes as ec
@@ -289,6 +290,28 @@ def parse_orientation(checks: Mapping[str, bool]) -> dict[str, bool]:
     return {t.value: bool(checks.get(t.value, False)) for t in OrientationTest}
 
 
+ORIENTATION_NOTE_MAX = 1000
+
+
+def parse_orientation_notes(notes: Mapping[str, str]) -> dict[str, str]:
+    """Written answers to the orientation tests (unknown tests refused, empty dropped)."""
+    unknown = set(notes) - {t.value for t in OrientationTest}
+    if unknown:
+        raise _bad(
+            "Unknown orientation test",
+            code=ec.DOS_ORIENTATION_INCOMPLETE,
+            tests=sorted(unknown)[:6],
+        )
+    out: dict[str, str] = {}
+    for test in OrientationTest:
+        text = str(notes.get(test.value) or "").strip()
+        if len(text) > ORIENTATION_NOTE_MAX:
+            raise _bad("Text too long", field=f"orientation_notes.{test.value}", max_chars=1000)
+        if text:
+            out[test.value] = text
+    return out
+
+
 def require_orientation(checks: Mapping[str, bool]) -> None:
     missing = [t.value for t in OrientationTest if not checks.get(t.value)]
     if missing:
@@ -558,3 +581,125 @@ def queue_score(
         age=round(min(max(age_hours, 0.0), AGE_CAP_HOURS) / AGE_DIVISOR, 2),
         adjustment=float(adjustment),
     )
+
+
+# --- note lint (MCP lint_note) -----------------------------------------------------------
+
+CERTAINTY_WORDS: dict[str, dict[Certainty, tuple[str, ...]]] = {
+    "fr": {
+        Certainty.ESTABLISHED: ("établi", "établie", "établis", "établies"),
+        Certainty.VERY_LIKELY: ("très probable", "très probablement"),
+        Certainty.LIKELY: ("probable", "probablement"),
+        Certainty.UNCERTAIN: ("incertain", "incertaine", "incertains", "incertaines"),
+    },
+    "en": {
+        Certainty.ESTABLISHED: ("established",),
+        Certainty.VERY_LIKELY: ("very likely",),
+        Certainty.LIKELY: ("likely",),
+        Certainty.UNCERTAIN: ("uncertain",),
+    },
+}
+"""Fixed uncertainty vocabulary of docs/methodologie.md (section 11), by note language."""
+
+_VAGUE: dict[str, tuple[str, ...]] = {
+    "fr": (
+        "il semblerait", "il semble", "selon certains", "certains disent", "certains affirment",
+        "certains contestent", "des doutes existent", "on dit que", "il paraît",
+    ),
+    "en": (
+        "it seems", "it would seem", "some say", "some claim", "some argue", "doubts exist",
+        "reportedly", "allegedly",
+    ),
+}  # fmt: skip
+"""Attributions without who, on what basis and with what weight (section 11)."""
+
+_OFF_SCALE: dict[str, tuple[str, ...]] = {
+    "fr": ("peut-être", "vraisemblablement", "sans doute", "possiblement", "certainement"),
+    "en": ("maybe", "perhaps", "probably", "possibly", "presumably", "certainly"),
+}
+"""Uncertainty words outside the fixed scale."""
+
+_PERSON_LABELS: dict[str, tuple[str, ...]] = {
+    "fr": ("complotiste", "conspirationniste", "propagande", "propagandiste", "menteur"),
+    "en": ("conspiracy theorist", "propaganda", "propagandist", "liar"),
+}
+"""Judgements on people (section 5, rule 7): never in a note."""
+
+_YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
+
+
+def _phrase(text: str, phrase: str) -> bool:
+    return re.search(r"(?<![\w-])" + re.escape(phrase) + r"(?![\w-])", text) is not None
+
+
+def lint_note(
+    note: str,
+    lang: str,
+    *,
+    certainty: str | None = None,
+    veracity: str | None = None,
+    links: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Writing check of a public note, nothing stored: length (errors) and the writing
+    rules of the method (warnings: vague attributions, words off the uncertainty scale or
+    disagreeing with ``certainty``, judgements on people, no date, no source link)."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    length = note_length(note)
+    if not note.strip():
+        errors.append("The note is empty")
+    if length > NOTE_MAX_CHARS:
+        errors.append(f"{length} characters, {NOTE_MAX_CHARS} at most (links not counted)")
+    bad_links = [u for u in links if not re.match(r"^https?://\S+$", u)]
+    if bad_links:
+        errors.append("Links must be http(s) addresses: " + ", ".join(bad_links[:3]))
+    key = lang.lower()[:2]
+    text = note.lower().replace("’", "'")
+    vague = [p for p in _VAGUE.get(key, ()) if _phrase(text, p)]
+    if vague:
+        warnings.append(
+            "Vague attribution (" + ", ".join(vague) + "): say who, on what basis and with "
+            "what weight"
+        )
+    off = [w for w in _OFF_SCALE.get(key, ()) if _phrase(text, w)]
+    if off:
+        warnings.append(
+            "Uncertainty word(s) off the fixed scale ("
+            + ", ".join(off)
+            + "): use "
+            + ", ".join(w[0] for w in CERTAINTY_WORDS.get(key, CERTAINTY_WORDS["en"]).values())
+        )
+    used: list[Certainty] = []
+    rest = text
+    # Longest words first: "très probable" is not also counted as "probable".
+    scale = CERTAINTY_WORDS.get(key, {})
+    for level, words in sorted(scale.items(), key=lambda kv: -max(len(w) for w in kv[1])):
+        for word in sorted(words, key=len, reverse=True):
+            if _phrase(rest, word):
+                used.append(level)
+                rest = re.sub(r"(?<![\w-])" + re.escape(word) + r"(?![\w-])", " ", rest)
+    if certainty and used and any(level.value != certainty for level in used):
+        others = sorted({level.value for level in used if level.value != certainty})
+        warnings.append(
+            f"The note uses the word(s) of {', '.join(others)} while the certainty is {certainty}"
+        )
+    if veracity == Veracity.UNVERIFIABLE.value and Certainty.ESTABLISHED in used:
+        warnings.append("An unverifiable verdict cannot call the facts established")
+    labels = [w for w in _PERSON_LABELS.get(key, ()) if _phrase(text, w)]
+    if labels:
+        warnings.append(
+            "Judgement on people (" + ", ".join(labels) + "): describe the facts instead"
+        )
+    if not _YEAR.search(note):
+        warnings.append("No date: say when the note is true (a figure can change)")
+    if not links and "http://" not in text and "https://" not in text:
+        warnings.append("No source link")
+    if key not in CERTAINTY_WORDS:
+        warnings.append(f"Wording rules are only checked in fr and en, not {key}")
+    return {
+        "ok": not errors,
+        "length": length,
+        "max": NOTE_MAX_CHARS,
+        "errors": errors,
+        "warnings": warnings,
+    }

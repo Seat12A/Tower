@@ -290,3 +290,37 @@ async def test_routes_round_trip(
     assert body["evidence"][0]["contributed_by"] is not None  # editors review
     r = await client.post(f"{base}/ai-request", headers=headers)
     assert r.status_code == 202 and r.json()["duplicate"] is False, r.text
+
+
+async def test_contributor_edits_and_withdraws_own_contributions(db: Database) -> None:
+    case = await make_case(db)
+    await frame(db, case)
+    async with db.transaction() as s:
+        ev = await uc.add_evidence(s, CONTRIBUTOR, case, **EVIDENCE)
+        evidence_id = ev.public_id
+        note = await uc.propose_note(s, CONTRIBUTOR, case, text="A fair note", lang="fr")
+        note_id = note.public_id
+    async with db.transaction() as s:
+        await uc.decide_evidence(s, INVESTIGATOR, case, evidence_id, accept=True)
+    with pytest.raises(PermissionDenied) as denied:
+        async with db.transaction() as s:
+            await uc.edit_evidence(s, OTHER_REVIEWER, case, evidence_id, changes={"quote": "x"})
+    assert denied.value.code == "TWR-DOS-028"
+    async with db.transaction() as s:
+        edited = await uc.edit_evidence(
+            s, CONTRIBUTOR, case, evidence_id, changes={"summary": "Stable 7.3 percent in 2026"}
+        )
+        assert edited.status == "proposed"  # accepted evidence edited goes back to review
+    async with db.transaction() as s:
+        again = await uc.edit_note(s, CONTRIBUTOR, case, note_id, text="A fairer note")
+        assert again.text == "A fairer note"
+    async with db.transaction() as s:
+        gone = await uc.withdraw_note(s, CONTRIBUTOR, case, note_id, reason="duplicate")
+        assert gone.status == "rejected" and gone.decision_reason is not None
+        assert gone.decision_reason.startswith("Withdrawn by its contributor")
+    with pytest.raises(InvalidTransition):
+        async with db.transaction() as s:
+            await uc.withdraw_note(s, CONTRIBUTOR, case, note_id)
+    async with db.transaction() as s:
+        steps = [(e.data or {}).get("step") for e in await s.scalars(select(CaseEvent))]
+        assert "edit" in steps and "withdraw" in steps

@@ -14,7 +14,7 @@ from tower.core.budget import BudgetHold, BudgetRefused, reserve_budget, settle_
 from tower.core.db.database import Database
 from tower.core.domain import error_codes as ec
 from tower.core.domain.errors import Conflict
-from tower.core.domain.ingestion import AuthorInput, ItemInput, MediaInput, as_utc
+from tower.core.domain.ingestion import AuthorInput, ItemInput, LinkInput, MediaInput, as_utc
 from tower.core.domain.radar import next_interval
 from tower.core.domain.security import Actor
 from tower.core.errors import capture
@@ -115,6 +115,12 @@ def to_item_input(item: ContentItem) -> ItemInput:
         parent_external_id=item.parent_external_id,
         quoted_external_id=item.quoted_external_id,
         media=tuple(MediaInput(kind=m.kind, url=m.url) for m in item.media),
+        links=tuple(
+            LinkInput(
+                url=k.url, expanded_url=k.expanded_url, title=k.title, description=k.description
+            )
+            for k in item.links
+        ),
     )
 
 

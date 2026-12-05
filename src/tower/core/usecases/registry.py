@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import uuid
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
 from typing import Any
@@ -40,12 +41,18 @@ from tower.core.models.atlas import (
     LegalPortal,
     SourceRegistryVersion,
 )
-from tower.core.models.factcheck import REGISTRY_KINDS, TIERS, SourceRegistryEntry
+from tower.core.models.factcheck import (
+    REGISTRY_KINDS,
+    TIERS,
+    SourceRegistryEntry,
+    SourceRegistryProposal,
+)
 
 __all__ = [
     "apply_control_seed",
     "create_entry",
     "deactivate_entry",
+    "decide_proposal",
     "entry_history",
     "entry_snapshot",
     "export_registry",
@@ -53,8 +60,11 @@ __all__ = [
     "list_elections",
     "list_jurisdiction_sources",
     "list_legal_portals",
+    "list_proposals",
     "list_registry",
     "normalize_domain",
+    "proposal_view",
+    "propose_source",
     "request_control_seed",
     "update_entry",
     "upsert_election",
@@ -795,3 +805,168 @@ async def list_elections(
         )
     rows = await session.scalars(stmt.order_by(ElectionEntry.first_round))
     return list(rows)
+
+
+# --- rating proposals --------------------------------------------------------------------
+
+PROPOSAL_STATUSES = ("proposed", "accepted", "rejected")
+
+
+def _url(value: str | None) -> str | None:
+    text = _text(value, "evidence_url", required=False)
+    if text is None:
+        return None
+    if not re.match(r"^https?://\S+$", text) or len(text) > 2000:
+        raise _invalid("evidence_url must be an http(s) address", field="evidence_url")
+    return text
+
+
+async def _publish_proposal(
+    session: AsyncSession, row: SourceRegistryProposal, topic: str, by: str
+) -> None:
+    await session.flush()
+    await publish(
+        session,
+        topic,
+        {
+            "proposal_id": str(row.public_id),
+            "domain": row.domain,
+            "tier": row.tier,
+            "status": row.status,
+            "ai_assisted": row.ai_assisted,
+            "by": by,
+        },
+        aggregate_type="source_registry_proposal",
+        aggregate_id=row.id,
+        actor=by,
+    )
+
+
+async def propose_source(
+    session: AsyncSession,
+    actor: Actor,
+    *,
+    domain: str,
+    publisher: str,
+    tier: str,
+    kind: str,
+    country: str | None,
+    reason: str,
+    evidence_url: str | None = None,
+    ai_assisted: bool = False,
+) -> SourceRegistryProposal:
+    """Propose a rating; nothing reaches ``source_registry`` until a ``registry:write``
+    holder accepts it. The reason is about the editorial process, never the politics."""
+    actor.require(Permission.CASE_CONTRIBUTE)
+    norm = normalize_domain(domain)
+    pending = await session.scalar(
+        select(SourceRegistryProposal.id).where(
+            SourceRegistryProposal.domain == norm,
+            SourceRegistryProposal.status == "proposed",
+            SourceRegistryProposal.proposed_by == actor.label,
+        )
+    )
+    if pending is not None:
+        raise Conflict(
+            "You already have a pending proposal for this domain",
+            code=ec.ATL_REGISTRY_CONFLICT,
+        )
+    row = SourceRegistryProposal(
+        domain=norm,
+        publisher=str(_text(publisher, "publisher")),
+        tier=_tier(tier),
+        kind=_kind(kind),
+        country=_country(country),
+        reason=_reason(reason),
+        evidence_url=_url(evidence_url),
+        ai_assisted=ai_assisted,
+        proposed_by=actor.label,
+        proposer_account_id=actor.account_id,
+    )
+    session.add(row)
+    await _publish_proposal(session, row, names.SOURCE_REGISTRY_PROPOSED, actor.label)
+    return row
+
+
+async def list_proposals(
+    session: AsyncSession,
+    actor: Actor,
+    *,
+    status: str | None = "proposed",
+    limit: int = 100,
+) -> list[SourceRegistryProposal]:
+    """All proposals for ``registry:write`` holders; one's own proposals otherwise."""
+    actor.require(Permission.REGISTRY_READ)
+    if status is not None and status not in PROPOSAL_STATUSES:
+        raise _invalid("Unknown proposal status", field="status", allowed=list(PROPOSAL_STATUSES))
+    stmt = select(SourceRegistryProposal).order_by(SourceRegistryProposal.id.desc())
+    if status is not None:
+        stmt = stmt.where(SourceRegistryProposal.status == status)
+    if not actor.can(Permission.REGISTRY_WRITE):
+        stmt = stmt.where(SourceRegistryProposal.proposed_by == actor.label)
+    return list(await session.scalars(stmt.limit(max(1, min(limit, 500)))))
+
+
+async def decide_proposal(
+    session: AsyncSession,
+    actor: Actor,
+    proposal_id: str,
+    *,
+    accept: bool,
+    reason: str,
+) -> SourceRegistryProposal:
+    """Accept (the entry is created through ``create_entry``, with its own version and
+    event) or reject a pending proposal."""
+    actor.require(Permission.REGISTRY_WRITE)
+    try:
+        public_id = uuid.UUID(str(proposal_id))
+    except ValueError:
+        raise NotFound("Registry proposal not found", code=ec.ATL_PROPOSAL_NOT_FOUND) from None
+    row = await session.scalar(
+        select(SourceRegistryProposal)
+        .where(SourceRegistryProposal.public_id == public_id)
+        .with_for_update()
+    )
+    if row is None:
+        raise NotFound("Registry proposal not found", code=ec.ATL_PROPOSAL_NOT_FOUND)
+    if row.status != "proposed":
+        raise Conflict("Registry proposal already decided", code=ec.ATL_PROPOSAL_DECIDED)
+    why = _reason(reason)
+    if accept:
+        entry = await create_entry(
+            session,
+            actor,
+            domain=row.domain,
+            publisher=row.publisher,
+            tier=row.tier,
+            kind=row.kind,
+            country=row.country,
+            reason=row.reason,
+        )
+        row.entry_id = entry.id
+    row.status = "accepted" if accept else "rejected"
+    row.decided_by = actor.label
+    row.decision_reason = why
+    row.decided_at = _now()
+    await _publish_proposal(session, row, names.SOURCE_REGISTRY_PROPOSAL_DECIDED, actor.label)
+    return row
+
+
+def proposal_view(row: SourceRegistryProposal) -> dict[str, Any]:
+    return {
+        "id": str(row.public_id),
+        "domain": row.domain,
+        "publisher": row.publisher,
+        "tier": row.tier,
+        "kind": row.kind,
+        "country": row.country,
+        "reason": row.reason,
+        "evidence_url": row.evidence_url,
+        "status": row.status,
+        "ai_assisted": row.ai_assisted,
+        "proposed_by": row.proposed_by,
+        "decided_by": row.decided_by,
+        "decision_reason": row.decision_reason,
+        "decided_at": row.decided_at.isoformat() if row.decided_at else None,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    }

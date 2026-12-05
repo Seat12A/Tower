@@ -290,6 +290,8 @@ class CaseVerdict(Base):
     certainty: Mapped[str] = mapped_column(Text)
     orientation: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=_EMPTY_JSON)
     """The six tests checked by the writer (``OrientationTest`` -> bool)."""
+    orientation_notes: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=_EMPTY_JSON)
+    """Short written answer of the writer to each orientation test (test -> text)."""
     status: Mapped[str] = mapped_column(Text)
     drafted_by: Mapped[str] = mapped_column(Text)
     drafter_account_id: Mapped[int | None] = mapped_column(

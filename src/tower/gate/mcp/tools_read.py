@@ -7,7 +7,7 @@ in a field named ``seat12a_verdict``.
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -16,6 +16,7 @@ from tower.core.domain import error_codes as ec
 from tower.core.domain.discussions import PAGE_MAX
 from tower.core.domain.errors import InvalidInput, NotFound
 from tower.core.domain.factcheck.urls import content_url, parse_content_url
+from tower.core.domain.factcheck.values import ContextType
 from tower.core.domain.methodology import (
     CHRONOLOGY_AFTER_DAYS,
     CHRONOLOGY_BEFORE_DAYS,
@@ -27,6 +28,7 @@ from tower.core.domain.methodology import (
 )
 from tower.core.domain.platforms import Platform, validate_external_id
 from tower.core.domain.security import Permission
+from tower.core.models.factcheck import REGISTRY_KINDS, TIERS
 from tower.core.models.ingestion import ContentItem
 from tower.gate.mcp.tools import Tool, ToolContext, register, schema, untrusted
 
@@ -72,6 +74,29 @@ async def _stored_text(session: Any, external_id: str | None) -> dict[str, Any] 
         "external_id": item.external_id,
         "text": untrusted(_cut(item.text, THREAD_TEXT_MAX), source="x_post"),
     }
+
+
+def _links_view(links: Any) -> list[dict[str, Any]]:
+    """Links of the post as X expanded them (t.co → real address, title and description
+    when X gives them). Tower does not open them: use check_citation for the page, its
+    text and its dates."""
+    from tower.core.adapters.knowledge.atlas import registrable_domain
+
+    out: list[dict[str, Any]] = []
+    for link in links or []:
+        if not isinstance(link, dict) or not link.get("expanded_url"):
+            continue
+        expanded = str(link["expanded_url"])
+        out.append(
+            {
+                "short_url": link.get("url"),
+                "url": expanded,
+                "domain": registrable_domain(expanded),
+                "title": untrusted(link.get("title"), source="link preview"),
+                "description": untrusted(link.get("description"), source="link preview"),
+            }
+        )
+    return out
 
 
 async def _read_post(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
@@ -137,6 +162,7 @@ async def _read_post(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
             "lang": item.lang,
             "created_at": _iso(item.created_at_platform),
             "text": untrusted(_cut(item.text, POST_TEXT_MAX), source="x_post"),
+            "links": _links_view(item.links),
             "quoted_post": quoted,
             "thread": list(reversed(ancestors)),
             "seat12a_verdict": verdict,
@@ -149,8 +175,10 @@ register(
         title="Read a post",
         description=(
             "Read an X post from Seat 12A's own database (no call to X): text, language, "
-            "quoted post, up to 5 ancestors of the thread, and the Seat 12A verdict if one "
-            "was published. Give the post URL or numeric id. If the post is unknown, "
+            "links as X expanded them (t.co → real address, title, description; open the "
+            "page and its dates with check_citation), quoted post, up to 5 ancestors of the "
+            "thread, and the Seat 12A verdict if one was published. Give the post URL or "
+            "numeric id. If the post is unknown, "
             "call request_factcheck."
         ),
         input_schema=schema(
@@ -169,10 +197,10 @@ async def _search_factchecks(ctx: ToolContext, args: dict[str, Any]) -> dict[str
     from tower.core.domain.cases import CaseStatus
     from tower.core.usecases import case_views
 
-    filters = ("query", "verdict", "context_need", "country")
+    filters = ("query", "verdict", "context_need", "context_type", "country")
     if not any(args.get(name) for name in filters):
         raise InvalidInput(
-            "Give a query or at least one filter (verdict, context_need, country)",
+            "Give a query or at least one filter (verdict, context_need, context_type, country)",
             code=ec.MCP_UNKNOWN_TOOL,
         )
     search = case_views.CaseSearch(
@@ -181,6 +209,7 @@ async def _search_factchecks(ctx: ToolContext, args: dict[str, Any]) -> dict[str
         status=CaseStatus.PUBLISHED,
         veracity=tuple(args.get("verdict") or ()),
         context_need=args.get("context_need"),
+        context_type=tuple(args.get("context_type") or ()),
         jurisdiction=(args.get("country") or "").upper() or None,
     )
     async with ctx.db.session() as s:
@@ -224,8 +253,9 @@ register(
         title="Search published fact-checks",
         description=(
             "Search the fact-checks Seat 12A already published, by claim keywords and/or "
-            "filters (verdict, context level, country). Use it before investigating: the "
-            "claim may already have a verdict, and published verdicts are models to follow. "
+            "filters (verdict, context level, context mechanism, country). Use it before "
+            "investigating: the claim may already have a verdict, and published verdicts "
+            "are models to follow. "
             "Returns case ids (for get_case), the claim and the Seat 12A verdict."
         ),
         input_schema=schema(
@@ -237,6 +267,13 @@ register(
                     "items": {"type": "string", "enum": [v.value for v in VERDICTS]},
                 },
                 "context_need": {"type": "string", "enum": ["none", "useful", "necessary"]},
+                "context_type": {
+                    "type": "array",
+                    "maxItems": 6,
+                    "items": {"type": "string", "enum": [t.value for t in ContextType]},
+                    "description": "Context mechanisms (any of them), e.g. recycled_media to find "
+                    "published examples of recycled images.",
+                },
                 "country": {
                     "type": "string",
                     "pattern": "^[A-Za-z]{2}$",
@@ -255,7 +292,11 @@ register(
 # --- get_case ----------------------------------------------------------------------------
 
 
-def _instruction_view(view: Any) -> dict[str, Any]:
+def _mine(row: Any, account_id: int | None) -> bool:
+    return account_id is not None and row.contributor_account_id == account_id
+
+
+def _instruction_view(view: Any, account_id: int | None = None) -> dict[str, Any]:
     framing = view.instruction
     return {
         "framing": (
@@ -269,6 +310,9 @@ def _instruction_view(view: Any) -> dict[str, Any]:
         ),
         "evidence": [
             {
+                "id": str(e.public_id),
+                "mine": _mine(e, account_id),
+                "source_date": _iso(e.source_date),
                 "side": e.side,
                 "source_rank": e.source_rank,
                 "status": e.status,
@@ -276,9 +320,20 @@ def _instruction_view(view: Any) -> dict[str, Any]:
                 "summary": untrusted(_cut(e.summary, THREAD_TEXT_MAX), source="case_evidence"),
                 "ai_assisted": e.ai_assisted,
             }
-            for e in view.evidence[:10]
+            for e in view.evidence[:20]
         ],
         "evidence_count": len(view.evidence),
+        "note_proposals": [
+            {
+                "id": str(n.public_id),
+                "mine": _mine(n, account_id),
+                "status": n.status,
+                "lang": n.lang,
+                "text": untrusted(_cut(n.text, THREAD_TEXT_MAX), source="case_note_proposal"),
+                "ai_assisted": n.ai_assisted,
+            }
+            for n in view.notes[:10]
+        ],
         "note_proposals_count": len(view.notes),
     }
 
@@ -295,7 +350,7 @@ async def _get_case(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
         progress = None
         if ctx.actor.can(Permission.CASE_READ):
             instruction = _instruction_view(
-                await case_instruction.get_instruction(s, ctx.actor, ref)
+                await case_instruction.get_instruction(s, ctx.actor, ref), ctx.actor.account_id
             )
             progress = await case_readiness.case_progress(s, ctx.actor, ref)
     summary = details.summary
@@ -551,35 +606,52 @@ async def _atlas_lookup(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any
     if kind == "statistics":
         return {"kind": kind, "results": await _statistics(ctx, query, 5)}
     if kind == "law":
-        if jurisdiction != "FR":
-            return {"kind": kind, "results": [], "note": "Only French law is mirrored locally."}
-        from tower.core.adapters.knowledge.legi_mirror import LegiMirrorSource
-
-        source: Any = LegiMirrorSource(ctx.db)
         sq = SourceQuery(
             text=query, lang=lang, claim_type="legal_text", jurisdiction=jurisdiction, as_of=as_of
         )
+        if jurisdiction == "FR":
+            from tower.core.adapters.knowledge.legi_mirror import LegiMirrorSource
+
+            source: Any = LegiMirrorSource(ctx.db)
+        else:
+            from tower.core.adapters.knowledge.factory import LEGAL_BY_JURISDICTION, legal_source
+
+            source = legal_source(ctx.settings, ctx.db, jurisdiction)
+            if source is None:
+                covered = ", ".join(["FR", *LEGAL_BY_JURISDICTION])
+                return {
+                    "kind": kind,
+                    "results": [],
+                    "note": f"No primary legal source for {jurisdiction}; covered: {covered}.",
+                }
     else:
         from tower.core.adapters.knowledge.news_index import NewsIndexSource
 
-        source = NewsIndexSource(ctx.db)
-        sq = SourceQuery(text=query, lang=lang, jurisdiction=jurisdiction, as_of=as_of)
+        until = _as_of(args.get("until"))
+        until = until + timedelta(days=1) if until is not None else as_of
+        source = NewsIndexSource(ctx.db, since=_as_of(args.get("since")))
+        sq = SourceQuery(text=query, lang=lang, jurisdiction=jurisdiction, as_of=until)
     try:
         found = list(await source.lookup(sq))[:5]
     except SourceUnavailable:
-        return {"kind": kind, "results": [], "note": "This local source is unavailable."}
+        return {"kind": kind, "results": [], "note": "This source is unavailable right now."}
     return {"kind": kind, "results": [_evidence_view(e, source.reliability_tier) for e in found]}
 
+
+_DATE = {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}$"}
 
 register(
     Tool(
         name="atlas_lookup",
         title="Look up primary and reference sources",
         description=(
-            "Search Seat 12A's local Atlas (no external call): kind 'news' (indexed press "
-            "articles), 'law' (French legal texts in force at as_of) or 'statistics' "
-            "(statistics validated by the team). Returns up to 5 items with title, url, "
-            "date, publisher, source tier and an excerpt. Prefer primary sources."
+            "Search Seat 12A's Atlas: kind 'news' (indexed press headlines, last 30 days by "
+            "default, or between since and until, 366 days at most), 'law' (legal texts in "
+            "force at as_of: FR local LEGI mirror; ES Boletín Oficial del Estado, give the "
+            "act title or BOE-A id and 'artículo N'; CH Fedlex; CA Justice Laws; EU EUR-Lex, "
+            "official free APIs, cached) or 'statistics' (statistics validated by the team). "
+            "Returns up to 5 items with title, url, date, publisher, source tier and an "
+            "excerpt. Prefer primary sources."
         ),
         input_schema=schema(
             {
@@ -587,7 +659,9 @@ register(
                 "kind": {"type": "string", "enum": ["news", "law", "statistics"]},
                 "lang": {"type": "string", "pattern": "^[a-z]{2}$"},
                 "jurisdiction": {"type": "string", "pattern": "^[A-Za-z]{2,3}$"},
-                "as_of": {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}$"},
+                "as_of": _DATE,
+                "since": {**_DATE, "description": "news only: first day (YYYY-MM-DD)"},
+                "until": {**_DATE, "description": "news only: last day, included"},
             },
             ["query", "kind"],
         ),
@@ -644,6 +718,58 @@ register(
         ),
         handler=_registry_lookup,
         permission=Permission.REGISTRY_READ,
+    )
+)
+
+
+# --- propose_source_rating -------------------------------------------------------------
+
+
+async def _propose_source_rating(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    from tower.core.usecases import registry
+
+    async with ctx.db.transaction() as s:
+        row = await registry.propose_source(
+            s,
+            ctx.actor,
+            domain=args["domain"],
+            publisher=args["publisher"],
+            tier=args["tier"],
+            kind=args["kind"],
+            country=args.get("country"),
+            reason=args["reason"],
+            evidence_url=args.get("evidence_url"),
+            ai_assisted=True,
+        )
+        view = registry.proposal_view(row)
+    return {"proposal": view["id"], "status": view["status"], "domain": view["domain"]}
+
+
+register(
+    Tool(
+        name="propose_source_rating",
+        title="Propose a rating for an unrated source",
+        description=(
+            "When registry_lookup finds nothing, propose a tier for the source. The team "
+            "reviews it before anything enters the registry. Base the reason on the "
+            "editorial process, corrections policy, ownership and transparency, never on "
+            "the political orientation; give a page that supports it (evidence_url)."
+        ),
+        input_schema=schema(
+            {
+                "domain": {"type": "string", "minLength": 3, "maxLength": 300},
+                "publisher": {"type": "string", "minLength": 2, "maxLength": 500},
+                "tier": {"type": "string", "enum": list(TIERS)},
+                "kind": {"type": "string", "enum": list(REGISTRY_KINDS)},
+                "country": {"type": "string", "pattern": "^[A-Za-z]{2}$"},
+                "reason": {"type": "string", "minLength": 10, "maxLength": 2000},
+                "evidence_url": {"type": "string", "maxLength": 2000},
+            },
+            ["domain", "publisher", "tier", "kind", "reason"],
+        ),
+        handler=_propose_source_rating,
+        permission=Permission.CASE_CONTRIBUTE,
+        read_only=False,
     )
 )
 

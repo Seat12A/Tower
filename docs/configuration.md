@@ -166,7 +166,7 @@ Voir [fact-check.md](fact-check.md#lot-5--v2--flux-de-masse-extraction-en-micro-
 | `TOWER_ATLAS_NEWS_MAX_ITEMS` | `50` | Entrées lues par flux et par relève |
 | `TOWER_ATLAS_NEWS_CONCURRENCY` | `4` | Flux lus en parallèle |
 | `TOWER_ATLAS_STAT_INDICATORS` | vide | Liste JSON des indicateurs internationaux (Eurostat, Banque mondiale, OCDE, FMI) : sélecteur de l'Atlas et fiches de référence quotidiennes (format ci-dessous) |
-| `TOWER_ATLAS_ON_DEMAND_LEGAL` | `eurlex,fedlex,canada_laws` | Adaptateurs juridiques gratuits à la demande activés |
+| `TOWER_ATLAS_ON_DEMAND_LEGAL` | `eurlex,fedlex,canada_laws,boe` | Adaptateurs juridiques gratuits à la demande activés |
 | `TOWER_ATLAS_GDELT_ENABLED` | `true` | GDELT DOC 2.0 (gratuit, sans clé, une requête toutes les 5 s au plus) |
 
 Format de `TOWER_ATLAS_STAT_INDICATORS` (une entrée par indicateur suivi) :

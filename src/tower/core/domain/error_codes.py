@@ -319,6 +319,12 @@ DOS_NO_CONTENT = _define(
     http_status=409,
     severity=_INFO,
 )
+DOS_NOT_CONTRIBUTOR = _define(
+    "TWR-DOS-028",
+    "Only the contributor can edit or withdraw this contribution",
+    http_status=403,
+    severity=_INFO,
+)
 
 # --- DSC: case discussions ------------------------------------------------------
 DSC_BAD_MESSAGE = _define(
@@ -1129,6 +1135,16 @@ ATL_SUBJECT_SITES_FAILED = _define(
     store=True,
     retryable=True,
     hint="The investigation goes on without the first-party rule for this claim.",
+)
+ATL_PROPOSAL_NOT_FOUND = _define(
+    "TWR-ATL-018", "Registry proposal not found", http_status=404, severity=_INFO
+)
+ATL_PROPOSAL_DECIDED = _define(
+    "TWR-ATL-019",
+    "Registry proposal already decided",
+    http_status=409,
+    severity=_INFO,
+    hint="Only a proposal still in 'proposed' is accepted or rejected.",
 )
 FCK_CALIBRATION_REFUSED = _define(
     "TWR-FCK-046",

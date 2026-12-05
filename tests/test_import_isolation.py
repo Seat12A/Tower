@@ -234,3 +234,13 @@ def test_gate_loads_the_mcp_only_when_enabled() -> None:
     assert _loaded_after(build.format(False), mcp) == []
     loaded = _loaded_after(build.format(True), (*mcp, *HEAVY_SDKS))
     assert loaded == ["tower.gate.mcp.server"]  # tools load at the first request
+
+
+def test_gate_does_not_load_pdf_reader() -> None:
+    """pypdf is imported by check_citation only when a PDF is read."""
+    build = (
+        "from tower.core.config import Settings\nfrom tower.gate.app import create_app\n"
+        "create_app(Settings(mcp_enabled=True, public_url='https://api.test'))\n"
+        "import tower.gate.mcp.tools_read, tower.gate.mcp.citations"
+    )
+    assert _loaded_after(build, ("pypdf",)) == []

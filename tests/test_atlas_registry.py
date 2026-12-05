@@ -530,3 +530,38 @@ async def test_control_seed_skips_without_qid_and_enqueue_periodic(
         )
     assert payloads == [{"registry_id": str(with_qid.id)}]
     assert team.id != with_qid.id
+
+
+async def test_rating_proposal_accept_and_reject(db: Database) -> None:
+    async with db.transaction() as s:
+        row = await uc.propose_source(
+            s, REVIEWER, **entry_args(evidence_url="https://example.org/about"), ai_assisted=True
+        )
+        proposal_id = str(row.public_id)
+        assert row.status == "proposed" and row.domain == "example.org" and row.ai_assisted
+    with pytest.raises(Conflict):
+        async with db.transaction() as s:
+            await uc.propose_source(s, REVIEWER, **entry_args())
+    with pytest.raises(InvalidInput):
+        async with db.transaction() as s:
+            await uc.propose_source(s, REVIEWER, **entry_args(domain="b.example", evidence_url="x"))
+    with pytest.raises(PermissionDenied):
+        async with db.transaction() as s:
+            await uc.decide_proposal(s, REVIEWER, proposal_id, accept=True, reason="Looks right")
+    async with db.session() as s:
+        assert len(await uc.list_proposals(s, REVIEWER)) == 1  # own proposals
+    async with db.transaction() as s:
+        done = await uc.decide_proposal(s, EDITOR, proposal_id, accept=True, reason="Checked")
+        assert done.status == "accepted" and done.entry_id is not None
+    async with db.session() as s:
+        entry = await uc.get_entry(s, EDITOR, "example.org")
+        assert entry.tier == "secondary"
+    with pytest.raises(Conflict) as decided:
+        async with db.transaction() as s:
+            await uc.decide_proposal(s, EDITOR, proposal_id, accept=False, reason="Changed mind")
+    assert decided.value.code == ec.ATL_PROPOSAL_DECIDED.code
+    with pytest.raises(NotFound):
+        async with db.transaction() as s:
+            await uc.decide_proposal(s, EDITOR, "not-a-uuid", accept=False, reason="No")
+    assert len(await events(db, names.SOURCE_REGISTRY_PROPOSED)) == 1
+    assert len(await events(db, names.SOURCE_REGISTRY_PROPOSAL_DECIDED)) == 1

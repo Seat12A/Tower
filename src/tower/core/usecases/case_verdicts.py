@@ -36,6 +36,7 @@ from tower.core.domain.methodology import (
     check_url,
     evidence_sufficient,
     parse_orientation,
+    parse_orientation_notes,
     parse_verdict,
     require_orientation,
 )
@@ -101,6 +102,7 @@ class VerdictFields:
     would_change: str
     certainty: str
     orientation: dict[str, bool]
+    orientation_notes: dict[str, str]
 
 
 def check_fields(
@@ -115,6 +117,7 @@ def check_fields(
     would_change: str,
     certainty: str,
     orientation: dict[str, bool],
+    orientation_notes: dict[str, str] | None = None,
 ) -> VerdictFields:
     """Methodology rules (coherence, note, uncertainty vocabulary) plus the shape of the
     language, the links and the fact sheet. The orientation tests may be partial."""
@@ -146,6 +149,7 @@ def check_fields(
         would_change=parsed.would_change,
         certainty=parsed.certainty.value,
         orientation=parse_orientation(orientation),
+        orientation_notes=parse_orientation_notes(orientation_notes or {}),
     )
 
 
@@ -160,6 +164,7 @@ def _apply_fields(row: CaseVerdict, f: VerdictFields) -> None:
     row.would_change = f.would_change
     row.certainty = f.certainty
     row.orientation = f.orientation
+    row.orientation_notes = f.orientation_notes
 
 
 def _status_of(case: Case) -> CaseStatus:
@@ -226,6 +231,7 @@ async def save_verdict(
     would_change: str,
     certainty: str,
     orientation: dict[str, bool],
+    orientation_notes: dict[str, str] | None = None,
 ) -> CaseVerdict:
     """Write or replace the draft verdict of a case in investigation (investigator only).
     Orientation tests may be partial here; ``submit_verdict`` requires all six."""
@@ -248,6 +254,7 @@ async def save_verdict(
         would_change=would_change,
         certainty=certainty,
         orientation=orientation,
+        orientation_notes=orientation_notes,
     )
     row = await _open_row(session, case)
     if row is not None and row.status != DRAFT:
@@ -646,6 +653,7 @@ async def correct(
     would_change: str,
     certainty: str,
     orientation: dict[str, bool],
+    orientation_notes: dict[str, str] | None = None,
 ) -> CaseVerdict:
     """Publish a corrected version of a published verdict (editor). The previous version
     is kept (superseded) and the correction is public, with its kind and reason."""
@@ -682,6 +690,7 @@ async def correct(
         would_change=would_change,
         certainty=certainty,
         orientation=orientation,
+        orientation_notes=orientation_notes,
     )
     require_orientation(fields.orientation)
     changes_verdict = fields.veracity != previous.veracity

@@ -39,6 +39,37 @@ class MediaInput:
 
 
 @dataclass(frozen=True, slots=True)
+class LinkInput:
+    url: str
+    expanded_url: str
+    title: str | None = None
+    description: str | None = None
+
+
+MAX_LINKS = 10
+LINK_URL_MAX = 2000
+LINK_TEXT_MAX = 300
+
+
+def clean_links(links: tuple[LinkInput, ...]) -> list[dict[str, str | None]]:
+    """Links kept for storage: http(s) only, bounded, at most ``MAX_LINKS`` (pure)."""
+    out: list[dict[str, str | None]] = []
+    for link in links[:MAX_LINKS]:
+        expanded = link.expanded_url.strip()
+        if not expanded.startswith(("https://", "http://")) or len(expanded) > LINK_URL_MAX:
+            continue
+        out.append(
+            {
+                "url": link.url.strip()[:LINK_URL_MAX],
+                "expanded_url": expanded,
+                "title": (link.title or "").strip()[:LINK_TEXT_MAX] or None,
+                "description": (link.description or "").strip()[:LINK_TEXT_MAX] or None,
+            }
+        )
+    return out
+
+
+@dataclass(frozen=True, slots=True)
 class ItemInput:
     platform: str
     external_id: str
@@ -51,6 +82,7 @@ class ItemInput:
     quoted_external_id: str | None = None
     media: tuple[MediaInput, ...] = ()
     observed_at: datetime | None = None
+    links: tuple[LinkInput, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

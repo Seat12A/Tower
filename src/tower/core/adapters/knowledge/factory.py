@@ -14,7 +14,13 @@ if TYPE_CHECKING:
     from tower.core.config import Settings
     from tower.core.db.database import Database
 
-__all__ = ["build_atlas", "build_subject_sites", "close_atlas_adapters"]
+__all__ = [
+    "LEGAL_BY_JURISDICTION",
+    "build_atlas",
+    "build_subject_sites",
+    "close_atlas_adapters",
+    "legal_source",
+]
 
 _SINGLETONS: dict[str, Any] = {}
 
@@ -190,7 +196,47 @@ def _add_lot6_sources(
                         indicators=mine, cache=cache, cache_ttl_s=ttl, **common
                     ),
                 )
+    _add_legal_sources(settings, cache, common, sources)
+    if settings.atlas_gdelt_enabled:
+        from tower.core.adapters.knowledge.gdelt import GdeltSource
+
+        sources["gdelt"] = _singleton("gdelt", lambda: GdeltSource(cache=cache, **common))
+
+
+LEGAL_BY_JURISDICTION = {"EU": "eurlex", "CH": "fedlex", "CA": "canada_laws", "ES": "boe"}
+"""Free on-demand legal adapter of each jurisdiction (France: the local LEGI mirror)."""
+
+
+def legal_source(settings: Settings, db: Database, jurisdiction: str) -> Any:
+    """The on-demand legal adapter of ``jurisdiction`` (shared client, DB cache), or
+    ``None`` when there is none or it is not enabled (``TOWER_ATLAS_ON_DEMAND_LEGAL``)."""
+    from tower.core.adapters.knowledge.cache import DbSourceCache
+
+    name = LEGAL_BY_JURISDICTION.get(jurisdiction.upper())
+    if name is None:
+        return None
+    cache = _singleton("cache", lambda: DbSourceCache(db))
+    common: dict[str, Any] = {
+        "user_agent": settings.http_user_agent,
+        "timeout": settings.atlas_http_timeout_s,
+    }
+    sources: dict[str, Any] = {}
+    _add_legal_sources(settings, cache, common, sources, only=name)
+    return sources.get(name)
+
+
+def _add_legal_sources(
+    settings: Settings,
+    cache: Any,
+    common: dict[str, Any],
+    sources: dict[str, Any],
+    *,
+    only: str | None = None,
+) -> None:
+    ttl = settings.atlas_cache_ttl_s
     enabled = {n.strip() for n in settings.atlas_on_demand_legal.split(",") if n.strip()}
+    if only is not None:
+        enabled &= {only}
     if "eurlex" in enabled:
         from tower.core.adapters.knowledge.eurlex import EurLexSource
 
@@ -209,10 +255,12 @@ def _add_lot6_sources(
         sources["canada_laws"] = _singleton(
             "canada_laws", lambda: CanadaLawsSource(cache=cache, cache_ttl_s=ttl, **common)
         )
-    if settings.atlas_gdelt_enabled:
-        from tower.core.adapters.knowledge.gdelt import GdeltSource
+    if "boe" in enabled:
+        from tower.core.adapters.knowledge.boe import BoeSource
 
-        sources["gdelt"] = _singleton("gdelt", lambda: GdeltSource(cache=cache, **common))
+        sources["boe"] = _singleton(
+            "boe", lambda: BoeSource(cache=cache, cache_ttl_s=ttl, **common)
+        )
 
 
 async def _country_registry(

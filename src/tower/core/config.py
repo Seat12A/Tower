@@ -316,7 +316,7 @@ class Settings(BaseSettings):
     atlas_stat_indicators: str = ""
     """JSON list of the international indicators (Eurostat, World Bank, OECD, IMF) used by
     the selector and fed daily as pending reference facts (docs/configuration.md)."""
-    atlas_on_demand_legal: str = "eurlex,fedlex,canada_laws"
+    atlas_on_demand_legal: str = "eurlex,fedlex,canada_laws,boe"
     """Free on-demand legal adapters enabled (cached in ``source_cache``)."""
     atlas_gdelt_enabled: bool = True
     """GDELT DOC 2.0 (free, no key; one request per 5 s at most)."""

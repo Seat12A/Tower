@@ -27,7 +27,14 @@ from tower.core.domain.methodology import (
     verdict_problems,
 )
 from tower.core.domain.security import Actor, Permission
-from tower.core.models.cases import Case, CaseEvidence, CaseInstruction, CaseVerdict
+from tower.core.models.cases import (
+    Case,
+    CaseEvent,
+    CaseEvidence,
+    CaseInstruction,
+    CaseNoteProposal,
+    CaseVerdict,
+)
 from tower.core.models.factcheck import Verdict
 from tower.core.models.ingestion import ContentItem
 from tower.core.usecases.cases import CaseRef, get_case, is_investigator
@@ -82,6 +89,31 @@ async def _evidence(session: AsyncSession, case: Case) -> list[CaseEvidence]:
     return list(rows.all())
 
 
+async def _notes_before_verdict_change(session: AsyncSession, case: Case) -> int:
+    """Accepted note proposals written before the latest draft that changed the verdict
+    (the history only names the changed fields, never the values)."""
+    changed_at = await session.scalar(
+        select(CaseEvent.created_at)
+        .where(
+            CaseEvent.case_id == case.id,
+            CaseEvent.kind == "verdict",
+            CaseEvent.data["changed"].contains(["veracity"]),
+        )
+        .order_by(CaseEvent.id.desc())
+        .limit(1)
+    )
+    if changed_at is None:
+        return 0
+    rows = await session.scalars(
+        select(CaseNoteProposal.id).where(
+            CaseNoteProposal.case_id == case.id,
+            CaseNoteProposal.status == ContributionStatus.ACCEPTED.value,
+            CaseNoteProposal.created_at < changed_at,
+        )
+    )
+    return len(rows.all())
+
+
 async def _ai_suggestion(session: AsyncSession, case: Case) -> dict[str, Any] | None:
     """The label of the automatic investigation linked to the case (never a verdict)."""
     if case.verdict_id is None:
@@ -113,6 +145,7 @@ def _draft_fields(row: CaseVerdict | None, draft: dict[str, Any] | None) -> dict
         "would_change": row.would_change or "",
         "certainty": row.certainty or "",
         "orientation": dict(row.orientation or {}),
+        "orientation_notes": dict(row.orientation_notes or {}),
     }
 
 
@@ -167,6 +200,14 @@ async def verdict_readiness(
         )
         checks = fields.get("orientation") or {}
         orientation_done = [t.value for t in OrientationTest if checks.get(t.value)]
+        notes = fields.get("orientation_notes") or {}
+        unjustified = [t for t in orientation_done if not str(notes.get(t) or "").strip()]
+        if unjustified:
+            warnings.append(
+                "Checked orientation test(s) without a written answer: "
+                + ", ".join(unjustified)
+                + " (orientation_notes)"
+            )
         missing = [t.value for t in OrientationTest if t.value not in orientation_done]
         if missing:
             blocking.append(
@@ -203,6 +244,12 @@ async def verdict_readiness(
                     f"{len(against)} accepted evidence item(s) point the other way: answer "
                     "them in the note or the fact sheet, or have them rejected"
                 )
+        stale = await _notes_before_verdict_change(session, case)
+        if stale:
+            warnings.append(
+                f"{stale} accepted note proposal(s) predate the last change of the verdict: "
+                "check they still agree with it, or ask their authors to edit or withdraw them"
+            )
         if row is not None and row.status != "draft":
             blocking.append(
                 {"field": "verdict", "message": "Already submitted: wait for the review"}

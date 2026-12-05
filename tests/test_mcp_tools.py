@@ -185,7 +185,7 @@ async def test_atlas_lookup(mcp_client: httpx.AsyncClient, db: Database) -> None
     foreign = await call(
         mcp_client, token, "atlas_lookup", {"query": "tax", "kind": "law", "jurisdiction": "DE"}
     )
-    assert foreign["results"] == [] and "French" in foreign["note"]
+    assert foreign["results"] == [] and "DE" in foreign["note"]
     bad = await call(
         mcp_client, token, "atlas_lookup", {"query": "tax", "kind": "news", "as_of": "2026-13-45"}
     )

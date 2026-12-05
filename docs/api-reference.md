@@ -16,7 +16,7 @@ de validation n'est pas répétée. Les descriptions viennent du code (en anglai
 - [accounts](#accounts) (12)
 - [auth](#auth) (24)
 - [badges](#badges) (38)
-- [cases](#cases) (29)
+- [cases](#cases) (33)
 - [discussions](#discussions) (7)
 - [drafts](#drafts) (4)
 - [errors](#errors) (4)
@@ -31,7 +31,7 @@ de validation n'est pas répétée. Les descriptions viennent du code (en anglai
 - [public](#public) (2)
 - [quotas](#quotas) (3)
 - [references](#references) (10)
-- [registry](#registry) (14)
+- [registry](#registry) (17)
 - [watchlist](#watchlist) (3)
 - [Schémas](#schémas)
 
@@ -801,6 +801,7 @@ Search and filter cases, numbered pages with the total (public: published only).
 | `veracity` | query | list[[Veracity](#schema-veracity)] \| null | no |  | Repeatable (OR) |
 | `claim_type` | query | list[[ClaimType](#schema-claimtype)] \| null | no |  | Repeatable (OR) |
 | `context_need` | query | [ContextNeed](#schema-contextneed) \| null | no |  |  |
+| `context_type` | query | list[[ContextType](#schema-contexttype)] \| null | no |  | Context mechanism of the published verdict, repeatable (OR) |
 | `lang` | query | string \| null | no | pattern `^[A-Za-z]{2,3}$` | Original claim language |
 | `jurisdiction` | query | string \| null | no | pattern `^[A-Za-z]{2,3}$` | ISO 3166 code, EU or INT |
 | `platform` | query | [Platform](#schema-platform) \| null | no |  |  |
@@ -824,6 +825,7 @@ Counts of the cases matching the same filters as the search.
 | `veracity` | query | list[[Veracity](#schema-veracity)] \| null | no |  | Repeatable (OR) |
 | `claim_type` | query | list[[ClaimType](#schema-claimtype)] \| null | no |  | Repeatable (OR) |
 | `context_need` | query | [ContextNeed](#schema-contextneed) \| null | no |  |  |
+| `context_type` | query | list[[ContextType](#schema-contexttype)] \| null | no |  | Context mechanism of the published verdict, repeatable (OR) |
 | `lang` | query | string \| null | no | pattern `^[A-Za-z]{2,3}$` | Original claim language |
 | `jurisdiction` | query | string \| null | no | pattern `^[A-Za-z]{2,3}$` | ISO 3166 code, EU or INT |
 | `platform` | query | [Platform](#schema-platform) \| null | no |  |  |
@@ -906,6 +908,19 @@ Permissions named: `cases:contribute`
 
 **Response `201`**: [EvidenceOut](#schema-evidenceout)
 
+### `PATCH /v1/cases/{case_id}/evidence/{evidence_id}`
+
+Correct your own evidence (only the given fields). Accepted evidence edited by anyone but the investigator goes back to review.
+
+| Parameter | In | Type | Required | Constraints | Description |
+|---|---|---|---|---|---|
+| `case_id` | path | string | yes | min. length 8, max. length 36 | Short id of the case (8 hex characters or more); the full public id is still accepted during the transition. |
+| `evidence_id` | path | string (uuid) | yes |  |  |
+
+**Body** (`application/json`): [EvidenceEditIn](#schema-evidenceeditin)
+
+**Response `200`**: [EvidenceOut](#schema-evidenceout)
+
 ### `POST /v1/cases/{case_id}/evidence/{evidence_id}/decision`
 
 Accept or reject proposed evidence (investigator or `cases:decide`).
@@ -918,6 +933,19 @@ Permissions named: `cases:decide`
 | `evidence_id` | path | string (uuid) | yes |  |  |
 
 **Body** (`application/json`): [tower__gate__schemas_instruction__DecisionIn](#schema-tower-gate-schemas-instruction-decisionin)
+
+**Response `200`**: [EvidenceOut](#schema-evidenceout)
+
+### `POST /v1/cases/{case_id}/evidence/{evidence_id}/withdraw`
+
+Withdraw your own evidence (kept, marked rejected « withdrawn by its contributor »).
+
+| Parameter | In | Type | Required | Constraints | Description |
+|---|---|---|---|---|---|
+| `case_id` | path | string | yes | min. length 8, max. length 36 | Short id of the case (8 hex characters or more); the full public id is still accepted during the transition. |
+| `evidence_id` | path | string (uuid) | yes |  |  |
+
+**Body** (`application/json`): [WithdrawIn](#schema-withdrawin)
 
 **Response `200`**: [EvidenceOut](#schema-evidenceout)
 
@@ -969,6 +997,19 @@ Permissions named: `cases:contribute`
 
 **Response `201`**: [NoteProposalOut](#schema-noteproposalout)
 
+### `PATCH /v1/cases/{case_id}/notes/{note_id}`
+
+Rewrite your own note proposal (back to review if it was accepted).
+
+| Parameter | In | Type | Required | Constraints | Description |
+|---|---|---|---|---|---|
+| `case_id` | path | string | yes | min. length 8, max. length 36 | Short id of the case (8 hex characters or more); the full public id is still accepted during the transition. |
+| `note_id` | path | string (uuid) | yes |  |  |
+
+**Body** (`application/json`): [NoteEditIn](#schema-noteeditin)
+
+**Response `200`**: [NoteProposalOut](#schema-noteproposalout)
+
 ### `POST /v1/cases/{case_id}/notes/{note_id}/decision`
 
 Accept or reject a proposed note (investigator or `cases:decide`).
@@ -981,6 +1022,19 @@ Permissions named: `cases:decide`
 | `note_id` | path | string (uuid) | yes |  |  |
 
 **Body** (`application/json`): [tower__gate__schemas_instruction__DecisionIn](#schema-tower-gate-schemas-instruction-decisionin)
+
+**Response `200`**: [NoteProposalOut](#schema-noteproposalout)
+
+### `POST /v1/cases/{case_id}/notes/{note_id}/withdraw`
+
+Withdraw your own note proposal.
+
+| Parameter | In | Type | Required | Constraints | Description |
+|---|---|---|---|---|---|
+| `case_id` | path | string | yes | min. length 8, max. length 36 | Short id of the case (8 hex characters or more); the full public id is still accepted during the transition. |
+| `note_id` | path | string (uuid) | yes |  |  |
+
+**Body** (`application/json`): [WithdrawIn](#schema-withdrawin)
 
 **Response `200`**: [NoteProposalOut](#schema-noteproposalout)
 
@@ -1791,6 +1845,39 @@ Published registry: every active entry, with a content digest.
 
 **Response `200`**: [ExportOut](#schema-exportout)
 
+### `GET /v1/registry/proposals`
+
+Rating proposals: all of them for `registry:write`, one's own otherwise.
+
+Permissions named: `registry:write`
+
+| Parameter | In | Type | Required | Constraints | Description |
+|---|---|---|---|---|---|
+| `status` | query | string \| null | no | max. length 16, default `"proposed"` |  |
+| `limit` | query | integer | no | ≥ 1, ≤ 500, default `100` |  |
+
+**Response `200`**: list[[ProposalOut](#schema-proposalout)]
+
+### `POST /v1/registry/proposals`
+
+Propose a rating for an unrated source; the team accepts or rejects it.
+
+**Body** (`application/json`): [ProposalIn](#schema-proposalin)
+
+**Response `201`**: [ProposalOut](#schema-proposalout)
+
+### `POST /v1/registry/proposals/{proposal_id}/decision`
+
+Accept (creates the registry entry) or reject a pending proposal.
+
+| Parameter | In | Type | Required | Constraints | Description |
+|---|---|---|---|---|---|
+| `proposal_id` | path | string | yes |  |  |
+
+**Body** (`application/json`): [ProposalDecisionIn](#schema-proposaldecisionin)
+
+**Response `200`**: [ProposalOut](#schema-proposalout)
+
 ### `GET /v1/registry/{ref}`
 
 By numeric id or by domain.
@@ -2423,6 +2510,14 @@ Unknown fields are refused (`extra="forbid"`).
 
 Values: `"none"` \| `"useful"` \| `"necessary"`
 
+<a id="schema-contexttype"></a>
+
+### ContextType
+
+The 15 context types of docs/factcheck/contexte.md.
+
+Values: `"outdated"` \| `"recycled_media"` \| `"manipulated_media"` \| `"cherry_picking"` \| `"missing_baseline"` \| `"quote_integrity"` \| `"misrepresented_source"` \| `"causation"` \| `"definition"` \| `"scope"` \| `"procedure"` \| `"scientific_uncertainty"` \| `"satire"` \| `"missing_event_context"` \| `"developing"`
+
 <a id="schema-correctionin"></a>
 
 ### CorrectionIn
@@ -2441,6 +2536,7 @@ Unknown fields are refused (`extra="forbid"`).
 | `would_change` | string | yes | max. length 4000 | What would change this verdict (10 characters at least). |
 | `certainty` | `"established"` \| `"very_likely"` \| `"likely"` \| `"uncertain"` | yes |  | Fixed uncertainty vocabulary: established: Primary source or converging independent sources, no serious doubt; very_likely: Strong evidence, a minor gap remains (e.g. no primary source); likely: The evidence leans one way but is incomplete; uncertain: The evidence does not settle the question. |
 | `orientation` | dict[string, boolean] | no |  | The six orientation tests, all true before submission: scope: Scope: does the note answer the claim, and only the claim? Remove what goes beyond it: a true but off-topic fact is an editorial choice. reverse_half_truth: Reverse half-truth: does OUR note omit a fact that would change the meaning of what it says? Apply to the note the test applied to the post. sensitivity: Sensitivity: would another reasonable choice (period, indicator, comparison point, source) change the conclusion? Say so in the note, or be more cautious. framing: Framing: does the note define the problem, assign a cause, pass a moral judgement or recommend something beyond what the evidence establishes? mirror: Mirror: with the same facts and the actors swapped (other party, country, camp), would we write the same verdict, with the same tone and detail? best_objection: Best objection: what is the strongest objection an informed person disagreeing with the note could make? Is it based on an exact, relevant fact missing from the note? Integrate it, or write in the case why it changes nothing. |
+| `orientation_notes` | dict[string, string] | no |  | Short written answer to each orientation test (1000 characters at most each); check_verdict_readiness warns on a checked test without one. |
 | `kind` | `"clarification"` \| `"substantive"` \| `"verdict_change"` | yes |  |  |
 | `reason` | string | yes | max. length 4000 |  |
 
@@ -2874,6 +2970,28 @@ Unknown fields are refused (`extra="forbid"`).
 | `resolved_at` | string (date-time) \| null | yes |  |  |
 | `resolved_by` | string \| null | yes |  |  |
 | `resolution_note` | string \| null | yes |  |  |
+
+<a id="schema-evidenceeditin"></a>
+
+### EvidenceEditIn
+
+Fields to change; omitted fields are kept.
+
+Unknown fields are refused (`extra="forbid"`).
+
+| Field | Type | Required | Constraints | Description |
+|---|---|---|---|---|
+| `side` | string \| null | no | max. length 20 | refutes \| supports |
+| `summary` | string \| null | no | max. length 4000 |  |
+| `source_rank` | string \| null | no | max. length 20 | primary \| official \| press \| other |
+| `url` | string \| null | no | max. length 2000 |  |
+| `quote` | string \| null | no | max. length 4000 |  |
+| `origin` | string \| null | no | max. length 200 |  |
+| `competent` | boolean \| null | no |  |  |
+| `stakeholder` | boolean \| null | no |  |  |
+| `discriminating` | boolean \| null | no |  |  |
+| `source_date` | string (date) \| null | no |  |  |
+| `conflict_of_interest` | string \| null | no | max. length 4000 |  |
 
 <a id="schema-evidencein"></a>
 
@@ -3376,6 +3494,17 @@ Unknown fields are refused (`extra="forbid"`).
 |---|---|---|---|---|
 | `items` | list[[QuotaUsageOut](#schema-quotausageout)] | yes |  |  |
 
+<a id="schema-noteeditin"></a>
+
+### NoteEditIn
+
+Unknown fields are refused (`extra="forbid"`).
+
+| Field | Type | Required | Constraints | Description |
+|---|---|---|---|---|
+| `text` | string \| null | no | max. length 4000 |  |
+| `links` | list[string] \| null | no | max. items 10 |  |
+
 <a id="schema-notein"></a>
 
 ### NoteIn
@@ -3534,6 +3663,55 @@ Unknown fields are refused (`extra="forbid"`).
 | Field | Type | Required | Constraints | Description |
 |---|---|---|---|---|
 | `deadline` | string (date-time) | yes |  |  |
+
+<a id="schema-proposaldecisionin"></a>
+
+### ProposalDecisionIn
+
+Unknown fields are refused (`extra="forbid"`).
+
+| Field | Type | Required | Constraints | Description |
+|---|---|---|---|---|
+| `accept` | boolean | yes |  |  |
+| `reason` | string | yes | max. length 2000 |  |
+
+<a id="schema-proposalin"></a>
+
+### ProposalIn
+
+Unknown fields are refused (`extra="forbid"`).
+
+| Field | Type | Required | Constraints | Description |
+|---|---|---|---|---|
+| `domain` | string | yes | max. length 300 |  |
+| `publisher` | string | yes | max. length 500 |  |
+| `tier` | string | yes | max. length 16 |  |
+| `kind` | string | yes | max. length 32 |  |
+| `country` | string \| null | no | max. length 8 |  |
+| `reason` | string | yes | max. length 2000 | Editorial process, corrections policy, ownership: never the political orientation. |
+| `evidence_url` | string \| null | no | max. length 2000 | Page that supports the rating (about page, charter, corrections policy). |
+
+<a id="schema-proposalout"></a>
+
+### ProposalOut
+
+| Field | Type | Required | Constraints | Description |
+|---|---|---|---|---|
+| `id` | string | yes |  |  |
+| `domain` | string | yes |  |  |
+| `publisher` | string | yes |  |  |
+| `tier` | string | yes |  |  |
+| `kind` | string | yes |  |  |
+| `country` | string \| null | yes |  |  |
+| `reason` | string | yes |  |  |
+| `evidence_url` | string \| null | yes |  |  |
+| `status` | string | yes |  |  |
+| `ai_assisted` | boolean | yes |  | Prepared with an AI assistant (MCP). |
+| `proposed_by` | string | yes |  |  |
+| `decided_by` | string \| null | yes |  |  |
+| `decision_reason` | string \| null | yes |  |  |
+| `decided_at` | string \| null | yes |  |  |
+| `created_at` | string \| null | yes |  |  |
 
 <a id="schema-providersout"></a>
 
@@ -4167,6 +4345,7 @@ Unknown fields are refused (`extra="forbid"`).
 | `would_change` | string \| null | no | max. length 4000 |  |
 | `certainty` | string \| null | no |  |  |
 | `orientation` | dict[string, boolean] | no |  |  |
+| `orientation_notes` | dict[string, string] | no |  |  |
 
 <a id="schema-verdictin"></a>
 
@@ -4188,6 +4367,7 @@ Unknown fields are refused (`extra="forbid"`).
 | `would_change` | string | yes | max. length 4000 | What would change this verdict (10 characters at least). |
 | `certainty` | `"established"` \| `"very_likely"` \| `"likely"` \| `"uncertain"` | yes |  | Fixed uncertainty vocabulary: established: Primary source or converging independent sources, no serious doubt; very_likely: Strong evidence, a minor gap remains (e.g. no primary source); likely: The evidence leans one way but is incomplete; uncertain: The evidence does not settle the question. |
 | `orientation` | dict[string, boolean] | no |  | The six orientation tests, all true before submission: scope: Scope: does the note answer the claim, and only the claim? Remove what goes beyond it: a true but off-topic fact is an editorial choice. reverse_half_truth: Reverse half-truth: does OUR note omit a fact that would change the meaning of what it says? Apply to the note the test applied to the post. sensitivity: Sensitivity: would another reasonable choice (period, indicator, comparison point, source) change the conclusion? Say so in the note, or be more cautious. framing: Framing: does the note define the problem, assign a cause, pass a moral judgement or recommend something beyond what the evidence establishes? mirror: Mirror: with the same facts and the actors swapped (other party, country, camp), would we write the same verdict, with the same tone and detail? best_objection: Best objection: what is the strongest objection an informed person disagreeing with the note could make? Is it based on an exact, relevant fact missing from the note? Integrate it, or write in the case why it changes nothing. |
+| `orientation_notes` | dict[string, string] | no |  | Short written answer to each orientation test (1000 characters at most each); check_verdict_readiness warns on a checked test without one. |
 
 <a id="schema-verdictout"></a>
 
@@ -4213,6 +4393,7 @@ A version of the case verdict. Writer and validator identities are only given to
 | `correction_kind` | string \| null | yes |  |  |
 | `correction_reason` | string \| null | yes |  |  |
 | `orientation` | dict[string, boolean] \| null | no |  |  |
+| `orientation_notes` | dict[string, string] \| null | no |  | Written answers to the orientation tests (`cases:review` holders only). |
 | `drafted_by` | string \| null | no |  |  |
 | `validated_by` | string \| null | no |  |  |
 | `submitted_at` | string (date-time) \| null | no |  |  |
@@ -4288,6 +4469,16 @@ Unknown fields are refused (`extra="forbid"`).
 | `active` | boolean \| null | no |  |  |
 | `note` | string \| null | no | max. length 2000 |  |
 | `handle` | string \| null | no | max. length 512 |  |
+
+<a id="schema-withdrawin"></a>
+
+### WithdrawIn
+
+Unknown fields are refused (`extra="forbid"`).
+
+| Field | Type | Required | Constraints | Description |
+|---|---|---|---|---|
+| `reason` | string \| null | no | max. length 1900 |  |
 
 <a id="schema-tower-gate-routes-badges-decisionin"></a>
 

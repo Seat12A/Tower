@@ -75,6 +75,12 @@ class VerdictIn(ApiModel):
         + " ".join(f"{t.value}: {h}" for t, h in ORIENTATION_HELP.items()),
         json_schema_extra={"propertyNames": {"enum": _ORIENTATION}},
     )
+    orientation_notes: dict[str, str] = Field(
+        default_factory=dict,
+        description="Short written answer to each orientation test (1000 characters at "
+        "most each); check_verdict_readiness warns on a checked test without one.",
+        json_schema_extra={"propertyNames": {"enum": _ORIENTATION}},
+    )
 
 
 class VerdictCheckIn(ApiModel):
@@ -93,6 +99,9 @@ class VerdictCheckIn(ApiModel):
     would_change: str | None = Field(default=None, max_length=4000)
     certainty: str | None = Field(default=None, json_schema_extra={"enum": _CERTAINTY})
     orientation: dict[str, bool] = Field(
+        default_factory=dict, json_schema_extra={"propertyNames": {"enum": _ORIENTATION}}
+    )
+    orientation_notes: dict[str, str] = Field(
         default_factory=dict, json_schema_extra={"propertyNames": {"enum": _ORIENTATION}}
     )
 
@@ -177,6 +186,8 @@ class VerdictOut(ApiModel):
     correction_kind: str | None
     correction_reason: str | None
     orientation: dict[str, bool] | None = None
+    orientation_notes: dict[str, str] | None = None
+    """Written answers to the orientation tests (``cases:review`` holders only)."""
     drafted_by: str | None = None
     validated_by: str | None = None
     submitted_at: datetime | None = None
@@ -200,6 +211,7 @@ class VerdictOut(ApiModel):
             correction_kind=row.correction_kind,
             correction_reason=row.correction_reason,
             orientation=dict(row.orientation or {}) if team else None,
+            orientation_notes=dict(row.orientation_notes or {}) if team else None,
             drafted_by=row.drafted_by if team else None,
             validated_by=row.validated_by if team else None,
             submitted_at=row.submitted_at if team else None,

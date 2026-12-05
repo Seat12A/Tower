@@ -12,13 +12,16 @@ from tower.gate.schemas import CaseId
 from tower.gate.schemas_instruction import (
     AiRequestOut,
     DecisionIn,
+    EvidenceEditIn,
     EvidenceIn,
     EvidenceOut,
     FramingIn,
     FramingOut,
     InstructionOut,
+    NoteEditIn,
     NoteIn,
     NoteProposalOut,
+    WithdrawIn,
 )
 
 router = APIRouter(prefix="/v1/cases", tags=["cases"])
@@ -76,12 +79,67 @@ async def decide_evidence(
     return EvidenceOut.of(row, account_id=actor.account_id, reveal=True)
 
 
+@router.patch("/{case_id}/evidence/{evidence_id}", response_model=EvidenceOut)
+async def edit_evidence(
+    case_id: CaseId,
+    evidence_id: uuid.UUID,
+    body: EvidenceEditIn,
+    actor: ActorDep,
+    session: WriteSession,
+) -> EvidenceOut:
+    """Correct your own evidence (only the given fields). Accepted evidence edited by
+    anyone but the investigator goes back to review."""
+    row = await uc.edit_evidence(
+        session, actor, case_id, evidence_id, changes=body.model_dump(exclude_unset=True)
+    )
+    return EvidenceOut.of(row, account_id=actor.account_id, reveal=False)
+
+
+@router.post("/{case_id}/evidence/{evidence_id}/withdraw", response_model=EvidenceOut)
+async def withdraw_evidence(
+    case_id: CaseId,
+    evidence_id: uuid.UUID,
+    body: WithdrawIn,
+    actor: ActorDep,
+    session: WriteSession,
+) -> EvidenceOut:
+    """Withdraw your own evidence (kept, marked rejected « withdrawn by its contributor »)."""
+    row = await uc.withdraw_evidence(session, actor, case_id, evidence_id, reason=body.reason)
+    return EvidenceOut.of(row, account_id=actor.account_id, reveal=False)
+
+
 @router.post("/{case_id}/notes", response_model=NoteProposalOut, status_code=201)
 async def propose_note(
     case_id: CaseId, body: NoteIn, actor: ActorDep, session: WriteSession
 ) -> NoteProposalOut:
     """Propose the wording of the context note (``cases:contribute``)."""
     row = await uc.propose_note(session, actor, case_id, **body.model_dump())
+    return NoteProposalOut.of(row, account_id=actor.account_id, reveal=False)
+
+
+@router.patch("/{case_id}/notes/{note_id}", response_model=NoteProposalOut)
+async def edit_note(
+    case_id: CaseId,
+    note_id: uuid.UUID,
+    body: NoteEditIn,
+    actor: ActorDep,
+    session: WriteSession,
+) -> NoteProposalOut:
+    """Rewrite your own note proposal (back to review if it was accepted)."""
+    row = await uc.edit_note(session, actor, case_id, note_id, text=body.text, links=body.links)
+    return NoteProposalOut.of(row, account_id=actor.account_id, reveal=False)
+
+
+@router.post("/{case_id}/notes/{note_id}/withdraw", response_model=NoteProposalOut)
+async def withdraw_note(
+    case_id: CaseId,
+    note_id: uuid.UUID,
+    body: WithdrawIn,
+    actor: ActorDep,
+    session: WriteSession,
+) -> NoteProposalOut:
+    """Withdraw your own note proposal."""
+    row = await uc.withdraw_note(session, actor, case_id, note_id, reason=body.reason)
     return NoteProposalOut.of(row, account_id=actor.account_id, reveal=False)
 
 

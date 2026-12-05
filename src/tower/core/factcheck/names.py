@@ -75,6 +75,8 @@ VERDICT_BAND_VALIDATED = "verdict_band.validated"
 # Lot 6
 SOURCE_REGISTRY_CHANGED = "source_registry.changed"
 COUNTRY_REGISTRY_CHANGED = "country_registry.changed"
+SOURCE_REGISTRY_PROPOSED = "source_registry.proposed"
+SOURCE_REGISTRY_PROPOSAL_DECIDED = "source_registry.proposal_decided"
 
 # Actors
 FACTCHECK_ACTOR = "system:factcheck"

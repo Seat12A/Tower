@@ -805,3 +805,21 @@ courtes et dates), 16 à 18. Reportés : voir le résumé de session.
 | Avertissements non bloquants : cadrage qui répète l'affirmation, trou chronologique (J-15 à J+3), éléments acceptés contraires | Conseils de méthode ; bloquer créerait des faux positifs |
 | Historique des brouillons par révision et noms de champs, sans valeurs | La règle « l'historique ne porte jamais la véracité d'un brouillon » reste vraie |
 | Citation courte (moins de 8 caractères) : correspondance exacte seulement | Une correspondance approchée sur un chiffre ne prouve rien |
+
+## Retour d'expérience du MCP : la suite (Jules, 2026-12-05)
+
+Points restants de la même liste (7, 10, 12, 13, 14, 15, 16, 19, 20, 21).
+
+| Décision | Raison |
+|---|---|
+| Réponse écrite par test d'orientation (`orientation_notes`) : avertissement si un test est coché sans réponse, pas de blocage | Motiver sans bloquer un brouillon ; la relecture humaine tranche |
+| L'auteur seul corrige ou retire sa contribution ; un retrait = `rejected` avec motif fixe (pas de suppression) ; un élément accepté corrigé par un autre que l'enquêteur repasse en relecture | Traçabilité ; une correction ne contourne pas la décision de l'enquêteur |
+| PDF lus par pypdf (pur Python, importé seulement à la lecture d'un PDF), 80 pages au plus ; pas d'OCR | Rapports officiels souvent en PDF ; gate reste léger au repos |
+| Liens t.co développés lus dans `entities.urls` de l'API X (déjà payée), `unwound_url` de préférence ; aucun appel supplémentaire | Savoir où pointe un lien sans scraping ni coût |
+| Droit étranger par adaptateurs officiels gratuits déjà existants (Fedlex, Justice Laws, EUR-Lex) et nouveau BOE (Espagne, version en vigueur à la date demandée) | Sources primaires, en cache, sans clé |
+| CENDOJ (jurisprudence espagnole) **écarté** | Aucune API publique : il faudrait scraper, ce qui est interdit (règle 9) |
+| Filtre de dates de la presse locale : 366 jours au plus | Requête bornée sur l'index |
+| Propositions de rang de source (`source_registry_proposals`) : rien n'entre au registre sans décision `registry:write` ; une proposition en attente par personne et domaine | Le registre reste humain ; le motif porte sur le processus éditorial, jamais sur l'orientation |
+| Filtre `context_type` (un des types suffit) sur la recherche publique et le MCP | Retrouver des exemples publiés d'un même mécanisme |
+| `add_evidence_batch` : 10 éléments, une transaction par élément | Une erreur sur un élément n'annule pas les autres |
+| `lint_note` : erreurs seulement pour la longueur et les liens ; le reste en avertissements, en fr et en | Les listes de mots ne savent pas lire le contexte : elles conseillent, la relecture décide |
