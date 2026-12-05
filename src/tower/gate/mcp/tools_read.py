@@ -411,7 +411,9 @@ register(
             "get the instruction (framing, evidence) and 'you': their role on the case, "
             "the next step, the checklist (framing, evidence, verdict draft, orientation "
             "n/6), what blocks submission, warnings and the label suggested by the "
-            "automatic investigation, if any (never a Seat 12A verdict)."
+            "automatic investigation, if any (never a Seat 12A verdict). The proposed "
+            "verdict of a case under investigation or in review is never shown here: "
+            "reviewers read it with get_review_dossier."
         ),
         input_schema=schema({"case_id": CASE_REF}, ["case_id"]),
         handler=_get_case,
@@ -495,6 +497,21 @@ METHOD_STEPS: dict[str, str] = {
         "a contribution is reviewed by a human; send it with submit_contribution, marked "
         "as prepared with an AI. Never present your own conclusion as a Seat 12A verdict."
     ),
+    "review": (
+        "Review (a second person, never the writer of the verdict). 1. Blind read first: "
+        "get_case shows the claim, the framing and the evidence but never the proposed "
+        "verdict. Form your own verdict and its main reason from them, and check the key "
+        "citations with check_citation. 2. Only then call get_review_dossier. 3. Compare. "
+        "If your verdict differs, that disagreement is your best objection. Otherwise, "
+        "take the six tests in turn against the writer's written answers and write the "
+        "strongest objection a well-informed person disagreeing with the note's apparent "
+        "orientation could make (test 6), with an answer if it does not change the "
+        "verdict. 4. Decide: approve (confirm_orientation=true when you agree with the "
+        "writer's six answers) or request_changes with what to fix. Editors add "
+        "publish=true: approving and publishing are then one action. 5. The review is "
+        "the signed-in person's judgement: show them your decision, objection and answer, "
+        "and call review_verdict only once they agree."
+    ),
 }
 
 _STEP_ORDER = (
@@ -505,6 +522,7 @@ _STEP_ORDER = (
     "verdict",
     "orientation",
     "writing",
+    "review",
 )
 METHOD_STEPS = {name: METHOD_STEPS[name] for name in _STEP_ORDER}
 
@@ -533,9 +551,10 @@ register(
         title="Seat 12A verification method",
         description=(
             "The Seat 12A method for verifying a claim: framing, evidence, sources, "
-            "chronology, verdict, orientation, writing. Call it without arguments for the "
-            "overview, or with a step for its rules; 'verdict' and 'orientation' also list "
-            "every allowed value. Read the relevant step before you investigate or write."
+            "chronology, verdict, orientation, writing, and review for reviewers. Call it "
+            "without arguments for the overview, or with a step for its rules; 'verdict' "
+            "and 'orientation' also list every allowed value. Read the relevant step before "
+            "you investigate or write."
         ),
         input_schema=schema({"step": {"type": "string", "enum": list(METHOD_STEPS)}}),
         handler=_get_method,

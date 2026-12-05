@@ -16,7 +16,14 @@ from tower.core.domain.errors import DomainError, InvalidInput, InvalidTransitio
 from tower.core.domain.methodology import OrientationTest
 from tower.core.domain.security import Actor, Permission
 from tower.core.models.auth import Account, AccountLink
-from tower.core.models.cases import Case, CaseEvent, CaseEvidence, CaseInstruction, CaseVerdict
+from tower.core.models.cases import (
+    Case,
+    CaseEvent,
+    CaseEvidence,
+    CaseInstruction,
+    CaseReview,
+    CaseVerdict,
+)
 from tower.core.models.events import Event
 from tower.core.models.factcheck import (
     CaseClaimGroup,
@@ -452,6 +459,39 @@ async def test_send_back_by_transition_reverts_the_verdict_to_draft(db: Database
     await draft(db, env, note="Corrected note.")  # editable again
     await submit(db, env)
     assert await case_status(db, env) == "reviewing"
+
+
+async def test_editor_review_approves_and_publishes_in_one_action(db: Database) -> None:
+    env = await build(db)
+    await draft(db, env)
+    await submit(db, env)
+
+    async def review(who: Actor, **over: Any) -> None:
+        args: dict[str, Any] = {
+            "decision": "approve",
+            "best_objection": OBJECTION,
+            "objection_answer": "The note quotes the period explicitly.",
+            "confirm_orientation": True,  # the six tests at once
+            "publish": True,
+        }
+        args.update(over)
+        async with db.transaction() as s:
+            await uc.review_verdict(s, who, env.case, **args)
+
+    await refused(review(env.other), PermissionDenied, ec.AUTH_FORBIDDEN)  # not an editor
+    await refused(
+        review(env.editor, decision="request_changes", comment="Fix it."),
+        InvalidInput,
+        ec.DOS_BAD_REVIEW,
+    )
+    assert await case_status(db, env) == "reviewing"  # nothing written by the refusals
+    await review(env.editor)
+    assert await case_status(db, env) == "published"
+    (row,) = await rows(db, env)
+    assert row.status == "published" and row.validated_by == env.editor.label
+    async with db.session() as s:
+        stored = await s.scalar(select(CaseReview.orientation))
+    assert stored == ALL_TESTS
 
 
 # --- validation, bridge ----------------------------------------------------------------------

@@ -142,6 +142,7 @@ async def test_get_method(mcp_client: httpx.AsyncClient, db: Database) -> None:
         "verdict",
         "orientation",
         "writing",
+        "review",
     ]
     step = await call(mcp_client, token, "get_method", {"step": "verdict"})
     assert "Misleading" in step["guide"] and "established" in step["guide"]
@@ -310,3 +311,68 @@ async def test_contribution_errors(mcp_client: httpx.AsyncClient, db: Database) 
         mcp_client, token, "submit_contribution", {"case_id": str(case), "type": "verdict"}
     )
     assert verdict["_is_error"] is True
+
+
+async def test_dossier_then_review_and_publish_in_one_action(
+    mcp_client: httpx.AsyncClient, db: Database, add_staff: AddStaff
+) -> None:
+    from .test_case_verdicts import OBJECTION, fields
+
+    investigator, editor = 7203, 7204
+    await add_staff(investigator, ["reviewer"])
+    await add_staff(editor, ["editor"])
+    case = await make_case(db, status="requested", investigator=None)
+    inv_token = await mcp_token(db, investigator)
+    dossier = {
+        "case_id": str(case),
+        "take": True,
+        "framing": {
+            "neutral_claim": "Unemployment doubled in a year",
+            "true_if": "The official series doubles over twelve months",
+            "false_if": "The official series is stable over twelve months",
+            "intuition": "Probably false",
+        },
+        "evidence": [
+            {
+                "side": "refutes",
+                "summary": "The statistics office reports a stable rate",
+                "source_rank": "primary",
+                "url": "https://stats.example/rate",
+            }
+        ],
+        "verdict": fields(),
+        "submit": True,
+    }
+    out = await call(mcp_client, inv_token, "submit_dossier", dossier)
+    assert out["error"] is None, out
+    assert out["done"] == ["take", "framing", "evidence", "verdict", "submit"]
+    assert out["status"] == "reviewing"
+
+    # The investigator cannot review their own verdict; get_case never shows it.
+    own = await call(mcp_client, inv_token, "get_review_dossier", {"case_id": str(case)})
+    assert own["you"]["can_review"] is False
+    ed_token = await mcp_token(db, editor)
+    blind = await call(mcp_client, ed_token, "get_case", {"case_id": str(case)})
+    assert "verdict" not in json.dumps(blind["instruction"]) and blind["seat12a_verdict"] is None
+    assert "publish=true" in blind["you"]["next_step"]
+
+    page = await call(mcp_client, ed_token, "get_review_dossier", {"case_id": str(case)})
+    assert page["verdict"]["veracity"] == "false" and page["you"]["can_publish"] is True
+    assert page["verdict"]["note"]["untrusted"]
+    review = await call(
+        mcp_client,
+        ed_token,
+        "review_verdict",
+        {
+            "case_id": str(case),
+            "decision": "approve",
+            "best_objection": OBJECTION,
+            "objection_answer": "The note quotes the period explicitly.",
+            "confirm_orientation": True,
+            "publish": True,
+        },
+    )
+    assert review["published"] is True and review["status"] == "published"
+    # A failing step stops the dossier and says which one.
+    again = await call(mcp_client, inv_token, "submit_dossier", {**dossier, "take": False})
+    assert again["error"]["step"] == "framing" and again["done"] == []

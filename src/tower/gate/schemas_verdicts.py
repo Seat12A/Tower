@@ -151,8 +151,16 @@ class ReviewIn(ApiModel):
     best_objection: str = Field(max_length=4000)
     objection_answer: str | None = Field(default=None, max_length=4000)
     orientation: dict[str, bool] = Field(default_factory=dict)
+    confirm_orientation: bool = False
+    """Check the six orientation tests at once: you confirm the writer's checks and written
+    answers (``orientation`` is then ignored)."""
     premortem: str | None = Field(default=None, max_length=4000)
     comment: str | None = Field(default=None, max_length=4000)
+    publish: bool = False
+    """Approve and publish in one action (``approve`` only, ``cases:decide``): no separate
+    validation. The reviewer is still never the writer of the verdict."""
+    reason: str | None = Field(default=None, max_length=2000)
+    """Validation reason recorded with the publication (``publish`` only)."""
 
 
 class ValidateIn(ApiModel):
@@ -228,9 +236,14 @@ class ReviewOut(ApiModel):
     comment: str | None
     premortem_suggested: bool
     created_at: datetime
+    case_status: str | None = None
+    """Status of the case right after this review (``published`` when it also published);
+    only in the answer to the review itself."""
 
     @classmethod
-    def of(cls, row: CaseReview, *, premortem_suggested: bool) -> ReviewOut:
+    def of(
+        cls, row: CaseReview, *, premortem_suggested: bool, case_status: str | None = None
+    ) -> ReviewOut:
         return cls(
             decision=row.decision,
             reviewer=row.reviewer,
@@ -241,6 +254,7 @@ class ReviewOut(ApiModel):
             comment=row.comment,
             premortem_suggested=premortem_suggested,
             created_at=row.created_at,
+            case_status=case_status,
         )
 
 

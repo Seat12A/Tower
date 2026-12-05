@@ -104,7 +104,8 @@ async def get_verdict(case_id: CaseId, actor: ActorDep, session: ReadSession) ->
 async def review_verdict(
     case_id: CaseId, body: ReviewIn, actor: ActorDep, session: WriteSession
 ) -> ReviewOut:
-    """Review the submitted verdict (``cases:review``, never its writer)."""
+    """Review the submitted verdict (``cases:review``, never its writer). With
+    ``publish``, an editor (``cases:decide``) approves and publishes in one action."""
     review = await uc.review_verdict(
         session,
         actor,
@@ -113,11 +114,18 @@ async def review_verdict(
         best_objection=body.best_objection,
         objection_answer=body.objection_answer,
         orientation=body.orientation,
+        confirm_orientation=body.confirm_orientation,
         premortem=body.premortem,
         comment=body.comment,
+        publish=body.publish,
+        reason=body.reason,
     )
     case = await cases_uc.get_case(session, actor, case_id)
-    return ReviewOut.of(review, premortem_suggested=uc.premortem_suggested(case))
+    return ReviewOut.of(
+        review,
+        premortem_suggested=uc.premortem_suggested(case),
+        case_status=case.status,
+    )
 
 
 @router.post("/{case_id}/validate", response_model=CaseOut)

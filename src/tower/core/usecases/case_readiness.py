@@ -277,13 +277,29 @@ async def verdict_readiness(
     }
 
 
-def _next_step(role: str, status: CaseStatus, report: dict[str, Any] | None) -> str:
+def _next_step(
+    role: str, status: CaseStatus, report: dict[str, Any] | None, *, approved: bool = False
+) -> str:
     if status in (CaseStatus.REQUESTED,):
         return "Take the case (become its investigator) to start the instruction"
     if status is CaseStatus.REVIEWING:
         if role == "investigator":
             return "Wait for the review of your verdict"
-        return "Review the submitted verdict (POST /v1/cases/{id}/reviews)"
+        if approved:
+            if role == "validator":
+                return (
+                    "Approved by a reviewer: validate it to publish (POST /v1/cases/{id}/validate)"
+                )
+            return "Approved: waiting for an editor to validate it"
+        if role == "validator":
+            return (
+                "Review the submitted verdict (get_method step 'review', get_review_dossier), "
+                "then review_verdict with publish=true: approve and publish in one action"
+            )
+        return (
+            "Review the submitted verdict (get_method step 'review', get_review_dossier, "
+            "then review_verdict)"
+        )
     if status is not CaseStatus.INVESTIGATING or report is None:
         return "Nothing to do on this case"
     if role != "investigator":
@@ -308,9 +324,19 @@ async def case_progress(session: AsyncSession, actor: Actor, ref: CaseRef) -> di
     report: dict[str, Any] | None = None
     if actor.can(Permission.CASE_REVIEW):
         report = await verdict_readiness(session, actor, ref)
+    approved = False
+    if status is CaseStatus.REVIEWING and actor.can(Permission.CASE_REVIEW):
+        from tower.core.usecases.case_verdicts import fresh_approvals
+
+        row = await session.scalar(
+            select(CaseVerdict).where(
+                CaseVerdict.case_id == case.id, CaseVerdict.status == "submitted"
+            )
+        )
+        approved = row is not None and bool(await fresh_approvals(session, row))
     out: dict[str, Any] = {
         "role": role,
-        "next_step": _next_step(role, status, report),
+        "next_step": _next_step(role, status, report, approved=approved),
     }
     if report is not None:
         out.update(

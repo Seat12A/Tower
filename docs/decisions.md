@@ -831,3 +831,20 @@ Points restants de la même liste (7, 10, 12, 13, 14, 15, 16, 19, 20, 21).
 | Quitter `reviewing` sans validation (vers `investigating` ou `closed`) remet le verdict `submitted` en `draft`, quel que soit le chemin (relecture ou `POST /transitions`) | Sinon le case restait bloqué : verdict ni modifiable, ni resoumis, ni relu (cas réel `36c64b55`) |
 | Le renvoi par l'enquêteur lui-même via `POST /transitions` reste permis (retrait de sa soumission avant relecture) ; il ne vaut pas relecture | La règle « jamais son auteur » vise la relecture et la validation, pas le retrait ; le motif est obligatoire et tracé |
 | Réparation des données existantes par une migration de données (0027), irréversible | Débloquer les cases déjà coincés sans intervention manuelle en base |
+
+## Relecture allégée et dossier en un appel (2026-12-05, demande de Jules)
+
+Constat de Jules : le circuit d'un case est trop long quand la plupart des dossiers sont
+préparés par le MCP et vérifiés par des humains (environ 73 champs pour un case courant,
+trois passages : enquêteur, relecteur, éditeur).
+
+| Décision | Raison |
+|---|---|
+| Relecture et validation fusionnées pour un éditeur : `publish: true` sur une relecture `approve` (`cases:decide`) publie dans la même transaction, exactement comme `POST /validate` | Le troisième passage n'apportait rien quand le relecteur est déjà éditeur ; les quatre yeux restent (le relecteur n'est jamais l'auteur) |
+| L'approbation d'un vérificateur sans `cases:decide` attend toujours un éditeur ; fusions « seuls les éditeurs relisent » et « toute relecture publie » **écartées** | La première réduit le nombre de relecteurs ; la seconde retire à l'équipe le contrôle de ce qui sort sous le nom de Seat 12A |
+| `confirm_orientation` : les six tests confirmés d'un coup, à partir des cases cochées et des réponses écrites de l'auteur | La relecture vérifie les réponses au lieu de recocher six cases ; le test 6 reste écrit |
+| Relecture à l'aveugle dans le MCP : `get_case` ne montre jamais le verdict proposé ; l'étape `review` de `get_method` fait former un avis avant `get_review_dossier` ; un verdict différent devient la meilleure objection | Second avis indépendant, déjà préféré à l'objection systématique (contradicteur) ; une IA ancrée sur le verdict trouve toujours une objection |
+| L'objection peut être préparée par l'IA **du relecteur**, jamais par celle de l'auteur ; `review_verdict` demande l'accord de la personne avant l'envoi | La relecture reste un jugement humain, signé par la personne |
+| `submit_dossier` : prise, cadrage, éléments, verdict et soumission en un appel, chaque étape par son cas d'usage et dans sa transaction, arrêt à la première étape en échec | Moins d'allers-retours d'outils (contexte et quotas de l'utilisateur) sans contourner aucune règle |
+| Voie de relecture « express » selon le risque et le verdict, avec contrôle a posteriori par échantillon : **non retenue pour l'instant** | Les trois mesures ci-dessus retirent l'essentiel du travail de saisie sans baisser l'exigence ; une voie à deux vitesses ajouterait de la complexité. À rouvrir si la relecture reste le goulot |
+

@@ -228,7 +228,7 @@ register(
 
 # --- add_evidence_batch ------------------------------------------------------------------
 
-_EVIDENCE_ITEM: dict[str, Any] = {
+EVIDENCE_ITEM: dict[str, Any] = {
     "type": "object",
     "properties": {
         "side": {"type": "string", "enum": [e.value for e in EvidenceSide]},
@@ -249,18 +249,22 @@ _EVIDENCE_ITEM: dict[str, Any] = {
 BATCH_MAX = 10
 
 
-async def _add_evidence_batch(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+async def add_evidence_items(
+    ctx: ToolContext, case_id: str, items: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Add each evidence item in its own transaction (one failing never undoes the
+    others): the id and status, or the error, of every item."""
     from tower.core.domain.errors import DomainError
     from tower.core.usecases import case_instruction
 
     results: list[dict[str, Any]] = []
-    for index, item in enumerate(args["items"]):
+    for index, item in enumerate(items):
         try:
-            async with ctx.db.transaction() as s:  # one item failing never undoes the others
+            async with ctx.db.transaction() as s:
                 row = await case_instruction.add_evidence(
                     s,
                     ctx.actor,
-                    args["case_id"],
+                    case_id,
                     side=item["side"],
                     summary=item["summary"],
                     source_rank=item["source_rank"],
@@ -277,6 +281,11 @@ async def _add_evidence_batch(ctx: ToolContext, args: dict[str, Any]) -> dict[st
             results.append({"index": index, "id": str(row.public_id), "status": row.status})
         except DomainError as exc:
             results.append({"index": index, "error": {"code": exc.code, "message": exc.message}})
+    return results
+
+
+async def _add_evidence_batch(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    results = await add_evidence_items(ctx, args["case_id"], args["items"])
     return {
         "added": sum("id" in r for r in results),
         "failed": sum("error" in r for r in results),
@@ -296,7 +305,7 @@ register(
         input_schema=schema(
             {
                 "case_id": CASE_REF,
-                "items": {"type": "array", "maxItems": BATCH_MAX, "items": _EVIDENCE_ITEM},
+                "items": {"type": "array", "maxItems": BATCH_MAX, "items": EVIDENCE_ITEM},
             },
             ["case_id", "items"],
         ),
@@ -367,7 +376,7 @@ register(
                 "case_id": CASE_REF,
                 "type": {"type": "string", "enum": ["evidence", "note"]},
                 "id": {"type": "string", "minLength": 32, "maxLength": 36},
-                **{k: v for k, v in _EVIDENCE_ITEM["properties"].items()},
+                **{k: v for k, v in EVIDENCE_ITEM["properties"].items()},
                 "text": {"type": "string", "maxLength": TEXT_MAX},
                 "links": {
                     "type": "array",
