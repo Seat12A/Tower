@@ -32,7 +32,7 @@ from tower.core.domain.ids import parse_ref
 from tower.core.domain.quotas import Quota
 from tower.core.domain.security import Actor, Permission
 from tower.core.events.outbox import publish
-from tower.core.models.cases import Case, CaseEvent, CaseRequest
+from tower.core.models.cases import Case, CaseEvent, CaseRequest, CaseVerdict
 from tower.core.usecases import quotas
 
 AGGREGATE = "case"
@@ -385,6 +385,17 @@ async def apply_transition(
     elif target is CaseStatus.REQUESTED:
         case.investigator_id = None
         case.assigned_to = None
+    if current is CaseStatus.REVIEWING and target is not CaseStatus.PUBLISHED:
+        # Leaving review without validation: a submitted verdict goes back to draft,
+        # otherwise it could be neither edited, nor submitted again, nor reviewed.
+        reverted = await session.scalar(
+            update(CaseVerdict)
+            .where(CaseVerdict.case_id == case.id, CaseVerdict.status == "submitted")
+            .values(status="draft", submitted_at=None, updated_at=func.now())
+            .returning(CaseVerdict.version)
+        )
+        if reverted is not None:
+            data = {**(data or {}), "verdict_reverted_to_draft": reverted}
     case.status = target.value
     case.updated_at = func.now()
     await session.flush()

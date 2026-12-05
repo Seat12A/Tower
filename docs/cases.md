@@ -23,10 +23,10 @@ requested ──▶ investigating ──▶ reviewing ──▶ published
 | requested → investigating | `cases:review` | — | `POST /transitions` : prendre le case (l'acteur devient l'enquêteur, `investigator_id`) |
 | investigating → requested | `cases:review` (l'enquêteur) ou `queue:manage` | oui | `POST /transitions` : rendre le case |
 | investigating → reviewing | `cases:review` (l'enquêteur) | — | `POST /verdict/submit` uniquement |
-| reviewing → investigating | `cases:review` | oui | relecture « modifications demandées » ou `POST /transitions` |
+| reviewing → investigating | `cases:review` | oui | relecture « modifications demandées » ou `POST /transitions` ; dans les deux cas, le verdict soumis repasse en `draft` (pour `POST /transitions`, l'historique note `verdict_reverted_to_draft` avec sa version) |
 | reviewing → published | `cases:decide` | — | `POST /validate` uniquement |
 | requested → closed | `queue:manage` | oui | retirer de la file |
-| investigating / reviewing → closed | `cases:decide` | oui | classer |
+| investigating / reviewing → closed | `cases:decide` | oui | classer (depuis `reviewing`, le verdict soumis repasse en `draft`) |
 | closed → requested | `queue:manage` | oui | rouvrir |
 
 - Le graphe et les permissions sont définis dans `core/domain/cases.py` (`WORKFLOWS`,
