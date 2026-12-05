@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import select
 
 from tower.core.db.database import Database
-from tower.core.domain.errors import InvalidInput, InvalidTransition, PermissionDenied
+from tower.core.domain.errors import Conflict, InvalidInput, InvalidTransition, PermissionDenied
 from tower.core.domain.security import Actor, Permission
 from tower.core.models.auth import Account, AccountLink
 from tower.core.models.cases import Case, CaseEvent, CaseInstruction
@@ -224,6 +224,24 @@ async def test_ai_request_queues_one_job(db: Database) -> None:
     async with db.transaction() as s:
         second = await uc.request_ai(s, EDITOR, case)
     assert first is not None and second is None  # deduplicated
+
+
+async def test_ai_request_refused_when_disabled(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tower.core.config import get_settings
+
+    case = await make_case(db)
+    monkeypatch.setenv("TOWER_FC_AI_INVESTIGATIONS", "false")
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(Conflict) as exc:
+            async with db.transaction() as s:
+                await uc.request_ai(s, EDITOR, case)
+        assert exc.value.code == "TWR-FCK-051"
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
 
 
 async def test_routes_round_trip(

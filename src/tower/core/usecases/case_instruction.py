@@ -17,9 +17,10 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tower.core.config import get_settings
 from tower.core.domain import error_codes as ec
 from tower.core.domain.cases import OPEN_STATUSES, CaseStatus, normalize_status
-from tower.core.domain.errors import InvalidInput, InvalidTransition, NotFound
+from tower.core.domain.errors import Conflict, InvalidInput, InvalidTransition, NotFound
 from tower.core.domain.factcheck.checks import NOTE_MAX_CHARS, note_length
 from tower.core.domain.methodology import (
     TEXT_MAX,
@@ -470,6 +471,8 @@ async def request_ai(session: AsyncSession, actor: Actor, ref: CaseRef) -> int |
     from tower.core.usecases import drafts
 
     actor.require(Permission.FACTCHECK_AI_REQUEST)
+    if not get_settings().fc_ai_investigations:
+        raise Conflict("AI investigations are disabled", code=ec.FCK_AI_INVESTIGATIONS_DISABLED)
     case = await case_uc.lock_case(session, actor, ref)
     if _status(case) not in _EVIDENCE_STATUSES:
         raise InvalidTransition(

@@ -101,7 +101,7 @@ contributeurs (`contributed_by`, `contributor_account_id`, `decided_by`) ne sont
 qu'aux titulaires de `cases:review` (sinon `null`) ; les autres voient les contributions
 acceptées et les leurs (`mine: true`).
 
-**Demande IA.** `factcheck:ai_request` + quota ; case requested/investigating avec un
+**Demande IA.** Refusée (`TWR-FCK-051`) tant que `TOWER_FC_AI_INVESTIGATIONS` vaut `false` (défaut). `factcheck:ai_request` + quota ; case requested/investigating avec un
 contenu (`content_id` ou `x_post_id`), sinon `TWR-DOS-027`. Même file que
 `POST /v1/factcheck/requests` (dédoublonnée). Si le contenu a déjà un case ouvert,
 le brouillon qui en résulte ne crée pas de case : il rattache le groupe d'affirmations,

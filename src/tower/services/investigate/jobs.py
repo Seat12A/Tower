@@ -351,6 +351,15 @@ async def _run(ctx: JobContext, expect: _STAGES, step: Step) -> None:
     state = await _load(ctx, expect)
     if state is None:
         return
+    if not ctx.settings.fc_ai_investigations:
+        # Switched off: a job still queued (e.g. held back by a provider error) must not
+        # spend anything when it runs. The investigation ends as failed, without a model call.
+        log.info("investigate.disabled", investigation=state.inv.id, stage=expect.value)
+        async with ctx.db.transaction() as session:
+            await uc.fail_investigation(
+                session, ACTOR, state.inv, error="ai investigations disabled"
+            )
+        return
     try:
         await step(ctx, state)
     except (RetryLater, PermanentError):

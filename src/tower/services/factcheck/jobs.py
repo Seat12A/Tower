@@ -227,6 +227,11 @@ async def _promote_groups(
     level: str,
     flags_by_claim: Mapping[int, dict[str, Any]] | None = None,
 ) -> None:
+    if not get_settings().fc_ai_investigations:
+        # The request still reads the post and extracts its claims (small models); the
+        # groups stay dormant: no large-model investigation.
+        log.info("factcheck.ai_investigations_disabled", content=content.id)
+        return
     groups = (
         await session.scalars(
             select(ClaimGroup)

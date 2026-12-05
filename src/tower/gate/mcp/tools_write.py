@@ -90,9 +90,9 @@ register(
         name="request_factcheck",
         title="Request a fact-check",
         description=(
-            "Queue a fact-check of an X post (URL or numeric id): Seat 12A reads and "
-            "investigates it. Use it when read_post says the post is unknown. Returns "
-            "accepted, and duplicate=true if it was already queued."
+            "Queue a fact-check of an X post (URL or numeric id): Seat 12A reads it and "
+            "extracts its claims (no automatic AI verdict). Use it when read_post says the "
+            "post is unknown. Returns accepted, and duplicate=true if it was already queued."
         ),
         input_schema=schema(
             {"post": {"type": "string", "minLength": 1, "maxLength": 300}}, ["post"]

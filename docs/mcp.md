@@ -54,7 +54,7 @@ avec son code, une panne est capturée (`TWR-MCP-004`).
 | `check_citation` | — | Contrôle d'une citation (ci-dessous) |
 | `read_discussion` | `discussions:read` | Fil de discussion d'un case (messages, réponses, réactions) |
 | `post_discussion_message` | `discussions:post` | Message (Markdown) ou réponse dans le fil, marqué préparé avec une IA |
-| `request_factcheck` | `factcheck:ai_request` | Demande de fact-check d'un post |
+| `request_factcheck` | `factcheck:ai_request` | Demande de fact-check d'un post : lecture et extraction des affirmations ; enquête IA seulement si `TOWER_FC_AI_INVESTIGATIONS` vaut `true` |
 | `submit_contribution` | `cases:contribute` | Élément (à charge / à décharge) ou proposition de note, toujours `ai_assisted`, jamais un verdict |
 | `list_actions` | — | Catalogue des actions de l'API (recherche par mots-clés ou tag ; avec `action` : paramètres et schéma du corps) |
 | `call_action` | celle de l'action | Exécute une action de l'API pour la personne connectée (ci-dessous) |

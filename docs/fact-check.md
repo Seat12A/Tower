@@ -82,6 +82,14 @@ l'étape suivante. Un job dont l'étape est déjà passée ne fait rien.
 
 ## Déclenchement et extraction (E2)
 
+> **Enquêtes désactivées par défaut (2026-12-05).** Tant que `TOWER_FC_AI_INVESTIGATIONS`
+> vaut `false`, aucune enquête par grand modèle ne tourne : une demande (bot, API, MCP) lit
+> le post et en extrait les affirmations, ses groupes restent `dormant` ; un job d'enquête
+> encore en file termine l'enquête en `failed` (« ai investigations disabled ») sans appel
+> de modèle ; `drain_quota` n'ouvre plus de case pour les brouillons en attente ; la
+> demande IA sur un case est refusée (`TWR-FCK-051`). Le reste de cette page décrit le
+> comportement quand l'interrupteur vaut `true`.
+
 - Un `content.ingested` ou un `content.verified` déclenche l'extraction si la langue est
   dans `TOWER_FC_LANGUAGES`, si l'auteur est un compte suivi **actif**, si le contenu
   n'est pas une copie (`copy_of_id`) et s'il est **de confiance** (`verification` à

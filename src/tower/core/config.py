@@ -197,6 +197,9 @@ class Settings(BaseSettings):
     """Per-investigation cost cap at the standard depth: no escalation beyond it."""
     fc_cap_reinforced_usd: float = Field(default=0.40, ge=0)
     fc_cap_n4_usd: float = Field(default=0.60, ge=0)
+    # Large-model investigations (frame, judge, second opinion, objection, draft). Off by
+    # default (decision of 2026-12-05): requests still read the post and extract its claims.
+    fc_ai_investigations: bool = False
     fc_request_level: Literal["N3", "N4"] = "N3"
     """Level of a fact-check requested by the team (bot, ``POST /v1/factcheck/requests``):
     ``N3`` (standard depth, escalates only on doubt) keeps frequent requests affordable;

@@ -1167,6 +1167,14 @@ FCK_BAD_INDEX_BUCKET = _define(
     severity=_INFO,
     hint="Bucket = first 4 hex characters of sha256(UTF-8 native id); see docs/extension-api.md.",
 )
+FCK_AI_INVESTIGATIONS_DISABLED = _define(
+    "TWR-FCK-051",
+    "AI investigations are disabled",
+    http_status=409,
+    severity=_INFO,
+    hint="TOWER_FC_AI_INVESTIGATIONS is false: no large-model investigation runs; "
+    "see docs/configuration.md.",
+)
 
 # --- STF: team ranks and individual permissions -------------------------------
 STF_NOT_RANKED = _define(
