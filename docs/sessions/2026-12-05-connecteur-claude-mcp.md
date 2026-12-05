@@ -22,8 +22,17 @@ la page d'autorisation avec « Authorization error — Unsupported grant_types �
   (`TWR-AUTH` mauvaise origine, détail `origin` sur l'exception).
 - Doc : `docs/auth.md` (règles des métadonnées client), `docs/decisions.md`.
 
+- **MCP générique** (demande de Jules : « le MCP doit tout pouvoir faire ») : outils
+  `list_actions` et `call_action` (`src/tower/gate/mcp/actions.py`), acteur relayé
+  `BRIDGED_ACTOR` (`gate/deps.py`), code `TWR-MCP-008`, indication `destructiveHint`
+  (`gate/mcp/tools.py`), tests `tests/test_mcp_actions.py`, doc `docs/mcp.md`.
+- Enquête réelle sur le case `a8cd442f` par le MCP : 3 éléments et 1 proposition de note
+  déposés ; verdict rédigé pour l'équipe, non publié.
+
 ## Décisions
 - Ignorer les `grant_types` inconnus plutôt que les refuser (voir `docs/decisions.md`).
+- MCP générique par deux outils plutôt qu'un outil par endpoint ; verdict publié par le
+  MCP marqué dans l'audit seulement (choix de Jules) ; voir `docs/decisions.md`.
 
 ## Vérifications
 - `ruff format`, `ruff check`, `mypy` strict : verts.
@@ -40,7 +49,18 @@ la page d'autorisation avec « Authorization error — Unsupported grant_types �
   (`example.com` : `close_match`, correct ; Légifrance : `unreachable`, `TWR-WEB-005`).
   Aucun outil d'écriture appelé.
 
+- MCP générique : ruff, mypy strict verts ; catalogue (134 actions) et appel réel en
+  processus vérifiés sans base (`GET /v1/errors/catalog`, erreurs `TWR-MCP-008`, aucune
+  fuite de l'acteur relayé après l'appel). **`tests/test_mcp_actions.py` non lancé ici**
+  (pgvector) : à faire passer en CI.
+
 ## Points ouverts / suite
+- Le catalogue liste toutes les actions, y compris celles que la personne ne peut pas
+  utiliser (refus à l'exécution) : les descriptions d'endpoint ne nomment pas leurs
+  permissions ; les ajouter permettrait de filtrer.
+- Élément Confilegal du case `a8cd442f` : faute « acordées » à corriger.
+- Doublons `investigating` dans l'historique d'un case à chaque contribution ; cadrage
+  automatique qui recopie l'affirmation dans « exact si ».
 - Base de production apparemment vide (fact-checks, registre, statistiques de l'Atlas) :
   à alimenter pour que les outils de lecture soient utiles.
 - Légifrance injoignable par `check_citation` (blocage du site ou robots.txt ?) : à

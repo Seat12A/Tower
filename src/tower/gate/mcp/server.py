@@ -255,7 +255,9 @@ async def _dispatch(
         tool = tools.get(name) if isinstance(name, str) else None
         if tool is None or tool not in visible_tools(actor, [tool]):
             return _error(200, None, INVALID_PARAMS, f"Unknown tool: {name}")
-        return await call_tool(request.app.state, actor, tool, params.get("arguments"))
+        return await call_tool(
+            request.app.state, actor, tool, params.get("arguments"), request=request
+        )
     return None
 
 
@@ -277,7 +279,9 @@ async def close_shared(state: Any) -> None:
             await value.aclose()
 
 
-async def call_tool(state: Any, actor: Actor, tool: Tool, arguments: Any) -> dict[str, Any]:
+async def call_tool(
+    state: Any, actor: Actor, tool: Tool, arguments: Any, *, request: Any = None
+) -> dict[str, Any]:
     """Run a tool for ``actor``: quota ``mcp.calls``, argument checks, error mapping."""
     import orjson
 
@@ -289,6 +293,10 @@ async def call_tool(state: Any, actor: Actor, tool: Tool, arguments: Any) -> dic
         shared = {}
         state.mcp_shared = shared
     ctx = ToolContext(actor=actor, db=state.db, settings=state.settings, shared=shared)
+    if request is not None:
+        ctx.app = request.app
+        ctx.client = (request.client.host, request.client.port) if request.client else None
+        ctx.forwarded_for = request.headers.get("x-forwarded-for")
     try:
         args = check_arguments(tool, arguments)
         async with ctx.db.transaction() as session:

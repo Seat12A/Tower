@@ -305,6 +305,7 @@ Format : `TWR-<DOMAINE>-<NNN>`. Un code n'est jamais renuméroté ni réutilisé
 | `TWR-MCP-005` | Post not known to Seat 12A | 404 | info | non | non | Request a fact-check (request_factcheck) to have it ingested. |
 | `TWR-MCP-006` | Cited page could not be fetched | 502 | info | non | oui |  |
 | `TWR-MCP-007` | MCP benchmark run failed | 500 | warning | non | non |  |
+| `TWR-MCP-008` | Unknown API action or invalid action parameters | 404 | info | non | non | List the available actions with list_actions. |
 
 ## MNT : Maintenance
 

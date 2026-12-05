@@ -1316,6 +1316,13 @@ MCP_CITATION_UNREACHABLE = _define(
 MCP_BENCH_FAILED = _define(
     "TWR-MCP-007", "MCP benchmark run failed", http_status=500, severity=_WARN
 )
+MCP_UNKNOWN_ACTION = _define(
+    "TWR-MCP-008",
+    "Unknown API action or invalid action parameters",
+    http_status=404,
+    severity=_INFO,
+    hint="List the available actions with list_actions.",
+)
 
 # --- OPS: remote execution (ops:execute) ---------------------------------------
 OPS_NOT_FOUND = _define("TWR-OPS-001", "Remote command not found", http_status=404, severity=_INFO)

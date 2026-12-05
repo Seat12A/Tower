@@ -768,3 +768,11 @@ modifiables.
 | Décision | Raison |
 |---|---|
 | Les `grant_types` inconnus d'un client OAuth sont ignorés au lieu d'être refusés ; `authorization_code` reste obligatoire | Le document client de Claude (`https://claude.ai/oauth/mcp-oauth-client-metadata`) déclare aussi `jwt-bearer` et la connexion échouait (« Unsupported grant_types ») ; `/oauth/token` n'accepte de toute façon que `authorization_code` et `refresh_token` |
+
+## MCP : tout ce que la personne peut faire (2026-12-05, demande de Jules)
+
+| Décision | Raison |
+|---|---|
+| Le MCP expose toute action de l'API permise à la personne, sauf les permissions critiques : deux outils génériques `list_actions` / `call_action` tirés du schéma OpenAPI, en plus des outils dédiés | Demande de Jules ; une liste de 130 outils coûterait du contexte à chaque requête et dégraderait le choix du modèle ; le catalogue suit l'API sans maintenance |
+| Exécution dans le processus (transport ASGI) avec l'acteur déjà authentifié par `/mcp` dans une variable de contexte, jamais par un jeton REST | Mêmes validation, permissions, quotas, audit et événements que le site ; l'audience REST reste fermée aux jetons MCP |
+| Verdict publié par le MCP : indiqué dans l'audit seulement, pas publiquement ; `ai_assisted` forcé dans les corps qui le prévoient | Choix de Jules : la personne qui publie reste responsable, comme sur le site |

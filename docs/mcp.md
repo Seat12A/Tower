@@ -56,9 +56,39 @@ avec son code, une panne est capturée (`TWR-MCP-004`).
 | `post_discussion_message` | `discussions:post` | Message (Markdown) ou réponse dans le fil, marqué préparé avec une IA |
 | `request_factcheck` | `factcheck:ai_request` | Demande de fact-check d'un post |
 | `submit_contribution` | `cases:contribute` | Élément (à charge / à décharge) ou proposition de note, toujours `ai_assisted`, jamais un verdict |
+| `list_actions` | — | Catalogue des actions de l'API (recherche par mots-clés ou tag ; avec `action` : paramètres et schéma du corps) |
+| `call_action` | celle de l'action | Exécute une action de l'API pour la personne connectée (ci-dessous) |
 
 Les écritures passent par les cas d'usage existants (permission, audit, événement,
 quotas propres comme `discussions.post` ou `contributions.submit`).
+
+### Accès générique à l'API (`list_actions`, `call_action`)
+
+Le MCP permet tout ce que la personne a le droit de faire, sauf les permissions
+critiques (dormantes par OAuth, voir [auth.md](auth.md)). Plutôt qu'un outil par
+endpoint (une longue liste d'outils coûte du contexte à chaque requête et dégrade le
+choix du modèle), deux outils génériques s'appuient sur le schéma OpenAPI de gate :
+
+- **Catalogue** (`gate/mcp/actions.py`) : chaque opération devient une action
+  `"MÉTHODE /chemin"` (ex. `POST /v1/cases/{case_id}/publish`), construit une fois par
+  processus. Exclus : tags `health`, `auth`, `events`, `ingestion`, `ops`, chemins
+  `/mcp`, `/oauth`, `/.well-known`, corps non JSON (envois de fichiers). Seuls les
+  paramètres de chemin et de requête sont exposés (jamais d'en-tête ni de cookie).
+- **Exécution** : la vraie route est appelée **dans le processus** (transport ASGI), avec
+  la personne déjà authentifiée par `/mcp` transmise par une variable de contexte
+  (`BRIDGED_ACTOR`, `gate/deps.py`) qu'aucune requête HTTP ne peut fixer. Validation,
+  permissions, quotas, audit et événements sont donc ceux de l'API ; l'audit porte le
+  client OAuth (`account:…@oauth:<client>`). L'adresse IP et `X-Forwarded-For` de la
+  requête `/mcp` sont transmises (limites par IP de la personne, pas de gate).
+- `ai_assisted` est forcé à `true` dans tout corps qui le prévoit. Un verdict publié par
+  ce canal n'est pas marqué publiquement : seul l'audit l'indique (décision du
+  2026-12-05).
+- Réponse : `{action, status, result: {"untrusted": …, "source": "seat12a_api"}}`
+  (données de l'API balisées comme non fiables, tronquées au-delà de 60 Ko,
+  `truncated: true`). Une erreur de l'API revient avec son code (`TWR-…`) ; action ou
+  paramètres inconnus : `TWR-MCP-008`. Les permissions sont vérifiées à l'exécution :
+  le catalogue liste toutes les actions.
+- `call_action` est annoncé `destructiveHint: true` : les clients demandent confirmation.
 
 ### Contrôle des citations
 

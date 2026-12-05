@@ -38,6 +38,13 @@ class ToolContext:
     settings: Settings
     shared: dict[str, Any] = field(default_factory=dict)
     """Process-wide singletons (HTTP fetcher…), created lazily by the tools."""
+    app: Any = None
+    """The gate application, for in-process API calls (``call_action``); ``None`` outside
+    a ``/mcp`` request (benchmark)."""
+    client: tuple[str, int] | None = None
+    forwarded_for: str | None = None
+    """Peer address and ``X-Forwarded-For`` of the ``/mcp`` request, passed on so the
+    API's per-IP limits apply to the person, not to gate itself."""
 
 
 Handler = Callable[[ToolContext, dict[str, Any]], Awaitable[dict[str, Any]]]
@@ -55,6 +62,8 @@ class Tool:
     read_only: bool = True
     open_world: bool = False
     """Reaches outside Seat 12A (fetches a web page)."""
+    destructive: bool = False
+    """May change or remove existing data (clients then ask the person to confirm)."""
 
     def definition(self) -> dict[str, Any]:
         return {
@@ -65,7 +74,7 @@ class Tool:
             "annotations": {
                 "title": self.title,
                 "readOnlyHint": self.read_only,
-                "destructiveHint": False,
+                "destructiveHint": self.destructive,
                 "idempotentHint": self.read_only,
                 "openWorldHint": self.open_world,
             },
@@ -85,6 +94,7 @@ def register(tool: Tool) -> Tool:
 def load_tools() -> dict[str, Tool]:
     """Import the tool modules once (they register themselves) and return the registry."""
     from tower.gate.mcp import (  # noqa: F401
+        actions,
         citations,
         tools_read,
         tools_write,
