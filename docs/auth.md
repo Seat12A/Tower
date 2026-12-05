@@ -278,7 +278,8 @@ OAuth 2.1, clients publics seulement, PKCE `S256` obligatoire, paramètre `resou
 - **Autorisation** : `GET /oauth/authorize`. Un client ou une URI de retour inconnus
   affichent une page d'erreur (jamais de redirection vers une URI non vérifiée). Sans
   session, la page propose de se connecter ; avec une session, page de consentement
-  (protégée contre l'intégration en cadre) qui poste vers `/oauth/authorize/decision`.
+  (protégée contre l'intégration en cadre, `Referrer-Policy: same-origin` pour que le
+  navigateur garde l'en-tête `Origin` vérifié au POST) qui poste vers `/oauth/authorize/decision`.
   Le retour porte `code`, `state` et `iss` (RFC 9207). Code valable 60 s, usage unique,
   consommé même par un essai raté.
 - **Jetons** : `POST /oauth/token` (`authorization_code`, `refresh_token`). Jeton

@@ -518,6 +518,7 @@ async def test_oauth_flow_audience_rotation_and_no_critical(app: Any, db: Databa
         page = await _authorize(c, client_id, verifier)
         assert page.status_code == 200 and "Authorize access" in page.text
         assert page.headers["x-frame-options"] == "DENY"
+        assert page.headers["referrer-policy"] == "same-origin"  # keeps Origin on POST
         handle = page.text.split("name=handle value='")[1].split("'")[0]
         r = await c.post(
             "/oauth/authorize/decision",

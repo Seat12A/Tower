@@ -27,7 +27,9 @@ _PAGE_HEADERS = {
     "X-Frame-Options": "DENY",
     "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; "
     "form-action 'self'; frame-ancestors 'none'",
-    "Referrer-Policy": "no-referrer",
+    # Not no-referrer: browsers then send "Origin: null" with the consent form POST,
+    # which check_origin rejects. same-origin still leaks nothing to other sites.
+    "Referrer-Policy": "same-origin",
 }
 
 

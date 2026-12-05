@@ -11,6 +11,10 @@ la page d'autorisation avec « Authorization error — Unsupported grant_types �
 - `src/tower/core/usecases/oauth.py` : les types en trop sont ignorés, `authorization_code`
   reste obligatoire (même règle pour l'enregistrement dynamique).
 - Test : cas ajouté à `test_oauth_flow_audience_rotation_and_no_critical`.
+- Deuxième échec, au clic sur « Allow » : « Untrusted request origin ». Les pages OAuth
+  envoyaient `Referrer-Policy: no-referrer` ; le navigateur poste alors le formulaire de
+  consentement avec `Origin: null` et sans `Referer`, que `check_origin` refuse. Politique
+  passée à `same-origin` (`src/tower/gate/routes/oauth.py`), en-tête vérifié dans le test.
 - Doc : `docs/auth.md` (règles des métadonnées client), `docs/decisions.md`.
 
 ## Décisions
@@ -26,3 +30,5 @@ la page d'autorisation avec « Authorization error — Unsupported grant_types �
 
 ## Points ouverts / suite
 - Redéployer gate puis refaire la connexion depuis Claude.
+- Si l'erreur d'origine persiste : vérifier que `TOWER_PUBLIC_URL` a exactement l'origine
+  (schéma + domaine) sous laquelle la page de consentement est servie.
