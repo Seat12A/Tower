@@ -65,7 +65,9 @@ def check_origin(method: str, origin: str | None, referer: str | None, settings:
         allowed.add(origin_of(settings.public_url))
     source = origin or (origin_of(referer) if referer else None)
     if source is None or source.rstrip("/").lower() not in allowed:
-        raise PermissionDenied("Untrusted request origin", code=ec.AUTH_BAD_ORIGIN)
+        raise PermissionDenied(
+            "Untrusted request origin", code=ec.AUTH_BAD_ORIGIN, origin=source or "none"
+        )
 
 
 async def form_fields(request: Request, *, limit: int = 16_384) -> dict[str, str]:

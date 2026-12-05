@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import html
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -69,7 +69,24 @@ def _oauth_error(exc: uc.OAuthError, status: int = 400) -> JSONResponse:
     )
 
 
-def _page(title: str, body: str, status: int = 200) -> HTMLResponse:
+def _form_source(redirect_uri: str) -> str | None:
+    """CSP source for the client's redirect URI: browsers apply form-action to the
+    redirect that follows the consent form, so 'self' alone blocks the way back."""
+    parts = urlsplit(redirect_uri)
+    source = f"{parts.scheme}://{parts.netloc}" if parts.netloc else f"{parts.scheme}:"
+    if not parts.scheme or any(c in source for c in " ;,'\"\\"):
+        return None
+    return source.lower()
+
+
+def _page(title: str, body: str, status: int = 200, *, redirect_uri: str = "") -> HTMLResponse:
+    headers = _PAGE_HEADERS
+    source = _form_source(redirect_uri) if redirect_uri else None
+    if source:
+        csp = headers["Content-Security-Policy"].replace(
+            "form-action 'self'", f"form-action 'self' {source}"
+        )
+        headers = {**headers, "Content-Security-Policy": csp}
     return HTMLResponse(
         "<!doctype html><html lang=en><meta charset=utf-8>"
         "<meta name=viewport content='width=device-width'>"
@@ -77,7 +94,7 @@ def _page(title: str, body: str, status: int = 200) -> HTMLResponse:
         "<body style='font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem'>"
         f"<h1 style='font-size:1.3rem'>{html.escape(title)}</h1>{body}</body></html>",
         status_code=status,
-        headers=_PAGE_HEADERS,
+        headers=headers,
     )
 
 
@@ -243,6 +260,7 @@ async def authorize(request: Request, db: DbDep) -> Response:
         f"<input type=hidden name=handle value='{html.escape(handle, quote=True)}'>"
         "<button name=decision value=approve>Allow</button> "
         "<button name=decision value=deny>Deny</button></form>",
+        redirect_uri=redirect_uri,
     )
 
 
@@ -264,7 +282,9 @@ async def decision(request: Request, db: DbDep) -> Response:
                 session, handle, session_id=actor.session_id, approve=decision == "approve"
             )
     except DomainError as exc:
-        return _page("Authorization error", f"<p>{html.escape(str(exc))}</p>", 400)
+        seen = exc.details.get("origin") if exc.error_code is ec.AUTH_BAD_ORIGIN else None
+        hint = f" (received: <code>{html.escape(str(seen))}</code>)" if seen else ""
+        return _page("Authorization error", f"<p>{html.escape(str(exc))}{hint}</p>", 400)
     params: dict[str, str | None] = {"state": state, "iss": _issuer(settings)}
     if code is None:
         params |= {"error": "access_denied", "error_description": "The person refused"}

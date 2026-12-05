@@ -15,6 +15,11 @@ la page d'autorisation avec « Authorization error — Unsupported grant_types �
   envoyaient `Referrer-Policy: no-referrer` ; le navigateur poste alors le formulaire de
   consentement avec `Origin: null` et sans `Referer`, que `check_origin` refuse. Politique
   passée à `same-origin` (`src/tower/gate/routes/oauth.py`), en-tête vérifié dans le test.
+- Correctif voisin, qui aurait bloqué l'étape suivante : `form-action 'self'` s'applique
+  aussi à la redirection qui suit le formulaire ; la CSP de la page de consentement admet
+  maintenant l'origine (ou le schéma) de l'URI de retour du client.
+- Diagnostic : la page d'erreur affiche l'origine reçue quand elle est refusée
+  (`TWR-AUTH` mauvaise origine, détail `origin` sur l'exception).
 - Doc : `docs/auth.md` (règles des métadonnées client), `docs/decisions.md`.
 
 ## Décisions
