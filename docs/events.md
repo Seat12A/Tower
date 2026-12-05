@@ -84,6 +84,9 @@ identifiant d'événement.
 | `case.evidence_decided` | `decide_evidence` | état + `evidence_id`, `status` |
 | `case.note_proposed` | `propose_note` | état + `note_id` |
 | `case.note_decided` | `decide_note` | état + `note_id`, `status` |
+| `case.evidence_edited` | `edit_evidence` | état + `evidence_id`, `status` (revenu à `proposed` si un autre que l'enquêteur modifie un élément accepté) |
+| `case.note_edited` | `edit_note` | état + `note_id` |
+| `case.evidence_withdrawn` / `case.note_withdrawn` | `withdraw_evidence`, `withdraw_note` | état + `evidence_id` ou `note_id` |
 | `case.ai_requested` | `request_ai` | état + `duplicate` |
 | `case.verdict_drafted` | `save_verdict` | état + `version` (jamais la véracité : verdict masqué avant validation) |
 | `case.reviewed` | `review_verdict` | état + `decision`, `version` |

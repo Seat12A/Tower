@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 
 from tower.core.domain.cases import (
@@ -14,16 +16,21 @@ from tower.core.domain.errors import InvalidInput
 from tower.core.domain.methodology import (
     DEFAULT_HYPOTHESES,
     EvidenceItem,
+    OrientationTest,
     Risk,
     SourceRank,
+    allowed_values,
     check_objection,
+    chronology_warnings,
     evidence_origin,
     evidence_sufficient,
+    framing_warnings,
     parse_framing,
     parse_orientation,
     parse_verdict,
     queue_score,
     require_orientation,
+    verdict_problems,
 )
 from tower.core.domain.security import Permission
 
@@ -156,3 +163,39 @@ def test_queue_score_is_readable_and_blind_to_the_author() -> None:
     assert high.age == 12.0  # capped at 72 hours
     assert high.risk == 25.0
     assert high.total == round(high.requests + high.reach + 25.0 + 12.0 + 5.0, 2)
+
+
+def test_every_verdict_problem_is_reported_at_once() -> None:
+    problems = verdict_problems(
+        veracity="misleading",
+        context_need="useful",
+        context_types=["bogus"],
+        note="",
+        would_change="?",
+        certainty="somewhat",
+    )
+    fields = [p["field"] for p in problems]
+    assert set(fields) == {"certainty", "context_types", "context_need", "note", "would_change"}
+    unknown_type = next(p for p in problems if p.get("values") == ["bogus"])
+    assert "missing_baseline" in unknown_type["allowed"]  # type: ignore[operator]
+    with pytest.raises(InvalidInput) as info:
+        parse_verdict(**_verdict(certainty="somewhat", would_change="?"))  # type: ignore[arg-type]
+    assert len(info.value.details["problems"]) == 2  # type: ignore[arg-type]
+    values = allowed_values()
+    assert values["context_need_by_veracity"]["misleading"] == ["necessary"]  # type: ignore[index]
+    orientation = values["orientation"]
+    assert isinstance(orientation, dict)
+    assert set(orientation) == {t.value for t in OrientationTest}
+
+
+def test_framing_and_chronology_warnings() -> None:
+    claim = "En novembre 2026, plus de 10 000 migrants sont entrés aux Canaries"
+    assert framing_warnings(claim, f"Vrai si {claim}", "Faux si le chiffre est inférieur")
+    assert not framing_warnings(
+        claim, "Le ministère compte plus de 10 000 arrivées du 1er au 30 novembre", "Moins"
+    )
+    post = date(2026, 11, 25)
+    assert chronology_warnings(post, [date(2026, 11, 9)])  # gap 9/11 → 25/11
+    assert not chronology_warnings(post, [date(2026, 11, 9), date(2026, 11, 24)])
+    assert chronology_warnings(post, [])
+    assert chronology_warnings(None, []) == []

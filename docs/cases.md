@@ -96,12 +96,22 @@ modification exige une raison (`TWR-DOS-012`) : `revisions` augmente et l'histor
 (requested/investigating/reviewing), texte de 1 à `NOTE_MAX_CHARS` (liens exclus), langue
 sur 2 lettres, 10 liens http(s) au plus. Même décision que pour les preuves.
 
+**Corriger ou retirer sa contribution.** L'auteur (même compte, ou même libellé pour une
+contribution sans compte), et lui seul (`TWR-DOS-028`), corrige son élément
+(`PATCH …/evidence/{id}`) ou sa note (`PATCH …/notes/{id}`), ou la retire
+(`POST …/withdraw`, motif facultatif). Un élément accepté corrigé par quelqu'un d'autre que
+l'enquêteur repasse `proposed`. Un retrait passe la contribution en `rejected`, motif
+« Withdrawn by its contributor[: motif] ». Une contribution rejetée ou retirée ne change
+plus. L'historique ne garde que les noms des champs modifiés (`step` = `edit` ou
+`withdraw`). Événements `case.evidence_edited`, `case.note_edited`,
+`case.evidence_withdrawn`, `case.note_withdrawn`.
+
 **Visibilité.** Lecture : `cases:read`. Les contributions rejetées et l'identité des
 contributeurs (`contributed_by`, `contributor_account_id`, `decided_by`) ne sont servies
 qu'aux titulaires de `cases:review` (sinon `null`) ; les autres voient les contributions
 acceptées et les leurs (`mine: true`).
 
-**Demande IA.** `factcheck:ai_request` + quota ; case requested/investigating avec un
+**Demande IA.** Refusée (`TWR-FCK-051`) tant que `TOWER_FC_AI_INVESTIGATIONS` vaut `false` (défaut). `factcheck:ai_request` + quota ; case requested/investigating avec un
 contenu (`content_id` ou `x_post_id`), sinon `TWR-DOS-027`. Même file que
 `POST /v1/factcheck/requests` (dédoublonnée). Si le contenu a déjà un case ouvert,
 le brouillon qui en résulte ne crée pas de case : il rattache le groupe d'affirmations,
@@ -112,7 +122,9 @@ fixe `verdict_id` s'il est vide et ajoute une note proposée `ai_assisted` (aute
 
 Code : `core/usecases/case_verdicts.py`. Toute écriture publie son événement et ajoute une ligne d'historique (`verdict`, `review`, `correction`) dans la même transaction. Le verdict proposé reste masqué jusqu'à la validation : ni les événements ni l'historique ne portent la véracité d'un brouillon.
 
-**Brouillon** (`PUT /v1/cases/{id}/verdict`). L'enquêteur, sur un case `investigating` dont le cadrage existe (`TWR-DOS-010` sinon), écrit ou remplace l'unique ligne `draft` (version = 1 + dernière version du case). Règles de `parse_verdict` (quatre verdicts, cohérence véracité/contexte, note, « ce qui changerait », vocabulaire d'incertitude) ; langue de la note sur 2 lettres ; 10 liens http(s) au plus ; fiche ≤ 20 000 caractères. Les six tests d'orientation peuvent être partiels. Une ligne `submitted` ne se modifie pas.
+**Brouillon** (`PUT /v1/cases/{id}/verdict`). L'enquêteur, sur un case `investigating` dont le cadrage existe (`TWR-DOS-010` sinon), écrit ou remplace l'unique ligne `draft` (version = 1 + dernière version du case). Règles de `parse_verdict` (quatre verdicts, cohérence véracité/contexte, note, « ce qui changerait », vocabulaire d'incertitude) ; langue de la note sur 2 lettres ; 10 liens http(s) au plus ; fiche ≤ 20 000 caractères. Les six tests d'orientation peuvent être partiels ; `orientation_notes` porte la réponse écrite à chaque test (1 000 caractères au plus, réservée à l'équipe), et la vérification à blanc avertit d'un test coché sans réponse. Une ligne `submitted` ne se modifie pas. Toutes les erreurs de méthode sont renvoyées d'un coup (`details.problems` : `field`, `message`, `allowed` pour une valeur fermée ; `verdict_problems` dans `core/domain/methodology.py`). Chaque enregistrement ajoute une ligne d'historique `verdict` avec `revision` (1, 2…, par version) et `changed` (noms des champs modifiés, jamais leurs valeurs).
+
+**Vérification à blanc** (`POST /verdict/check`, `cases:review` ; MCP `check_verdict_readiness`). Rien n'est écrit (`core/usecases/case_readiness.py`). Sur les champs donnés ou le brouillon enregistré : rôle (seul l'enquêteur soumet), statut, cadrage, règles du verdict, six tests, preuve pour `true` / `false` → `blocking` (tous les points) et `ready`. Avertissements non bloquants : condition « vrai si » ou « faux si » qui répète l'affirmation (mots communs ≥ 70 %) ; trou chronologique (aucun élément daté dans les 3 jours avant le post : chercher de J-15 à J+3, date du post lue sur le contenu ou dans l'identifiant X) ; éléments acceptés qui vont dans l'autre sens que le verdict. La même liste de contrôle nourrit `you` dans l'outil MCP `get_case` (rôle, prochaine étape, étiquette de l'enquête automatique liée).
 
 **Soumission** (`POST /verdict/submit`). Les six tests cochés (`TWR-DOS-016`) ; pour `true` et `false`, preuve suffisante sur les éléments **acceptés** : une source primaire ou deux sources indépendantes (`TWR-DOS-017`). La ligne passe à `submitted`, le case à `reviewing`.
 

@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import select
 
 from tower.core.db.database import Database
-from tower.core.domain.errors import InvalidInput, InvalidTransition, PermissionDenied
+from tower.core.domain.errors import Conflict, InvalidInput, InvalidTransition, PermissionDenied
 from tower.core.domain.security import Actor, Permission
 from tower.core.models.auth import Account, AccountLink
 from tower.core.models.cases import Case, CaseEvent, CaseInstruction
@@ -226,6 +226,24 @@ async def test_ai_request_queues_one_job(db: Database) -> None:
     assert first is not None and second is None  # deduplicated
 
 
+async def test_ai_request_refused_when_disabled(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tower.core.config import get_settings
+
+    case = await make_case(db)
+    monkeypatch.setenv("TOWER_FC_AI_INVESTIGATIONS", "false")
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(Conflict) as exc:
+            async with db.transaction() as s:
+                await uc.request_ai(s, EDITOR, case)
+        assert exc.value.code == "TWR-FCK-051"
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+
+
 async def test_routes_round_trip(
     client: httpx.AsyncClient,
     bot: str,
@@ -272,3 +290,37 @@ async def test_routes_round_trip(
     assert body["evidence"][0]["contributed_by"] is not None  # editors review
     r = await client.post(f"{base}/ai-request", headers=headers)
     assert r.status_code == 202 and r.json()["duplicate"] is False, r.text
+
+
+async def test_contributor_edits_and_withdraws_own_contributions(db: Database) -> None:
+    case = await make_case(db)
+    await frame(db, case)
+    async with db.transaction() as s:
+        ev = await uc.add_evidence(s, CONTRIBUTOR, case, **EVIDENCE)
+        evidence_id = ev.public_id
+        note = await uc.propose_note(s, CONTRIBUTOR, case, text="A fair note", lang="fr")
+        note_id = note.public_id
+    async with db.transaction() as s:
+        await uc.decide_evidence(s, INVESTIGATOR, case, evidence_id, accept=True)
+    with pytest.raises(PermissionDenied) as denied:
+        async with db.transaction() as s:
+            await uc.edit_evidence(s, OTHER_REVIEWER, case, evidence_id, changes={"quote": "x"})
+    assert denied.value.code == "TWR-DOS-028"
+    async with db.transaction() as s:
+        edited = await uc.edit_evidence(
+            s, CONTRIBUTOR, case, evidence_id, changes={"summary": "Stable 7.3 percent in 2026"}
+        )
+        assert edited.status == "proposed"  # accepted evidence edited goes back to review
+    async with db.transaction() as s:
+        again = await uc.edit_note(s, CONTRIBUTOR, case, note_id, text="A fairer note")
+        assert again.text == "A fairer note"
+    async with db.transaction() as s:
+        gone = await uc.withdraw_note(s, CONTRIBUTOR, case, note_id, reason="duplicate")
+        assert gone.status == "rejected" and gone.decision_reason is not None
+        assert gone.decision_reason.startswith("Withdrawn by its contributor")
+    with pytest.raises(InvalidTransition):
+        async with db.transaction() as s:
+            await uc.withdraw_note(s, CONTRIBUTOR, case, note_id)
+    async with db.transaction() as s:
+        steps = [(e.data or {}).get("step") for e in await s.scalars(select(CaseEvent))]
+        assert "edit" in steps and "withdraw" in steps

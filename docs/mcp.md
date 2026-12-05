@@ -45,18 +45,26 @@ avec son code, une panne est capturée (`TWR-MCP-004`).
 
 | Outil | Permission | Rôle |
 |---|---|---|
-| `read_post` | `cases:read_public` | Post connu de Tower (base seulement, ni API X ni scraping) : texte exact, post cité, fil (5 messages au plus), `seat12a_verdict` ; inconnu → `TWR-MCP-005` |
-| `search_factchecks` | `cases:read_public` | Fact-checks publiés correspondant à une recherche |
-| `get_case` | `cases:read_public` | Case, verdict publié ; instruction si `cases:read` |
-| `get_method` | — | Méthode guidée (cadrage, éléments, sources, verdict, rédaction) |
-| `atlas_lookup` | — | Atlas **local** : actualités (`news_index`), droit (miroir LEGI), statistiques (faits de référence validés) ; aucun appel payant |
+| `read_post` | `cases:read_public` | Post connu de Tower (base seulement, ni API X ni scraping) : texte exact, `links` (liens t.co tels que X les a développés : adresse réelle, `unwound_url` de préférence, titre et description ; 10 au plus, http(s) seulement, colonne `content_items.links`), post cité, fil (5 messages au plus), `seat12a_verdict` ; inconnu → `TWR-MCP-005` |
+| `search_factchecks` | `cases:read_public` | Fact-checks publiés : mots-clés et/ou filtres `verdict` (liste), `context_need`, `context_type` (liste, un des types suffit ; ex. `recycled_media` pour retrouver des images recyclées déjà traitées), `country` (code ISO à deux lettres) ; au moins un des deux |
+| `get_case` | `cases:read_public` | Case, verdict publié ; si `cases:read` : instruction (éléments avec `id`, `mine`, `source_date` ; propositions de note `note_proposals`) et `you` (rôle sur le case, prochaine étape, liste de contrôle cadrage / éléments / brouillon / orientation n/6, blocages, avertissements, `ai_suggestion` = étiquette de l'enquête automatique liée, jamais un verdict de Seat 12A) |
+| `get_method` | — | Méthode guidée (cadrage, éléments, sources, chronologie, verdict, orientation, rédaction) ; les étapes `verdict`, `orientation` et `writing` donnent aussi `values` : toutes les valeurs autorisées (verdicts, niveaux de contexte par verdict, types de contexte, mots d'incertitude, six tests d'orientation, limites) |
+| `atlas_lookup` | — | Actualités (`news_index` local : 30 derniers jours, ou `since` / `until`, 366 jours au plus), droit en vigueur à `as_of` par `jurisdiction` (FR : miroir LEGI local ; ES : BOE ; CH : Fedlex ; CA : Justice Laws ; EU : EUR-Lex ; API officielles gratuites, en cache, activées par `TOWER_ATLAS_ON_DEMAND_LEGAL`), statistiques (faits de référence validés) ; aucun appel payant |
 | `registry_lookup` | `registry:read` | Registre des sources : rang, nature |
+| `propose_source_rating` | `cases:contribute` | Propose un rang pour une source absente du registre (`ai_assisted`) ; l'équipe accepte ou refuse (`/v1/registry/proposals`, [api.md](api.md)) ; rien n'entre au registre sans décision |
 | `check_citation` | — | Contrôle d'une citation (ci-dessous) |
 | `read_discussion` | `discussions:read` | Fil de discussion d'un case (messages, réponses, réactions) |
 | `post_discussion_message` | `discussions:post` | Message (Markdown) ou réponse dans le fil, marqué préparé avec une IA |
-| `request_factcheck` | `factcheck:ai_request` | Demande de fact-check d'un post |
+| `request_factcheck` | `factcheck:ai_request` | Demande de fact-check d'un post : lecture et extraction des affirmations ; enquête IA seulement si `TOWER_FC_AI_INVESTIGATIONS` vaut `true` |
 | `submit_contribution` | `cases:contribute` | Élément (à charge / à décharge) ou proposition de note, toujours `ai_assisted`, jamais un verdict |
-| `list_actions` | — | Catalogue des actions de l'API (recherche par mots-clés ou tag ; avec `action` : paramètres et schéma du corps) |
+| `add_evidence_batch` | `cases:contribute` | Jusqu'à 10 éléments d'un coup, une transaction par élément : résultat ou erreur (code, message) pour chacun |
+| `edit_contribution` | `cases:contribute` (auteur) | Corrige son propre élément ou sa proposition de note ; un élément accepté modifié par un autre que l'enquêteur repasse en relecture |
+| `withdraw_contribution` | `cases:contribute` (auteur) | Retire sa contribution (statut `rejected`, motif « Withdrawn by its contributor ») ; `destructiveHint` |
+| `save_verdict_draft` | `cases:review` (enquêteur du case) | Écrit ou remplace le brouillon de verdict ; schéma avec `enum` ; `orientation_notes` : réponse écrite à chaque test d'orientation coché (1 000 caractères au plus) ; répond aussi ce qui bloque encore la soumission |
+| `lint_note` | — | Relecture d'une note, rien n'est écrit : erreurs (plus de 280 caractères hors liens, lien non http(s)) et avertissements (attribution vague comme « il semble » ou « selon certains », mot d'incertitude hors échelle ou en désaccord avec `certainty`, jugement sur les personnes, note non datée, aucun lien) ; règles de rédaction en fr et en |
+| `check_verdict_readiness` | `cases:review` | Vérification à blanc (rien n'est écrit) des champs donnés, sinon du brouillon enregistré : toutes les règles d'un coup, six tests, règle de preuve (1 source primaire ou 2 indépendantes), avertissements cadrage / chronologie / éléments contraires / test coché sans réponse écrite / propositions de note acceptées avant le dernier changement de verdict |
+| `submit_verdict` | `cases:review` (enquêteur du case) | Envoie le brouillon en relecture humaine ; ne publie rien |
+| `list_actions` | — | Catalogue des actions de l'API (recherche par mots-clés ou tag, dans les chemins, descriptions, noms de paramètres et de champs, valeurs autorisées ; « context types » trouve `context_types` ; meilleurs résultats d'abord ; avec `action` : paramètres et schéma du corps) |
 | `call_action` | celle de l'action | Exécute une action de l'API pour la personne connectée (ci-dessous) |
 
 Les écritures passent par les cas d'usage existants (permission, audit, événement,
@@ -98,7 +106,16 @@ DNS épinglé, robots.txt, 2 Mo, redirections vérifiées), texte de la page en 
 réelle consomme `citations.check`. Recherche après normalisation (casse, formes Unicode,
 apostrophes, tirets, guillemets, espaces) : `found`, `close_match`, `partial`,
 `not_found`, ou `unreachable` / `blocked` (raison donnée). Extrait renvoyé autour de la
-correspondance. Les PDF ne sont pas lus (`unsupported_type`).
+correspondance. Une citation courte (moins de 8 caractères, par exemple un chiffre seul
+comme « 163.355 », 2 caractères au moins) ne compte que si elle est trouvée exactement :
+pas de correspondance approchée. La réponse donne aussi `published_at` et `modified_at`,
+les dates que la page déclare (balises meta `article:published_time` /
+`article:modified_time`, JSON-LD `datePublished` / `dateModified`, premier `<time>`),
+telles qu'écrites par le site, `null` sinon (et pour les pages en cache d'avant ce
+changement). Les PDF sont lus avec pypdf (importé seulement à ce moment : gate ne le charge pas au démarrage) : texte des 80 premières pages, dates de création et de modification des métadonnées ; un PDF chiffré, scanné ou illisible est `unsupported_type`.
+
+Les erreurs d'arguments d'un outil sont toutes renvoyées d'un coup (`details.problems`),
+avec les valeurs acceptées pour un champ fermé.
 
 ## Garde-fous
 

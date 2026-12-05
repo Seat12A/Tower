@@ -12,6 +12,7 @@ API with no upkeep.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -138,6 +139,27 @@ def catalog_of(app: Any) -> dict[str, Action]:
     return cached
 
 
+def _norm(text: str) -> str:
+    return re.sub(r"[_\-/{}.,:;()\[\]\"']+", " ", text.lower())
+
+
+_SEARCH_TEXT: dict[str, str] = {}
+
+
+def _search_text(action: Action) -> str:
+    """Path, summary, description, parameter names and the body schema (field names,
+    descriptions and allowed values), normalized: « context types » finds
+    ``context_types``. Cached per action (bounded by the API)."""
+    text = _SEARCH_TEXT.get(action.id)
+    if text is None:
+        parts = [action.id, action.summary, action.description, " ".join(action.params)]
+        if action.body is not None:
+            parts.append(json.dumps(action.body, ensure_ascii=False))
+        text = _norm(" ".join(parts))
+        _SEARCH_TEXT[action.id] = text
+    return text
+
+
 def _unknown(message: str, **details: object) -> DomainError:
     return DomainError(message, code=ec.MCP_UNKNOWN_ACTION, **details)
 
@@ -155,14 +177,21 @@ async def _list_actions(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any
         if action is None:
             raise _unknown("Unknown action", action=args["action"])
         return action.detail()
-    words = (args.get("query") or "").lower().split()
+    words = _norm(args.get("query") or "").split()
     tag = args.get("tag")
-    found = [
-        a
-        for a in catalog.values()
-        if (tag is None or a.tag == tag)
-        and all(w in f"{a.id} {a.summary} {a.description}".lower() for w in words)
-    ]
+    scored: list[tuple[int, Action]] = []
+    for a in catalog.values():
+        if tag is not None and a.tag != tag:
+            continue
+        if not words:
+            scored.append((0, a))
+            continue
+        text = _search_text(a)
+        hits = sum(w in text for w in words)
+        if hits:
+            scored.append((hits, a))
+    scored.sort(key=lambda item: -item[0])  # stable: catalog order among equals
+    found = [a for _, a in scored]
     return {
         "total": len(found),
         "actions": [a.brief() for a in found[:MAX_RESULTS]],
@@ -248,9 +277,10 @@ register(
         description=(
             "Find any action of the Seat 12A API beyond the dedicated tools (cases, "
             "verdicts, queue, registry, reference facts, badges, discussions moderation, "
-            "watchlist...). Without 'action': search by keywords or tag. With 'action': "
-            "its parameters and body schema. Then run it with call_action. Prefer the "
-            "dedicated tools when one fits."
+            "watchlist...). Without 'action': search by keywords or tag, in paths, "
+            "descriptions, parameter and body field names and allowed values, best matches "
+            "first. With 'action': its parameters and body schema. Then run it with "
+            "call_action. Prefer the dedicated tools when one fits."
         ),
         input_schema=schema(
             {

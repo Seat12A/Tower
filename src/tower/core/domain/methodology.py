@@ -7,9 +7,12 @@ Pure domain: standard library only. Values are stored as ``TEXT`` + ``CHECK``.
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date, timedelta
 from enum import StrEnum
+from typing import Any
 from urllib.parse import urlsplit
 
 from tower.core.domain import error_codes as ec
@@ -56,6 +59,82 @@ class OrientationTest(StrEnum):
     BEST_OBJECTION = "best_objection"
 
 
+CONTEXT_TYPE_HELP: dict[ContextType, str] = {
+    ContextType.OUTDATED: "Old figure or information presented as current",
+    ContextType.RECYCLED_MEDIA: "Authentic media reused for another, later event",
+    ContextType.MANIPULATED_MEDIA: "Edited, cut or generated media",
+    ContextType.CHERRY_PICKING: "Period, sample or comparison point chosen to fit",
+    ContextType.MISSING_BASELINE: "Absolute number without its denominator or rate",
+    ContextType.QUOTE_INTEGRITY: "Truncated, misattributed or invented quote",
+    ContextType.MISREPRESENTED_SOURCE: "The cited source does not say that",
+    ContextType.CAUSATION: "Correlation presented as causation",
+    ContextType.DEFINITION: "Ambiguous or shifting definition (unemployment, immigrant...)",
+    ContextType.SCOPE: "Figure of another territory or population applied here",
+    ContextType.PROCEDURE: "Procedure under way presented as completed",
+    ContextType.SCIENTIFIC_UNCERTAINTY: "Isolated study or preprint shown as consensus",
+    ContextType.SATIRE: "Satirical origin taken literally",
+    ContextType.MISSING_EVENT_CONTEXT: "Exact fact without its circumstances",
+    ContextType.DEVELOPING: "Situation under way, facts not established",
+}
+"""One line per context type (docs/factcheck/contexte.md), for API clients and the MCP."""
+
+CERTAINTY_HELP: dict[Certainty, str] = {
+    Certainty.ESTABLISHED: "Primary source or converging independent sources, no serious doubt",
+    Certainty.VERY_LIKELY: "Strong evidence, a minor gap remains (e.g. no primary source)",
+    Certainty.LIKELY: "The evidence leans one way but is incomplete",
+    Certainty.UNCERTAIN: "The evidence does not settle the question",
+}
+
+ORIENTATION_HELP: dict[OrientationTest, str] = {
+    OrientationTest.SCOPE: (
+        "Scope: does the note answer the claim, and only the claim? Remove what goes "
+        "beyond it: a true but off-topic fact is an editorial choice."
+    ),
+    OrientationTest.REVERSE_HALF_TRUTH: (
+        "Reverse half-truth: does OUR note omit a fact that would change the meaning of "
+        "what it says? Apply to the note the test applied to the post."
+    ),
+    OrientationTest.SENSITIVITY: (
+        "Sensitivity: would another reasonable choice (period, indicator, comparison "
+        "point, source) change the conclusion? Say so in the note, or be more cautious."
+    ),
+    OrientationTest.FRAMING: (
+        "Framing: does the note define the problem, assign a cause, pass a moral "
+        "judgement or recommend something beyond what the evidence establishes?"
+    ),
+    OrientationTest.MIRROR: (
+        "Mirror: with the same facts and the actors swapped (other party, country, camp), "
+        "would we write the same verdict, with the same tone and detail?"
+    ),
+    OrientationTest.BEST_OBJECTION: (
+        "Best objection: what is the strongest objection an informed person disagreeing "
+        "with the note could make? Is it based on an exact, relevant fact missing from "
+        "the note? Integrate it, or write in the case why it changes nothing."
+    ),
+}
+
+CHRONOLOGY_BEFORE_DAYS = 15
+CHRONOLOGY_AFTER_DAYS = 3
+"""Events to search around the post date (J-15 to J+3): what happened between the latest
+evidence and the post can change the verdict."""
+
+
+def allowed_values() -> dict[str, object]:
+    """Every closed value of a verdict, with the coherence rules, for clients."""
+    return {
+        "veracity": [v.value for v in VERDICTS],
+        "context_need": [n.value for n in ContextNeed],
+        "context_need_by_veracity": {
+            v.value: sorted(n.value for n in ALLOWED_CONTEXT[v]) for v in VERDICTS
+        },
+        "context_types": {t.value: CONTEXT_TYPE_HELP.get(t, "") for t in ContextType},
+        "certainty": {c.value: CERTAINTY_HELP[c] for c in Certainty},
+        "orientation": {t.value: ORIENTATION_HELP[t] for t in OrientationTest},
+        "note_max_chars": NOTE_MAX_CHARS,
+        "would_change_min_chars": WOULD_CHANGE_MIN,
+    }
+
+
 WOULD_CHANGE_MIN = 10
 """« Ce qui changerait ce verdict »: a real sentence, not a placeholder."""
 OBJECTION_MIN = 20
@@ -78,6 +157,93 @@ def _bad(message: str, code: ec.ErrorCode = ec.DOS_BAD_VERDICT, **details: objec
     return InvalidInput(message, code=code, **details)
 
 
+def verdict_problems(
+    *,
+    veracity: str,
+    context_need: str,
+    context_types: Sequence[str],
+    note: str,
+    would_change: str,
+    certainty: str,
+) -> list[dict[str, object]]:
+    """Every methodology problem of a verdict at once (``field``, ``message`` and, for a
+    closed value, ``allowed``). Empty: the verdict is valid."""
+    problems: list[dict[str, object]] = []
+
+    def add(field: str, message: str, **details: object) -> None:
+        problems.append({"field": field, "message": message, **details})
+
+    ver: Veracity | None = None
+    need: ContextNeed | None = None
+    if veracity in {v.value for v in Veracity}:
+        ver = Veracity(veracity)
+    if ver not in VERDICTS:
+        add(
+            "veracity",
+            "Four verdicts only: true, misleading, false, unverifiable",
+            value=str(veracity)[:40],
+            allowed=[v.value for v in VERDICTS],
+        )
+        ver = None
+    try:
+        need = ContextNeed(context_need)
+    except ValueError:
+        add(
+            "context_need",
+            "Unknown context level",
+            value=str(context_need)[:40],
+            allowed=[n.value for n in ContextNeed],
+        )
+    try:
+        Certainty(certainty)
+    except ValueError:
+        add(
+            "certainty",
+            "Unknown certainty word",
+            value=str(certainty)[:40],
+            allowed=[c.value for c in Certainty],
+        )
+    known = {t.value for t in ContextType}
+    unknown = [str(t)[:40] for t in context_types if t not in known]
+    if unknown:
+        add(
+            "context_types",
+            "Unknown context type",
+            values=unknown[:6],
+            allowed=sorted(known),
+        )
+    if ver is not None and need is not None and need not in ALLOWED_CONTEXT[ver]:
+        add(
+            "context_need",
+            "Context level not allowed with this verdict",
+            veracity=ver.value,
+            context_need=need.value,
+            allowed=sorted(n.value for n in ALLOWED_CONTEXT[ver]),
+        )
+    if need is ContextNeed.NONE and context_types:
+        add("context_types", "A verdict without context has no context type")
+    if need is not None and need is not ContextNeed.NONE and not context_types:
+        if ver is Veracity.MISLEADING:
+            add(
+                "context_types",
+                "A misleading verdict must name its mechanism (a context type)",
+                allowed=sorted(known),
+            )
+        else:
+            add("context_types", "A context note names at least one context type")
+    clean_note = note.strip()
+    if not clean_note:
+        add("note", "A verdict always comes with a note")
+    elif note_length(clean_note) > NOTE_MAX_CHARS:
+        add("note", "Note too long", max_chars=NOTE_MAX_CHARS, length=note_length(clean_note))
+    clean_change = would_change.strip()
+    if len(clean_change) < WOULD_CHANGE_MIN:
+        add("would_change", "Say what would change this verdict", min_chars=WOULD_CHANGE_MIN)
+    elif len(clean_change) > TEXT_MAX:
+        add("would_change", "Text too long", max_chars=TEXT_MAX)
+    return problems
+
+
 def parse_verdict(
     *,
     veracity: str,
@@ -87,40 +253,29 @@ def parse_verdict(
     would_change: str,
     certainty: str,
 ) -> VerdictDraft:
-    """Validate a verdict against the methodology rules; ``InvalidInput`` otherwise."""
-    try:
-        ver = Veracity(veracity)
-        need = ContextNeed(context_need)
-        cert = Certainty(certainty)
-        types = tuple(dict.fromkeys(ContextType(t) for t in context_types))
-    except ValueError as exc:
-        raise _bad("Unknown verdict, context or certainty value", value=str(exc)[:80]) from None
-    if ver not in VERDICTS:
-        raise _bad("Four verdicts only: true, misleading, false, unverifiable", veracity=ver.value)
-    if need not in ALLOWED_CONTEXT[ver]:
-        raise _bad(
-            "Context level not allowed with this verdict",
-            veracity=ver.value,
-            context_need=need.value,
-            allowed=sorted(n.value for n in ALLOWED_CONTEXT[ver]),
+    """Validate a verdict against the methodology rules. ``InvalidInput`` otherwise: its
+    message is the first problem, ``details.problems`` lists them all."""
+    problems = verdict_problems(
+        veracity=veracity,
+        context_need=context_need,
+        context_types=context_types,
+        note=note,
+        would_change=would_change,
+        certainty=certainty,
+    )
+    if problems:
+        first = {k: v for k, v in problems[0].items() if k not in ("message", "field")}
+        raise InvalidInput(
+            str(problems[0]["message"]), code=ec.DOS_BAD_VERDICT, **first, problems=problems
         )
-    if need is ContextNeed.NONE and types:
-        raise _bad("A verdict without context has no context type")
-    if need is not ContextNeed.NONE and not types:
-        if ver is Veracity.MISLEADING:
-            raise _bad("A misleading verdict must name its mechanism (a context type)")
-        raise _bad("A context note names at least one context type")
-    note = note.strip()
-    if not note:
-        raise _bad("A verdict always comes with a note")
-    if note_length(note) > NOTE_MAX_CHARS:
-        raise _bad("Note too long", max_chars=NOTE_MAX_CHARS, length=note_length(note))
-    would_change = would_change.strip()
-    if len(would_change) < WOULD_CHANGE_MIN:
-        raise _bad("Say what would change this verdict", min_chars=WOULD_CHANGE_MIN)
-    if len(would_change) > TEXT_MAX:
-        raise _bad("Text too long", field="would_change", max_chars=TEXT_MAX)
-    return VerdictDraft(ver, need, types, note, would_change, cert)
+    return VerdictDraft(
+        Veracity(veracity),
+        ContextNeed(context_need),
+        tuple(dict.fromkeys(ContextType(t) for t in context_types)),
+        note.strip(),
+        would_change.strip(),
+        Certainty(certainty),
+    )
 
 
 def parse_orientation(checks: Mapping[str, bool]) -> dict[str, bool]:
@@ -133,6 +288,28 @@ def parse_orientation(checks: Mapping[str, bool]) -> dict[str, bool]:
             tests=sorted(unknown)[:6],
         )
     return {t.value: bool(checks.get(t.value, False)) for t in OrientationTest}
+
+
+ORIENTATION_NOTE_MAX = 1000
+
+
+def parse_orientation_notes(notes: Mapping[str, str]) -> dict[str, str]:
+    """Written answers to the orientation tests (unknown tests refused, empty dropped)."""
+    unknown = set(notes) - {t.value for t in OrientationTest}
+    if unknown:
+        raise _bad(
+            "Unknown orientation test",
+            code=ec.DOS_ORIENTATION_INCOMPLETE,
+            tests=sorted(unknown)[:6],
+        )
+    out: dict[str, str] = {}
+    for test in OrientationTest:
+        text = str(notes.get(test.value) or "").strip()
+        if len(text) > ORIENTATION_NOTE_MAX:
+            raise _bad("Text too long", field=f"orientation_notes.{test.value}", max_chars=1000)
+        if text:
+            out[test.value] = text
+    return out
 
 
 def require_orientation(checks: Mapping[str, bool]) -> None:
@@ -197,6 +374,56 @@ def parse_framing(
     return Framing(
         fields["neutral_claim"], fields["true_if"], fields["false_if"], fields["intuition"], hyps
     )
+
+
+_WORD = re.compile(r"\w+", re.UNICODE)
+_SAME_WORDING = 0.7
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in _WORD.findall(text.casefold()) if len(w) > 2}
+
+
+def framing_warnings(claim: str | None, true_if: str, false_if: str) -> list[str]:
+    """Advice on the truth conditions (never blocking): a condition that only repeats
+    the claim does not say what to check."""
+    warnings: list[str] = []
+    claim_words = _words(claim or "")
+    for name, text in (("true_if", true_if), ("false_if", false_if)):
+        words = _words(text)
+        if claim_words and words:
+            overlap = len(words & claim_words) / len(words | claim_words)
+            if overlap >= _SAME_WORDING:
+                warnings.append(
+                    f"{name} repeats the claim: split it into checkable sub-conditions "
+                    "(date or period, figure and indicator, actor, action) and name the "
+                    "expected source"
+                )
+    return warnings
+
+
+def chronology_warnings(post_date: date | None, evidence_dates: Iterable[date]) -> list[str]:
+    """Evidence must cover the days before the post: what happened between the latest
+    evidence and the post date can change the verdict (window J-15 to J+3)."""
+    if post_date is None:
+        return []
+    dates = sorted(evidence_dates)
+    start = post_date - timedelta(days=CHRONOLOGY_BEFORE_DAYS)
+    end = post_date + timedelta(days=CHRONOLOGY_AFTER_DAYS)
+    window = f"{start.isoformat()} to {end.isoformat()}"
+    if not dates:
+        return [
+            f"No dated evidence: give each evidence its source date and search the events "
+            f"from {window}"
+        ]
+    latest_before = max((d for d in dates if d <= post_date), default=None)
+    if latest_before is None or (post_date - latest_before).days > 3:
+        last = latest_before.isoformat() if latest_before else "none"
+        return [
+            f"Gap before the post: latest evidence dated {last}, post dated "
+            f"{post_date.isoformat()}. Search what happened from {window}"
+        ]
+    return []
 
 
 # --- evidence ---------------------------------------------------------------------------
@@ -354,3 +581,125 @@ def queue_score(
         age=round(min(max(age_hours, 0.0), AGE_CAP_HOURS) / AGE_DIVISOR, 2),
         adjustment=float(adjustment),
     )
+
+
+# --- note lint (MCP lint_note) -----------------------------------------------------------
+
+CERTAINTY_WORDS: dict[str, dict[Certainty, tuple[str, ...]]] = {
+    "fr": {
+        Certainty.ESTABLISHED: ("établi", "établie", "établis", "établies"),
+        Certainty.VERY_LIKELY: ("très probable", "très probablement"),
+        Certainty.LIKELY: ("probable", "probablement"),
+        Certainty.UNCERTAIN: ("incertain", "incertaine", "incertains", "incertaines"),
+    },
+    "en": {
+        Certainty.ESTABLISHED: ("established",),
+        Certainty.VERY_LIKELY: ("very likely",),
+        Certainty.LIKELY: ("likely",),
+        Certainty.UNCERTAIN: ("uncertain",),
+    },
+}
+"""Fixed uncertainty vocabulary of docs/methodologie.md (section 11), by note language."""
+
+_VAGUE: dict[str, tuple[str, ...]] = {
+    "fr": (
+        "il semblerait", "il semble", "selon certains", "certains disent", "certains affirment",
+        "certains contestent", "des doutes existent", "on dit que", "il paraît",
+    ),
+    "en": (
+        "it seems", "it would seem", "some say", "some claim", "some argue", "doubts exist",
+        "reportedly", "allegedly",
+    ),
+}  # fmt: skip
+"""Attributions without who, on what basis and with what weight (section 11)."""
+
+_OFF_SCALE: dict[str, tuple[str, ...]] = {
+    "fr": ("peut-être", "vraisemblablement", "sans doute", "possiblement", "certainement"),
+    "en": ("maybe", "perhaps", "probably", "possibly", "presumably", "certainly"),
+}
+"""Uncertainty words outside the fixed scale."""
+
+_PERSON_LABELS: dict[str, tuple[str, ...]] = {
+    "fr": ("complotiste", "conspirationniste", "propagande", "propagandiste", "menteur"),
+    "en": ("conspiracy theorist", "propaganda", "propagandist", "liar"),
+}
+"""Judgements on people (section 5, rule 7): never in a note."""
+
+_YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
+
+
+def _phrase(text: str, phrase: str) -> bool:
+    return re.search(r"(?<![\w-])" + re.escape(phrase) + r"(?![\w-])", text) is not None
+
+
+def lint_note(
+    note: str,
+    lang: str,
+    *,
+    certainty: str | None = None,
+    veracity: str | None = None,
+    links: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Writing check of a public note, nothing stored: length (errors) and the writing
+    rules of the method (warnings: vague attributions, words off the uncertainty scale or
+    disagreeing with ``certainty``, judgements on people, no date, no source link)."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    length = note_length(note)
+    if not note.strip():
+        errors.append("The note is empty")
+    if length > NOTE_MAX_CHARS:
+        errors.append(f"{length} characters, {NOTE_MAX_CHARS} at most (links not counted)")
+    bad_links = [u for u in links if not re.match(r"^https?://\S+$", u)]
+    if bad_links:
+        errors.append("Links must be http(s) addresses: " + ", ".join(bad_links[:3]))
+    key = lang.lower()[:2]
+    text = note.lower().replace("’", "'")
+    vague = [p for p in _VAGUE.get(key, ()) if _phrase(text, p)]
+    if vague:
+        warnings.append(
+            "Vague attribution (" + ", ".join(vague) + "): say who, on what basis and with "
+            "what weight"
+        )
+    off = [w for w in _OFF_SCALE.get(key, ()) if _phrase(text, w)]
+    if off:
+        warnings.append(
+            "Uncertainty word(s) off the fixed scale ("
+            + ", ".join(off)
+            + "): use "
+            + ", ".join(w[0] for w in CERTAINTY_WORDS.get(key, CERTAINTY_WORDS["en"]).values())
+        )
+    used: list[Certainty] = []
+    rest = text
+    # Longest words first: "très probable" is not also counted as "probable".
+    scale = CERTAINTY_WORDS.get(key, {})
+    for level, words in sorted(scale.items(), key=lambda kv: -max(len(w) for w in kv[1])):
+        for word in sorted(words, key=len, reverse=True):
+            if _phrase(rest, word):
+                used.append(level)
+                rest = re.sub(r"(?<![\w-])" + re.escape(word) + r"(?![\w-])", " ", rest)
+    if certainty and used and any(level.value != certainty for level in used):
+        others = sorted({level.value for level in used if level.value != certainty})
+        warnings.append(
+            f"The note uses the word(s) of {', '.join(others)} while the certainty is {certainty}"
+        )
+    if veracity == Veracity.UNVERIFIABLE.value and Certainty.ESTABLISHED in used:
+        warnings.append("An unverifiable verdict cannot call the facts established")
+    labels = [w for w in _PERSON_LABELS.get(key, ()) if _phrase(text, w)]
+    if labels:
+        warnings.append(
+            "Judgement on people (" + ", ".join(labels) + "): describe the facts instead"
+        )
+    if not _YEAR.search(note):
+        warnings.append("No date: say when the note is true (a figure can change)")
+    if not links and "http://" not in text and "https://" not in text:
+        warnings.append("No source link")
+    if key not in CERTAINTY_WORDS:
+        warnings.append(f"Wording rules are only checked in fr and en, not {key}")
+    return {
+        "ok": not errors,
+        "length": length,
+        "max": NOTE_MAX_CHARS,
+        "errors": errors,
+        "warnings": warnings,
+    }

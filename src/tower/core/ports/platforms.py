@@ -78,6 +78,17 @@ class Metrics:
 
 
 @dataclass(frozen=True, slots=True)
+class LinkRef:
+    """A link of a post as the platform expands it (never fetched by the adapter)."""
+
+    url: str
+    """The short link written in the post (``https://t.co/…``)."""
+    expanded_url: str
+    title: str | None = None
+    description: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class ContentItem:
     platform: str
     external_id: str
@@ -90,6 +101,7 @@ class ContentItem:
     parent_external_id: str | None = None
     quoted_external_id: str | None = None
     media: tuple[MediaRef, ...] = ()
+    links: tuple[LinkRef, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

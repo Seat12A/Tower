@@ -319,6 +319,12 @@ DOS_NO_CONTENT = _define(
     http_status=409,
     severity=_INFO,
 )
+DOS_NOT_CONTRIBUTOR = _define(
+    "TWR-DOS-028",
+    "Only the contributor can edit or withdraw this contribution",
+    http_status=403,
+    severity=_INFO,
+)
 
 # --- DSC: case discussions ------------------------------------------------------
 DSC_BAD_MESSAGE = _define(
@@ -1130,6 +1136,16 @@ ATL_SUBJECT_SITES_FAILED = _define(
     retryable=True,
     hint="The investigation goes on without the first-party rule for this claim.",
 )
+ATL_PROPOSAL_NOT_FOUND = _define(
+    "TWR-ATL-018", "Registry proposal not found", http_status=404, severity=_INFO
+)
+ATL_PROPOSAL_DECIDED = _define(
+    "TWR-ATL-019",
+    "Registry proposal already decided",
+    http_status=409,
+    severity=_INFO,
+    hint="Only a proposal still in 'proposed' is accepted or rejected.",
+)
 FCK_CALIBRATION_REFUSED = _define(
     "TWR-FCK-046",
     "Not enough reviewed data to fit a model (threshold not reached): nothing produced",
@@ -1166,6 +1182,14 @@ FCK_BAD_INDEX_BUCKET = _define(
     http_status=422,
     severity=_INFO,
     hint="Bucket = first 4 hex characters of sha256(UTF-8 native id); see docs/extension-api.md.",
+)
+FCK_AI_INVESTIGATIONS_DISABLED = _define(
+    "TWR-FCK-051",
+    "AI investigations are disabled",
+    http_status=409,
+    severity=_INFO,
+    hint="TOWER_FC_AI_INVESTIGATIONS is false: no large-model investigation runs; "
+    "see docs/configuration.md.",
 )
 
 # --- STF: team ranks and individual permissions -------------------------------

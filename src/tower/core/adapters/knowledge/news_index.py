@@ -1,7 +1,8 @@
 """Knowledge source over the local news index (``news_index``): recent headlines.
 
 Full-text search (PostgreSQL ``simple`` configuration) over title + lead of the last 30
-days before ``query.as_of`` (never items published after it). One evidence per cluster: the
+days before ``query.as_of`` (never items published after it), or from ``since`` (366 days
+at most). One evidence per cluster: the
 earliest item of the cluster (the original wire); ``cluster_size`` counts the outlets that
 republished it, but the cluster is ONE source. Only headline, lead, date, publisher and link
 are stored, never the article. Tier ``SECONDARY`` by default (the registry overrides it by
@@ -28,6 +29,8 @@ __all__ = ["NewsIndexSource", "match_query", "search_terms"]
 NAME = "news_index"
 LICENSE = "headline and link only"
 WINDOW = timedelta(days=30)
+MAX_WINDOW = timedelta(days=366)
+"""Longest range a caller may ask with ``since`` (the index keeps a bounded history)."""
 MAX_TERMS = 6
 _WORD = re.compile(r"\w+", re.UNICODE)
 _STOP_WORDS = frozenset(
@@ -194,8 +197,9 @@ class NewsIndexSource:
     cost_per_call_usd_micros = 0
     license = LICENSE
 
-    def __init__(self, db: Database) -> None:
+    def __init__(self, db: Database, *, since: datetime | None = None) -> None:
         self._db = db
+        self._since = since
 
     async def lookup(self, query: SourceQuery) -> Sequence[Evidence]:
         terms = match_query(query.text)
@@ -204,6 +208,9 @@ class NewsIndexSource:
         until = query.as_of or datetime.now(UTC)
         if until.tzinfo is None:
             until = until.replace(tzinfo=UTC)
+        since = until - WINDOW
+        if self._since is not None and self._since < until:
+            since = max(self._since, until - MAX_WINDOW)
         countries = [query.jurisdiction, None] if query.jurisdiction else [None]
         found: dict[int, Evidence] = {}
         async with self._db.session() as session:
@@ -213,7 +220,7 @@ class NewsIndexSource:
                         _SEARCH,
                         {
                             "q": terms,
-                            "since": until - WINDOW,
+                            "since": since,
                             "until": until,
                             "country": country,
                             "limit": query.limit,

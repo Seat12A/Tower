@@ -134,9 +134,18 @@ async def test_read_post_errors(mcp_client: httpx.AsyncClient, db: Database) -> 
 async def test_get_method(mcp_client: httpx.AsyncClient, db: Database) -> None:
     token = await mcp_token(db, MEMBER)
     overview = await call(mcp_client, token, "get_method", {})
-    assert overview["steps"] == ["framing", "evidence", "sources", "verdict", "writing"]
+    assert overview["steps"] == [
+        "framing",
+        "evidence",
+        "sources",
+        "chronology",
+        "verdict",
+        "orientation",
+        "writing",
+    ]
     step = await call(mcp_client, token, "get_method", {"step": "verdict"})
     assert "Misleading" in step["guide"] and "established" in step["guide"]
+    assert "missing_baseline" in step["values"]["context_types"]
     bad = await call(mcp_client, token, "get_method", {"step": "nope"})
     assert bad["_is_error"]
 
@@ -176,7 +185,7 @@ async def test_atlas_lookup(mcp_client: httpx.AsyncClient, db: Database) -> None
     foreign = await call(
         mcp_client, token, "atlas_lookup", {"query": "tax", "kind": "law", "jurisdiction": "DE"}
     )
-    assert foreign["results"] == [] and "French" in foreign["note"]
+    assert foreign["results"] == [] and "DE" in foreign["note"]
     bad = await call(
         mcp_client, token, "atlas_lookup", {"query": "tax", "kind": "news", "as_of": "2026-13-45"}
     )

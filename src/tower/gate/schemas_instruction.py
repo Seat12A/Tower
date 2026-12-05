@@ -51,6 +51,39 @@ class NoteIn(ApiModel):
     conflict_of_interest: str | None = Field(default=None, max_length=4000)
 
 
+class EvidenceEditIn(ApiModel):
+    """Fields to change; omitted fields are kept."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    side: str | None = Field(default=None, max_length=20, description="refutes | supports")
+    summary: str | None = Field(default=None, max_length=4000)
+    source_rank: str | None = Field(
+        default=None, max_length=20, description="primary | official | press | other"
+    )
+    url: str | None = Field(default=None, max_length=2000)
+    quote: str | None = Field(default=None, max_length=4000)
+    origin: str | None = Field(default=None, max_length=200)
+    competent: bool | None = None
+    stakeholder: bool | None = None
+    discriminating: bool | None = None
+    source_date: date | None = None
+    conflict_of_interest: str | None = Field(default=None, max_length=4000)
+
+
+class NoteEditIn(ApiModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str | None = Field(default=None, max_length=4000)
+    links: list[str] | None = Field(default=None, max_length=10)
+
+
+class WithdrawIn(ApiModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str | None = Field(default=None, max_length=1900)
+
+
 class DecisionIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
 

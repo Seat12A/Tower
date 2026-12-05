@@ -88,6 +88,7 @@ Voir [fact-check.md](fact-check.md#réglages).
 | `TOWER_FC_CAP_STANDARD_USD` | `0.10` | Plafond de coût d'une enquête standard : au-delà, pas d'escalade |
 | `TOWER_FC_CAP_REINFORCED_USD` | `0.40` | Plafond d'une enquête renforcée (N3) |
 | `TOWER_FC_CAP_N4_USD` | `0.60` | Plafond d'une enquête N4 |
+| `TOWER_FC_AI_INVESTIGATIONS` | `false` | Enquêtes par grand modèle (cadrage, jugement, second avis, objection, rédaction). `false` : une demande lit le post et en extrait les affirmations (petits modèles), sans enquête ; `POST /v1/cases/{id}/ai-request` répond `TWR-FCK-051` ; un job d'enquête encore en file termine l'enquête en `failed` sans appel de modèle ; les brouillons en attente ne sont plus ouverts en cases |
 | `TOWER_FC_REQUEST_LEVEL` | `N3` | Niveau d'un fact-check demandé par l'équipe (bot, `POST /v1/factcheck/requests`) : `N3` (profondeur standard, renforcée seulement en cas de doute, réutilisation permise) ou `N4` (toujours renforcée, modèles les plus forts, jamais de réutilisation) |
 | `TOWER_FC_N4_REVALIDATE_HOURS` | `24` | Revalidation continue du N4 : un verdict N4 expire (et repart en enquête renforcée, sans réutilisation directe) au plus tard N heures après sa validation |
 | `TOWER_FC_SEARCHES_STANDARD` | `4` | Recherches web d'une enquête standard |
@@ -165,7 +166,7 @@ Voir [fact-check.md](fact-check.md#lot-5--v2--flux-de-masse-extraction-en-micro-
 | `TOWER_ATLAS_NEWS_MAX_ITEMS` | `50` | Entrées lues par flux et par relève |
 | `TOWER_ATLAS_NEWS_CONCURRENCY` | `4` | Flux lus en parallèle |
 | `TOWER_ATLAS_STAT_INDICATORS` | vide | Liste JSON des indicateurs internationaux (Eurostat, Banque mondiale, OCDE, FMI) : sélecteur de l'Atlas et fiches de référence quotidiennes (format ci-dessous) |
-| `TOWER_ATLAS_ON_DEMAND_LEGAL` | `eurlex,fedlex,canada_laws` | Adaptateurs juridiques gratuits à la demande activés |
+| `TOWER_ATLAS_ON_DEMAND_LEGAL` | `eurlex,fedlex,canada_laws,boe` | Adaptateurs juridiques gratuits à la demande activés |
 | `TOWER_ATLAS_GDELT_ENABLED` | `true` | GDELT DOC 2.0 (gratuit, sans clé, une requête toutes les 5 s au plus) |
 
 Format de `TOWER_ATLAS_STAT_INDICATORS` (une entrée par indicateur suivi) :

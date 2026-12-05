@@ -96,6 +96,8 @@ class CaseSearch:
     veracity: tuple[str, ...] = ()
     claim_type: tuple[str, ...] = ()
     context_need: str | None = None
+    context_type: tuple[str, ...] = ()
+    """Context mechanisms of the verdict (any of them)."""
     lang: str | None = None
     jurisdiction: str | None = None
     platform: str | None = None
@@ -276,6 +278,8 @@ def _filtered(stmt: Select[Any], search: CaseSearch) -> Select[Any]:
         stmt = stmt.where(Claim.claim_type.in_(search.claim_type))
     if search.context_need is not None:
         stmt = stmt.where(Verdict.context_need == search.context_need)
+    if search.context_type:
+        stmt = stmt.where(Verdict.context_types.overlap(list(search.context_type)))
     if search.lang is not None:
         stmt = stmt.where(Claim.lang_original == search.lang.lower())
     if search.jurisdiction is not None:

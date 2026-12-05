@@ -776,3 +776,50 @@ modifiables.
 | Le MCP expose toute action de l'API permise à la personne, sauf les permissions critiques : deux outils génériques `list_actions` / `call_action` tirés du schéma OpenAPI, en plus des outils dédiés | Demande de Jules ; une liste de 130 outils coûterait du contexte à chaque requête et dégraderait le choix du modèle ; le catalogue suit l'API sans maintenance |
 | Exécution dans le processus (transport ASGI) avec l'acteur déjà authentifié par `/mcp` dans une variable de contexte, jamais par un jeton REST | Mêmes validation, permissions, quotas, audit et événements que le site ; l'audience REST reste fermée aux jetons MCP |
 | Verdict publié par le MCP : indiqué dans l'audit seulement, pas publiquement ; `ai_assisted` forcé dans les corps qui le prévoient | Choix de Jules : la personne qui publie reste responsable, comme sur le site |
+
+## Enquêtes par grand modèle désactivées (Jules, 2026-12-05)
+
+Constat : environ 6 € de crédit OpenAI consommés d'un coup le 2026-12-05. Des demandes de
+test d'enquêtes, bloquées en file par des `429` OpenAI depuis le 2026-11-25 (crédit
+épuisé, réessai sans fin), sont parties à la recharge : enquêtes N3 renforcées avec second
+avis et objection (`gpt-5.6-sol`), puis brouillons ouverts en cases par `drain_quota`.
+
+| Décision | Raison |
+|---|---|
+| Interrupteur `TOWER_FC_AI_INVESTIGATIONS`, `false` par défaut : aucune enquête par grand modèle ; une demande lit et extrait seulement | Demande de Jules (« déconnecter les enquêtes automatiques ») ; applique la stratégie « l'humain juge » sans attendre la suppression du code |
+| Un job d'enquête encore en file termine l'enquête en `failed` sans appel de modèle | Vider le stock sans dépense, sans purge manuelle de la file |
+| `drain_quota` n'ouvre plus de case pour les brouillons en attente quand l'interrupteur est coupé | Les anciens brouillons IA n'encombrent plus la file de relecture |
+| Demande IA sur un case refusée avec `TWR-FCK-051` (409) | Réponse claire au lieu d'une demande acceptée qui ne produirait rien |
+
+## Retour d'expérience du MCP sur une enquête (Jules, 2026-12-05)
+
+Suggestions venues d'une enquête réelle par le MCP. Faits : 1 à 9, 11, 12 (citations
+courtes et dates), 16 à 18. Reportés : voir le résumé de session.
+
+| Décision | Raison |
+|---|---|
+| Valeurs fermées du verdict publiées en `enum` (schéma de `PUT /verdict`, outils MCP) et décrites dans `get_method` (`values`) | Une IA (ou un humain) ne devine plus les types de contexte |
+| Toutes les erreurs d'un coup : `verdict_problems` pour la méthode, toutes les erreurs d'arguments pour les outils MCP (`details.problems`) | Un seul aller-retour au lieu de cinq |
+| Outils dédiés `save_verdict_draft`, `check_verdict_readiness`, `submit_verdict` ; jamais de validation (`cases:decide`) par le MCP | Distinguer clairement verdict et proposition de note ; la publication reste humaine |
+| Vérification à blanc aussi dans l'API (`POST /verdict/check`) | Même contrôle pour le site |
+| Avertissements non bloquants : cadrage qui répète l'affirmation, trou chronologique (J-15 à J+3), éléments acceptés contraires | Conseils de méthode ; bloquer créerait des faux positifs |
+| Historique des brouillons par révision et noms de champs, sans valeurs | La règle « l'historique ne porte jamais la véracité d'un brouillon » reste vraie |
+| Citation courte (moins de 8 caractères) : correspondance exacte seulement | Une correspondance approchée sur un chiffre ne prouve rien |
+
+## Retour d'expérience du MCP : la suite (Jules, 2026-12-05)
+
+Points restants de la même liste (7, 10, 12, 13, 14, 15, 16, 19, 20, 21).
+
+| Décision | Raison |
+|---|---|
+| Réponse écrite par test d'orientation (`orientation_notes`) : avertissement si un test est coché sans réponse, pas de blocage | Motiver sans bloquer un brouillon ; la relecture humaine tranche |
+| L'auteur seul corrige ou retire sa contribution ; un retrait = `rejected` avec motif fixe (pas de suppression) ; un élément accepté corrigé par un autre que l'enquêteur repasse en relecture | Traçabilité ; une correction ne contourne pas la décision de l'enquêteur |
+| PDF lus par pypdf (pur Python, importé seulement à la lecture d'un PDF), 80 pages au plus ; pas d'OCR | Rapports officiels souvent en PDF ; gate reste léger au repos |
+| Liens t.co développés lus dans `entities.urls` de l'API X (déjà payée), `unwound_url` de préférence ; aucun appel supplémentaire | Savoir où pointe un lien sans scraping ni coût |
+| Droit étranger par adaptateurs officiels gratuits déjà existants (Fedlex, Justice Laws, EUR-Lex) et nouveau BOE (Espagne, version en vigueur à la date demandée) | Sources primaires, en cache, sans clé |
+| CENDOJ (jurisprudence espagnole) **écarté** | Aucune API publique : il faudrait scraper, ce qui est interdit (règle 9) |
+| Filtre de dates de la presse locale : 366 jours au plus | Requête bornée sur l'index |
+| Propositions de rang de source (`source_registry_proposals`) : rien n'entre au registre sans décision `registry:write` ; une proposition en attente par personne et domaine | Le registre reste humain ; le motif porte sur le processus éditorial, jamais sur l'orientation |
+| Filtre `context_type` (un des types suffit) sur la recherche publique et le MCP | Retrouver des exemples publiés d'un même mécanisme |
+| `add_evidence_batch` : 10 éléments, une transaction par élément | Une erreur sur un élément n'annule pas les autres |
+| `lint_note` : erreurs seulement pour la longueur et les liens ; le reste en avertissements, en fr et en | Les listes de mots ne savent pas lire le contexte : elles conseillent, la relecture décide |

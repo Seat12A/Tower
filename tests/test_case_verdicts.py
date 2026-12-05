@@ -728,3 +728,48 @@ async def add_staff_second(db: Database) -> None:
 
         role_id = await s.scalar(select(Role.id).where(Role.name == "Reviewers"))
         s.add(AccountRole(account_id=acc.id, role_id=role_id))
+
+
+async def test_readiness_reports_everything_and_tracks_revisions(db: Database) -> None:
+    from tower.core.models.cases import CaseEvent
+    from tower.core.usecases import case_readiness
+
+    env = await build(db, evidence=False)
+    async with db.session() as s:
+        empty = await case_readiness.verdict_readiness(s, env.inv, env.case)
+    assert empty["role"] == "investigator" and not empty["ready"]
+    assert {b["field"] for b in empty["blocking"]} == {"verdict"}
+    assert empty["checklist"]["orientation"] == "0/6"
+    async with db.session() as s:
+        dry = await case_readiness.verdict_readiness(
+            s,
+            env.inv,
+            env.case,
+            draft=fields(veracity="true", context_types=["nope"], orientation={"scope": True}),
+        )
+    blocked = {b["field"] for b in dry["blocking"]}
+    assert blocked == {"context_types", "orientation", "evidence"}
+    assert not any("other way" in w for w in dry["warnings"])  # no accepted evidence yet
+    async with db.transaction() as s:
+        await uc.save_verdict(s, env.inv, env.case, **fields())
+    async with db.transaction() as s:
+        await uc.save_verdict(
+            s,
+            env.inv,
+            env.case,
+            **fields(
+                veracity="misleading", context_need="necessary", context_types=["cherry_picking"]
+            ),
+        )
+    async with db.session() as s:
+        events = (
+            await s.scalars(
+                select(CaseEvent)
+                .where(CaseEvent.case_id == env.case_id, CaseEvent.kind == "verdict")
+                .order_by(CaseEvent.id)
+            )
+        ).all()
+        progress = await case_readiness.case_progress(s, env.inv, env.case)
+    assert [e.data["revision"] for e in events] == [1, 2]
+    assert "veracity" in events[1].data["changed"] and "misleading" not in str(events[1].data)
+    assert progress["role"] == "investigator" and progress["checklist"]["verdict_draft"] == "draft"

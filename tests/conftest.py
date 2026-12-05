@@ -11,6 +11,8 @@ from sqlalchemy import select, text
 os.environ.setdefault("TOWER_DATABASE_URL", "postgresql://postgres@localhost:5433/tower_test")
 os.environ["TOWER_ENV"] = "test"
 os.environ.setdefault("TOWER_LOG_FORMAT", "console")
+# Most pipeline tests exercise AI investigations (off by default in production).
+os.environ.setdefault("TOWER_FC_AI_INVESTIGATIONS", "true")
 
 from tower.core.auth.tokens import generate_token, hash_token
 from tower.core.config import Settings

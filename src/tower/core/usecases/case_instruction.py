@@ -17,9 +17,16 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tower.core.config import get_settings
 from tower.core.domain import error_codes as ec
 from tower.core.domain.cases import OPEN_STATUSES, CaseStatus, normalize_status
-from tower.core.domain.errors import InvalidInput, InvalidTransition, NotFound
+from tower.core.domain.errors import (
+    Conflict,
+    InvalidInput,
+    InvalidTransition,
+    NotFound,
+    PermissionDenied,
+)
 from tower.core.domain.factcheck.checks import NOTE_MAX_CHARS, note_length
 from tower.core.domain.methodology import (
     TEXT_MAX,
@@ -428,6 +435,248 @@ async def decide_note(
     return row
 
 
+# --- edits and withdrawals by the contributor --------------------------------------------
+
+
+def _require_contributor(actor: Actor, row: CaseEvidence | CaseNoteProposal, case: Case) -> None:
+    own = (
+        row.contributor_account_id is not None and row.contributor_account_id == actor.account_id
+    ) or (row.contributor_account_id is None and row.contributed_by == actor.label)
+    if not own:
+        raise PermissionDenied(
+            "Only the contributor can edit or withdraw this contribution",
+            code=ec.DOS_NOT_CONTRIBUTOR,
+            case=case.short_id,
+        )
+    if row.status == ContributionStatus.REJECTED.value:
+        raise InvalidTransition(
+            "A rejected or withdrawn contribution cannot change",
+            code=ec.DOS_CONTRIBUTION_DECIDED,
+            status=row.status,
+        )
+
+
+def _back_to_review(actor: Actor, case: Case, row: CaseEvidence | CaseNoteProposal) -> None:
+    """An accepted contribution edited by someone else than the investigator goes back
+    to review: the change was not checked."""
+    by_investigator = actor.can(Permission.CASE_REVIEW) and case_uc.is_investigator(actor, case)
+    if row.status == ContributionStatus.ACCEPTED.value and not by_investigator:
+        row.status = ContributionStatus.PROPOSED.value
+        row.decided_by = None
+        row.decision_reason = None
+        row.decided_at = None
+
+
+async def _locked_evidence(session: AsyncSession, case: Case, public_id: uuid.UUID) -> CaseEvidence:
+    row = await session.scalar(
+        select(CaseEvidence)
+        .where(CaseEvidence.public_id == public_id, CaseEvidence.case_id == case.id)
+        .with_for_update()
+    )
+    if row is None:
+        raise NotFound("Evidence not found", code=ec.DOS_CONTRIBUTION_NOT_FOUND, case=case.short_id)
+    return row
+
+
+async def _locked_note(session: AsyncSession, case: Case, public_id: uuid.UUID) -> CaseNoteProposal:
+    row = await session.scalar(
+        select(CaseNoteProposal)
+        .where(CaseNoteProposal.public_id == public_id, CaseNoteProposal.case_id == case.id)
+        .with_for_update()
+    )
+    if row is None:
+        raise NotFound("Note not found", code=ec.DOS_CONTRIBUTION_NOT_FOUND, case=case.short_id)
+    return row
+
+
+async def edit_evidence(
+    session: AsyncSession,
+    actor: Actor,
+    ref: CaseRef,
+    evidence_public_id: uuid.UUID,
+    *,
+    changes: dict[str, Any],
+) -> CaseEvidence:
+    """The contributor corrects their own evidence (summary, quote, link, date, side,
+    rank, flags). Accepted evidence edited by anyone but the investigator goes back to
+    review. Only the names of the changed fields are traced."""
+    case = await case_uc.lock_case(session, actor, ref)
+    if _status(case) not in _EVIDENCE_STATUSES:
+        raise InvalidTransition(
+            "Evidence changes while the case is requested or investigated",
+            current=_status(case).value,
+        )
+    row = await _locked_evidence(session, case, evidence_public_id)
+    _require_contributor(actor, row, case)
+    changed: list[str] = []
+    for name, value in changes.items():
+        if name == "side":
+            try:
+                value = EvidenceSide(value).value
+            except ValueError:
+                raise InvalidInput("Unknown evidence side", code=ec.DOS_BAD_EVIDENCE) from None
+        elif name == "source_rank":
+            try:
+                value = SourceRank(value).value
+            except ValueError:
+                raise InvalidInput("Unknown source rank", code=ec.DOS_BAD_EVIDENCE) from None
+        elif name == "summary":
+            value = _text(value, "summary", required=True)
+        elif name in ("quote", "conflict_of_interest"):
+            value = _text(value, name, required=False)
+        elif name == "url":
+            value = check_url(value)
+        elif name not in ("source_date", "competent", "stakeholder", "discriminating", "origin"):
+            raise InvalidInput("Field not editable", code=ec.DOS_BAD_EVIDENCE, field=name)
+        if getattr(row, name) != value:
+            setattr(row, name, value)
+            changed.append(name)
+    if "url" in changed or "origin" in changed:
+        row.origin = evidence_origin(row.url, changes.get("origin"))
+    if changed:
+        _back_to_review(actor, case, row)
+        await session.flush()
+        await case_uc.add_case_event(
+            session,
+            case,
+            actor,
+            "evidence",
+            data={
+                "evidence_id": str(row.public_id),
+                "step": "edit",
+                "changed": changed,
+                "status": row.status,
+            },
+        )
+        await case_uc.publish_case_event(
+            session,
+            "case.evidence_edited",
+            case,
+            actor,
+            evidence_id=str(row.public_id),
+            status=row.status,
+        )
+    return row
+
+
+async def edit_note(
+    session: AsyncSession,
+    actor: Actor,
+    ref: CaseRef,
+    note_public_id: uuid.UUID,
+    *,
+    text: str | None = None,
+    links: Sequence[str] | None = None,
+) -> CaseNoteProposal:
+    """The contributor rewrites their own note proposal (back to review if it was
+    accepted and the editor is not the investigator)."""
+    case = await case_uc.lock_case(session, actor, ref)
+    if _status(case) not in OPEN_STATUSES:
+        raise InvalidTransition("Notes change on an open case", current=_status(case).value)
+    row = await _locked_note(session, case, note_public_id)
+    _require_contributor(actor, row, case)
+    changed: list[str] = []
+    if text is not None:
+        body = text.strip()
+        if not body or note_length(body) > NOTE_MAX_CHARS:
+            raise InvalidInput(
+                "A note has 1 to NOTE_MAX_CHARS characters",
+                code=ec.DOS_BAD_EVIDENCE,
+                max_chars=NOTE_MAX_CHARS,
+            )
+        if body != row.text:
+            row.text = body
+            changed.append("text")
+    if links is not None:
+        checked = list(dict.fromkeys(u for u in (check_url(link) for link in links) if u))
+        if len(checked) > MAX_LINKS:
+            raise InvalidInput("Too many links", code=ec.DOS_BAD_EVIDENCE, max_links=MAX_LINKS)
+        if checked != list(row.links or []):
+            row.links = checked
+            changed.append("links")
+    if changed:
+        _back_to_review(actor, case, row)
+        await session.flush()
+        await case_uc.add_case_event(
+            session,
+            case,
+            actor,
+            "note",
+            data={"note_id": str(row.public_id), "step": "edit", "changed": changed},
+        )
+        await case_uc.publish_case_event(
+            session, "case.note_edited", case, actor, note_id=str(row.public_id)
+        )
+    return row
+
+
+async def _withdraw(
+    session: AsyncSession,
+    actor: Actor,
+    case: Case,
+    row: CaseEvidence | CaseNoteProposal,
+    kind: str,
+    reason: str | None,
+) -> None:
+    _require_contributor(actor, row, case)
+    why = (reason or "").strip()[:1900]
+    row.status = ContributionStatus.REJECTED.value
+    row.decided_by = actor.label
+    row.decision_reason = "Withdrawn by its contributor" + (f": {why}" if why else "")
+    row.decided_at = datetime.now(UTC)
+    await session.flush()
+    key = "evidence_id" if kind == "evidence" else "note_id"
+    await case_uc.add_case_event(
+        session,
+        case,
+        actor,
+        kind,
+        reason=row.decision_reason,
+        data={key: str(row.public_id), "step": "withdraw", "status": row.status},
+    )
+    await case_uc.publish_case_event(
+        session, f"case.{kind}_withdrawn", case, actor, **{key: str(row.public_id)}
+    )
+
+
+async def _open_case(session: AsyncSession, actor: Actor, ref: CaseRef) -> Case:
+    case = await case_uc.lock_case(session, actor, ref)
+    if _status(case) not in OPEN_STATUSES:
+        raise InvalidTransition("Contributions change on an open case", current=_status(case).value)
+    return case
+
+
+async def withdraw_evidence(
+    session: AsyncSession,
+    actor: Actor,
+    ref: CaseRef,
+    public_id: uuid.UUID,
+    *,
+    reason: str | None = None,
+) -> CaseEvidence:
+    """The contributor withdraws their own evidence: kept, marked ``rejected`` with the
+    reason « withdrawn by its contributor »."""
+    case = await _open_case(session, actor, ref)
+    row = await _locked_evidence(session, case, public_id)
+    await _withdraw(session, actor, case, row, "evidence", reason)
+    return row
+
+
+async def withdraw_note(
+    session: AsyncSession,
+    actor: Actor,
+    ref: CaseRef,
+    public_id: uuid.UUID,
+    *,
+    reason: str | None = None,
+) -> CaseNoteProposal:
+    """The contributor withdraws their own note proposal (kept, marked ``rejected``)."""
+    case = await _open_case(session, actor, ref)
+    row = await _locked_note(session, case, public_id)
+    await _withdraw(session, actor, case, row, "note", reason)
+    return row
+
+
 # --- read ------------------------------------------------------------------------------
 
 
@@ -470,6 +719,8 @@ async def request_ai(session: AsyncSession, actor: Actor, ref: CaseRef) -> int |
     from tower.core.usecases import drafts
 
     actor.require(Permission.FACTCHECK_AI_REQUEST)
+    if not get_settings().fc_ai_investigations:
+        raise Conflict("AI investigations are disabled", code=ec.FCK_AI_INVESTIGATIONS_DISABLED)
     case = await case_uc.lock_case(session, actor, ref)
     if _status(case) not in _EVIDENCE_STATUSES:
         raise InvalidTransition(

@@ -27,6 +27,8 @@ _MAX_CANDIDATES = 500
 async def drain_quota(session: AsyncSession, settings: Settings) -> int:
     """Open the cases of the waiting drafts that fit in today's remaining quota,
     best candidates first (``quota.select_for_review``). Returns how many were opened."""
+    if not settings.fc_ai_investigations:
+        return 0  # drafts left over from AI investigations stay closed
     await asm.lock_quota(session)
     quota = default_profile(settings).draft_daily_quota
     daily_used = await asm.today_count(session)

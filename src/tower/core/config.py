@@ -197,6 +197,9 @@ class Settings(BaseSettings):
     """Per-investigation cost cap at the standard depth: no escalation beyond it."""
     fc_cap_reinforced_usd: float = Field(default=0.40, ge=0)
     fc_cap_n4_usd: float = Field(default=0.60, ge=0)
+    # Large-model investigations (frame, judge, second opinion, objection, draft). Off by
+    # default (decision of 2026-12-05): requests still read the post and extract its claims.
+    fc_ai_investigations: bool = False
     fc_request_level: Literal["N3", "N4"] = "N3"
     """Level of a fact-check requested by the team (bot, ``POST /v1/factcheck/requests``):
     ``N3`` (standard depth, escalates only on doubt) keeps frequent requests affordable;
@@ -313,7 +316,7 @@ class Settings(BaseSettings):
     atlas_stat_indicators: str = ""
     """JSON list of the international indicators (Eurostat, World Bank, OECD, IMF) used by
     the selector and fed daily as pending reference facts (docs/configuration.md)."""
-    atlas_on_demand_legal: str = "eurlex,fedlex,canada_laws"
+    atlas_on_demand_legal: str = "eurlex,fedlex,canada_laws,boe"
     """Free on-demand legal adapters enabled (cached in ``source_cache``)."""
     atlas_gdelt_enabled: bool = True
     """GDELT DOC 2.0 (free, no key; one request per 5 s at most)."""

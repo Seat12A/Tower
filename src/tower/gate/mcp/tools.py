@@ -97,6 +97,7 @@ def load_tools() -> dict[str, Tool]:
         actions,
         citations,
         tools_read,
+        tools_verdict,
         tools_write,
     )
 
@@ -126,54 +127,67 @@ _TYPES: dict[str, tuple[type, ...]] = {
 }
 
 
-def _check(schema: Mapping[str, Any], value: Any, path: str) -> None:
+def _check(schema: Mapping[str, Any], value: Any, path: str, errors: list[str]) -> None:
+    """Append every problem of ``value`` to ``errors`` (all of them, not the first)."""
     kind = schema.get("type")
     if kind is not None:
         allowed = _TYPES[kind]
         if not isinstance(value, allowed) or (kind != "boolean" and isinstance(value, bool)):
-            raise _bad(f"{path}: expected {kind}")
+            errors.append(f"{path}: expected {kind}")
+            return
     if "enum" in schema and value not in schema["enum"]:
-        raise _bad(f"{path}: must be one of {', '.join(map(str, schema['enum']))}")
+        errors.append(f"{path}: must be one of {', '.join(map(str, schema['enum']))}")
     if isinstance(value, str):
         if len(value) < schema.get("minLength", 0):
-            raise _bad(f"{path}: too short")
+            errors.append(f"{path}: too short")
         if "maxLength" in schema and len(value) > schema["maxLength"]:
-            raise _bad(f"{path}: longer than {schema['maxLength']} characters")
+            errors.append(f"{path}: longer than {schema['maxLength']} characters")
         if "pattern" in schema and not re.search(schema["pattern"], value):
-            raise _bad(f"{path}: invalid format")
+            errors.append(f"{path}: invalid format")
     if isinstance(value, int | float) and not isinstance(value, bool):
         if "minimum" in schema and value < schema["minimum"]:
-            raise _bad(f"{path}: below {schema['minimum']}")
+            errors.append(f"{path}: below {schema['minimum']}")
         if "maximum" in schema and value > schema["maximum"]:
-            raise _bad(f"{path}: above {schema['maximum']}")
+            errors.append(f"{path}: above {schema['maximum']}")
     if isinstance(value, list):
         if "maxItems" in schema and len(value) > schema["maxItems"]:
-            raise _bad(f"{path}: more than {schema['maxItems']} items")
+            errors.append(f"{path}: more than {schema['maxItems']} items")
         for i, item in enumerate(value):
-            _check(schema.get("items", {}), item, f"{path}[{i}]")
+            _check(schema.get("items", {}), item, f"{path}[{i}]", errors)
     if isinstance(value, dict):
         props: Mapping[str, Any] = schema.get("properties", {})
+        keys: Mapping[str, Any] = schema.get("propertyNames", {})
         for name in schema.get("required", ()):
             if value.get(name) is None:
-                raise _bad(f"{path}.{name}: required")
+                errors.append(f"{path}.{name}: required")
         for name, item in value.items():
-            if name in props:
+            if "enum" in keys and name not in keys["enum"]:
+                errors.append(f"{path}.{name}: unknown key, one of {', '.join(keys['enum'])}")
+            elif name in props:
                 if item is not None:
-                    _check(props[name], item, f"{path}.{name}")
+                    _check(props[name], item, f"{path}.{name}", errors)
             elif schema.get("additionalProperties", True) is False:
-                raise _bad(f"{path}.{name}: unknown argument")
+                errors.append(f"{path}.{name}: unknown argument")
+            elif isinstance(schema.get("additionalProperties"), dict):
+                _check(schema["additionalProperties"], item, f"{path}.{name}", errors)
 
 
-def _bad(message: str) -> InvalidInput:
-    return InvalidInput(message.removeprefix("$."), code=ec.MCP_UNKNOWN_TOOL)
+def _bad(message: str, **details: object) -> InvalidInput:
+    return InvalidInput(message.removeprefix("$."), code=ec.MCP_UNKNOWN_TOOL, **details)
 
 
 def check_arguments(tool: Tool, arguments: Any) -> dict[str, Any]:
+    """The arguments, checked against the tool schema; every problem is reported at once
+    (``details.problems``)."""
     if arguments is None:
         arguments = {}
     if not isinstance(arguments, dict):
         raise _bad("arguments must be an object")
-    _check(tool.input_schema, arguments, "$")
+    errors: list[str] = []
+    _check(tool.input_schema, arguments, "$", errors)
+    if errors:
+        problems = [e.removeprefix("$.") for e in errors]
+        raise _bad("; ".join(problems[:10]), problems=problems)
     return arguments
 
 

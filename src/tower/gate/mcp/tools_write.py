@@ -2,11 +2,12 @@
 
 Every write goes through its use case with the signed-in person as actor (permission
 check, audit, events). Whatever an agent sends is flagged as prepared with an AI and
-reviewed by the team; no tool ever writes a verdict.
+reviewed by the team. The verdict tools are in ``tools_verdict``.
 """
 
 from __future__ import annotations
 
+import uuid
 from datetime import date
 from typing import Any
 
@@ -90,9 +91,9 @@ register(
         name="request_factcheck",
         title="Request a fact-check",
         description=(
-            "Queue a fact-check of an X post (URL or numeric id): Seat 12A reads and "
-            "investigates it. Use it when read_post says the post is unknown. Returns "
-            "accepted, and duplicate=true if it was already queued."
+            "Queue a fact-check of an X post (URL or numeric id): Seat 12A reads it and "
+            "extracts its claims (no automatic AI verdict). Use it when read_post says the "
+            "post is unknown. Returns accepted, and duplicate=true if it was already queued."
         ),
         input_schema=schema(
             {"post": {"type": "string", "minLength": 1, "maxLength": 300}}, ["post"]
@@ -221,5 +222,206 @@ register(
         handler=_submit_contribution,
         permission=Permission.CASE_CONTRIBUTE,
         read_only=False,
+    )
+)
+
+
+# --- add_evidence_batch ------------------------------------------------------------------
+
+_EVIDENCE_ITEM: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "side": {"type": "string", "enum": [e.value for e in EvidenceSide]},
+        "summary": {"type": "string", "maxLength": TEXT_MAX},
+        "source_rank": {"type": "string", "enum": [r.value for r in SourceRank]},
+        "url": {"type": "string", "maxLength": 2000},
+        "quote": {"type": "string", "maxLength": TEXT_MAX},
+        "origin": {"type": "string", "maxLength": 200},
+        "competent": {"type": "boolean"},
+        "stakeholder": {"type": "boolean"},
+        "discriminating": {"type": "boolean"},
+        "source_date": {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}$"},
+        "conflict_of_interest": {"type": "string", "maxLength": TEXT_MAX},
+    },
+    "required": list(_EVIDENCE_REQUIRED),
+    "additionalProperties": False,
+}
+BATCH_MAX = 10
+
+
+async def _add_evidence_batch(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    from tower.core.domain.errors import DomainError
+    from tower.core.usecases import case_instruction
+
+    results: list[dict[str, Any]] = []
+    for index, item in enumerate(args["items"]):
+        try:
+            async with ctx.db.transaction() as s:  # one item failing never undoes the others
+                row = await case_instruction.add_evidence(
+                    s,
+                    ctx.actor,
+                    args["case_id"],
+                    side=item["side"],
+                    summary=item["summary"],
+                    source_rank=item["source_rank"],
+                    url=item.get("url"),
+                    quote=item.get("quote"),
+                    origin=item.get("origin"),
+                    competent=item.get("competent", True),
+                    stakeholder=item.get("stakeholder", False),
+                    discriminating=item.get("discriminating", True),
+                    source_date=_source_date(item.get("source_date")),
+                    conflict_of_interest=item.get("conflict_of_interest"),
+                    ai_assisted=True,
+                )
+            results.append({"index": index, "id": str(row.public_id), "status": row.status})
+        except DomainError as exc:
+            results.append({"index": index, "error": {"code": exc.code, "message": exc.message}})
+    return {
+        "added": sum("id" in r for r in results),
+        "failed": sum("error" in r for r in results),
+        "results": results,
+    }
+
+
+register(
+    Tool(
+        name="add_evidence_batch",
+        title="Add several evidence items",
+        description=(
+            f"Add up to {BATCH_MAX} evidence items to a case in one call (same fields as "
+            "submit_contribution type 'evidence'). Each item is added on its own: the "
+            "result lists the id or the error of every item. Marked as prepared with an AI."
+        ),
+        input_schema=schema(
+            {
+                "case_id": CASE_REF,
+                "items": {"type": "array", "maxItems": BATCH_MAX, "items": _EVIDENCE_ITEM},
+            },
+            ["case_id", "items"],
+        ),
+        handler=_add_evidence_batch,
+        permission=Permission.CASE_CONTRIBUTE,
+        read_only=False,
+    )
+)
+
+
+# --- edit_contribution / withdraw_contribution -------------------------------------------
+
+_EDITABLE_EVIDENCE = (
+    "side",
+    "summary",
+    "source_rank",
+    "url",
+    "quote",
+    "origin",
+    "competent",
+    "stakeholder",
+    "discriminating",
+    "source_date",
+    "conflict_of_interest",
+)
+
+
+def _contribution_id(raw: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(raw)
+    except ValueError:
+        raise InvalidInput(
+            "id is the contribution id given by get_case", code=ec.DOS_BAD_EVIDENCE
+        ) from None
+
+
+async def _edit_contribution(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    from tower.core.usecases import case_instruction
+
+    public_id = _contribution_id(args["id"])
+    async with ctx.db.transaction() as s:
+        if args["type"] == "evidence":
+            changes = {k: args[k] for k in _EDITABLE_EVIDENCE if k in args}
+            if "source_date" in changes:
+                changes["source_date"] = _source_date(changes["source_date"])
+            evidence = await case_instruction.edit_evidence(
+                s, ctx.actor, args["case_id"], public_id, changes=changes
+            )
+            return {"type": "evidence", "id": str(evidence.public_id), "status": evidence.status}
+        note = await case_instruction.edit_note(
+            s, ctx.actor, args["case_id"], public_id, text=args.get("text"), links=args.get("links")
+        )
+        return {"type": "note", "id": str(note.public_id), "status": note.status}
+
+
+register(
+    Tool(
+        name="edit_contribution",
+        title="Edit your own contribution",
+        description=(
+            "Correct one of YOUR contributions to a case (ids and 'mine' in get_case): "
+            "type 'evidence' with the fields to change (summary, quote, url, source_date, "
+            "side, source_rank...), or type 'note' with text and/or links. An accepted "
+            "contribution goes back to review unless you are the investigator."
+        ),
+        input_schema=schema(
+            {
+                "case_id": CASE_REF,
+                "type": {"type": "string", "enum": ["evidence", "note"]},
+                "id": {"type": "string", "minLength": 32, "maxLength": 36},
+                **{k: v for k, v in _EVIDENCE_ITEM["properties"].items()},
+                "text": {"type": "string", "maxLength": TEXT_MAX},
+                "links": {
+                    "type": "array",
+                    "items": {"type": "string", "maxLength": 2000},
+                    "maxItems": 10,
+                },
+            },
+            ["case_id", "type", "id"],
+        ),
+        handler=_edit_contribution,
+        permission=Permission.CASE_CONTRIBUTE,
+        read_only=False,
+        destructive=True,
+    )
+)
+
+
+async def _withdraw_contribution(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    from tower.core.usecases import case_instruction
+
+    public_id = _contribution_id(args["id"])
+    async with ctx.db.transaction() as s:
+        if args["type"] == "evidence":
+            row: Any = await case_instruction.withdraw_evidence(
+                s, ctx.actor, args["case_id"], public_id, reason=args.get("reason")
+            )
+        else:
+            row = await case_instruction.withdraw_note(
+                s, ctx.actor, args["case_id"], public_id, reason=args.get("reason")
+            )
+    return {"type": args["type"], "id": str(row.public_id), "status": row.status}
+
+
+register(
+    Tool(
+        name="withdraw_contribution",
+        title="Withdraw your own contribution",
+        description=(
+            "Withdraw one of YOUR contributions (evidence or note proposal), for example "
+            "when the verdict changed and it no longer holds. It is kept in the case, "
+            "marked as withdrawn by its contributor."
+        ),
+        input_schema=schema(
+            {
+                "case_id": CASE_REF,
+                "type": {"type": "string", "enum": ["evidence", "note"]},
+                "id": {"type": "string", "minLength": 32, "maxLength": 36},
+                "reason": {"type": "string", "maxLength": 1900},
+            },
+            ["case_id", "type", "id"],
+        ),
+        handler=_withdraw_contribution,
+        permission=Permission.CASE_CONTRIBUTE,
+        read_only=False,
+        destructive=True,
     )
 )

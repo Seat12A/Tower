@@ -54,8 +54,13 @@ Les anciens chemins `/v1/dossiers…` répondent encore à l'identique (cachés 
 | POST | `/v1/cases/{case_id}/evidence/{evidence_id}/decision` | enquêteur ou `cases:decide` | Accepte ou rejette (`{"accept", "reason"}`) |
 | POST | `/v1/cases/{case_id}/notes` | `cases:contribute` | Propose une note de contexte (201) |
 | POST | `/v1/cases/{case_id}/notes/{note_id}/decision` | enquêteur ou `cases:decide` | Accepte ou rejette une note proposée |
-| POST | `/v1/cases/{case_id}/ai-request` | `factcheck:ai_request` | Enfile l'enquête automatique (202, `{"job_id", "duplicate"}`) |
-| PUT | `/v1/cases/{case_id}/verdict` | `cases:review` (enquêteur) | Écrit ou remplace le brouillon de verdict (cadrage requis, tests d'orientation partiels admis) |
+| PATCH | `/v1/cases/{case_id}/evidence/{evidence_id}` | auteur de l'élément | Corrige son élément (`summary`, `quote`, `url`, `source_date`, `side`, `source_rank`, indicateurs) ; accepté et modifié par un autre que l'enquêteur → repasse `proposed` ; `TWR-DOS-028` si on n'est pas l'auteur ; `case.evidence_edited` |
+| POST | `/v1/cases/{case_id}/evidence/{evidence_id}/withdraw` | auteur de l'élément | Retire l'élément (`{"reason"?}`) : statut `rejected`, motif « Withdrawn by its contributor » ; `case.evidence_withdrawn` |
+| PATCH | `/v1/cases/{case_id}/notes/{note_id}` | auteur de la note | Corrige sa proposition de note (`text`, `links`) ; `case.note_edited` |
+| POST | `/v1/cases/{case_id}/notes/{note_id}/withdraw` | auteur de la note | Retire la proposition (`{"reason"?}`) ; `case.note_withdrawn` |
+| POST | `/v1/cases/{case_id}/ai-request` | `factcheck:ai_request` | Enfile l'enquête automatique (202, `{"job_id", "duplicate"}`) ; `409 TWR-FCK-051` si `TOWER_FC_AI_INVESTIGATIONS` vaut `false` |
+| PUT | `/v1/cases/{case_id}/verdict` | `cases:review` (enquêteur) | Écrit ou remplace le brouillon de verdict (cadrage requis, tests d'orientation partiels admis). Valeurs fermées en `enum` dans le schéma ; toutes les erreurs de méthode d'un coup dans `details.problems` (`field`, `message`, `allowed`). Chaque enregistrement ajoute à l'historique une révision (`revision`, noms des champs changés `changed`, jamais leurs valeurs) |
+| POST | `/v1/cases/{case_id}/verdict/check` | `cases:review` | Vérification à blanc de la soumission, rien n'est écrit : champs du corps (facultatif) ou brouillon enregistré ; répond `ready`, `blocking` (tous les blocages), `warnings` (cadrage qui répète l'affirmation, trou chronologique avant le post, éléments acceptés contraires, test d'orientation coché sans réponse écrite, propositions de note acceptées avant le dernier changement de verdict) et `checklist` |
 | POST | `/v1/cases/{case_id}/verdict/submit` | `cases:review` (enquêteur) | Soumet le brouillon : six tests, preuve suffisante ; case → `reviewing` |
 | GET | `/v1/cases/{case_id}/verdict` | `cases:read_public` | Verdict publié ; brouillon, relectures et auteurs réservés à `cases:review` ; `under_investigation`, `premortem_suggested` |
 | POST | `/v1/cases/{case_id}/reviews` (201) | `cases:review` (pas l'auteur) | Relecture `approve` ou `request_changes` avec la meilleure objection écrite |
@@ -100,6 +105,7 @@ répétées d'un même filtre sont combinées en OU) :
 | `veracity` | Répétable : `true`, `mostly_true`, `misleading`, `false`, `unverifiable` |
 | `claim_type` | Répétable : types d'affirmation (`statistic`, `quote`…) |
 | `context_need` | `none`, `useful`, `necessary` |
+| `context_type` | Répétable : type de contexte du verdict publié (`recycled_media`, `cherry_picking`…) ; un des types suffit |
 | `lang` | Langue originale de l'affirmation (`fr`, `en`…) |
 | `jurisdiction` | Code ISO 3166, `EU` ou `INT` (insensible à la casse) |
 | `platform` | `x`, `bluesky`… |
@@ -222,7 +228,7 @@ reserved_usd_micros, cap_usd_micros}]}`. Même source que `tower llm usage`
 
 | Méthode | Chemin | Permission |
 |---|---|---|
-| GET | `/v1/errors/catalog` | public |
+| GET | `/v1/errors/catalog` (`?prefix=TWR-DOS` : codes commençant par ce préfixe) | public |
 | GET | `/v1/errors?include_resolved=&code=&limit=` | `errors:read` |
 | GET | `/v1/errors/{empreinte}` | `errors:read` (avec trace, `hint` et `retryable` du catalogue) |
 | POST | `/v1/errors/{empreinte}/resolve` `{note?}` | `errors:manage` |
@@ -331,7 +337,7 @@ brouillon est l'identifiant public du verdict.
 
 | Méthode | Chemin | Accès |
 |---|---|---|
-| POST | `/v1/factcheck/requests` | `factcheck:ai_request` (`202`) ; corps `{url}` ou `{platform, external_id}` ; répond `{platform, external_id, accepted, duplicate}`. Enfile `factcheck.request` (niveau `TOWER_FC_REQUEST_LEVEL`, `N3` par défaut) |
+| POST | `/v1/factcheck/requests` | `factcheck:ai_request` (`202`) ; corps `{url}` ou `{platform, external_id}` ; répond `{platform, external_id, accepted, duplicate}`. Enfile `factcheck.request` (niveau `TOWER_FC_REQUEST_LEVEL`, `N3` par défaut) ; sans `TOWER_FC_AI_INVESTIGATIONS`, lecture et extraction seulement |
 | GET | `/v1/factcheck/in-progress?limit=` | `cases:read` ; fact-checks en préparation, du plus récent au plus ancien (`limit` ≤ 100, 25 par défaut) : `requests` = demandes de l'équipe pas encore extraites (`step` `reading` ou `extracting`, `status` `queued`, `running` ou `failed` (24 h), `run_at` (prochain essai d'un job reporté), `level`, `platform`, `external_id`, `url`, `requested_by`, `attempts`, `last_error`, `created_at` ; les flux automatiques sont exclus) ; `investigations` = enquêtes pas encore assemblées en brouillon (`id`, `group_id`, `level`, `depth`, `stage`, `round`, `cost_usd`, `claim` en français, `platform`, `external_id`, `url`, `requested_by`, `error`, `created_at`, `updated_at`, et le dernier job de l'enquête : `job_status`, `job_run_at`, `job_attempts`, `job_error` = raison d'un report ou dernière erreur), les échouées restant 24 h |
 | POST | `/v1/factcheck/manual` | `cases:review` + `cases:create` (`202`) ; note écrite par l'équipe, sans modèle : `{url | platform+external_id, claim_text, claim_type, veracity, context_need?, context_types?, note_text?, note_lang?, links?, fact_sheet?}` ; répond `{platform, external_id, status: drafted|queued, draft_id, duplicate}`. Erreur de saisie `TWR-FCK-049`. Voir [fact-check.md](fact-check.md#notes-manuelles-sans-ia) |
 | GET | `/v1/drafts?status=pending&notified=&limit=&before_id=` | `cases:read` ; brouillons en relecture (`drafted_at` posé), du plus récent au plus ancien ; `before_id` = champ `seq` |
@@ -381,6 +387,9 @@ dans le corps, sinon `TWR-ATL-014` (409).
 | GET | `/v1/registry/export` | `registry:read` ; registre publié : entrées actives et empreinte (`digest`) — versionné et publiable |
 | GET | `/v1/registry/{ref}` | `registry:read` ; `TWR-ATL-012` |
 | GET | `/v1/registry/{ref}/history` | `registry:read` ; versions (instantané, `change`, `reason`, `changed_by`) |
+| GET | `/v1/registry/proposals?status=&limit=` | `registry:read` ; propositions de rang (toutes pour `registry:write`, les siennes sinon) ; `status` = `proposed` (défaut), `accepted`, `rejected` |
+| POST | `/v1/registry/proposals` | `cases:contribute` ; `{domain, publisher, tier, kind, country?, reason, evidence_url?}` (201) ; une seule proposition en attente par personne et domaine (`TWR-ATL-014`) ; `source_registry.proposed` |
+| POST | `/v1/registry/proposals/{proposal_id}/decision` | `registry:write` ; `{accept, reason}` ; accepter crée l'entrée par `create_entry` (version, instantané, `source_registry.changed`) ; `TWR-ATL-018` (inconnue), `TWR-ATL-019` (déjà décidée) ; `source_registry.proposal_decided` |
 | POST | `/v1/registry` | `registry:write` ; `{domain, publisher, tier, kind, country?, reason, aliases?, qid?, controlled_by?, …, statutory_independence?, independence_basis?}` ; `TWR-ATL-013` (motif vide, domaine invalide, indépendance sans critère externe) ; `source_registry.changed` |
 | PATCH | `/v1/registry/{ref}` | `registry:write` ; `{version, reason, …champs modifiés}` ; un `controlled_by` posé par un humain passe `control_origin` à `team` ; `TWR-ATL-012`, `013`, `014` |
 | POST | `/v1/registry/{ref}/deactivate` | `registry:write` ; `{version, reason}` |

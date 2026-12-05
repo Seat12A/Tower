@@ -25,6 +25,7 @@ from tower.core.domain.ingestion import (
     ItemInput,
     as_utc,
     clamp_observed_at,
+    clean_links,
     validate_filters,
     validate_media,
 )
@@ -212,6 +213,7 @@ async def _upsert_contents(
                 "simhash": p.simhash,
                 "parent_external_id": item.parent_external_id,
                 "quoted_external_id": item.quoted_external_id,
+                "links": clean_links(item.links),
                 "metrics": metrics,
                 "metrics_at": now if metrics else None,
                 "created_at_platform": as_utc(item.created_at) if item.created_at else None,
@@ -228,6 +230,7 @@ async def _upsert_contents(
     rows = [merged[k] for k in sorted(merged)]
     ins = insert(ContentItem).values(rows)
     has_metrics = ins.excluded.metrics != literal_column("'{}'::jsonb")
+    has_links = ins.excluded.links != literal_column("'[]'::jsonb")
     correctable = ContentItem.verification.in_(sorted(CORRECTABLE))
     corrections: dict[str, Any] = {}
     if trusted:
@@ -254,6 +257,7 @@ async def _upsert_contents(
             "metrics_at": case(
                 (has_metrics, ins.excluded.metrics_at), else_=ContentItem.metrics_at
             ),
+            "links": case((has_links, ins.excluded.links), else_=ContentItem.links),
         },
     ).returning(
         ContentItem.id,
