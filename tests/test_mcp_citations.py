@@ -11,7 +11,7 @@ import httpx
 from tower.core.db.database import Database
 from tower.core.domain import error_codes as ec
 from tower.core.ports.web import FetchedPage, FetchError
-from tower.gate.mcp.citations import find_quote, normalize
+from tower.gate.mcp.citations import find_quote, normalize, page_dates
 
 from .mcp_helpers import call, mcp_client, mcp_token
 
@@ -105,3 +105,40 @@ async def test_check_citation_failures(mcp_client: httpx.AsyncClient, db: Databa
         mcp_client, token, "check_citation", {"url": "ftp://x.test/a", "quote": "anything at all"}
     )
     assert bad["_is_error"] and bad["error"]["code"] == ec.MCP_UNKNOWN_TOOL.code
+
+
+def test_short_quotes_and_page_dates() -> None:
+    page = "Hubo 163.355 llegadas irregulares en total"
+    assert find_quote(page, "163.355").status == "found"
+    assert find_quote(page, "163.356").status == "not_found"  # no fuzzy match on a figure
+    html = (
+        '<meta property="article:published_time" content="2026-11-20T08:00:00+01:00">'
+        '<script type="application/ld+json">{"dateModified": "2026-11-21T10:00:00Z"}</script>'
+    )
+    assert page_dates(html) == {
+        "published_at": "2026-11-20T08:00:00+01:00",
+        "modified_at": "2026-11-21T10:00:00Z",
+    }
+    assert page_dates("<p>no date</p>") == {"published_at": None, "modified_at": None}
+
+
+def test_tool_arguments_report_every_problem() -> None:
+    import pytest
+
+    from tower.core.domain.errors import InvalidInput
+    from tower.gate.mcp.tools import check_arguments, load_tools
+
+    tool = load_tools()["check_verdict_readiness"]
+    with pytest.raises(InvalidInput) as info:
+        check_arguments(
+            tool,
+            {
+                "case_id": "abcd1234",
+                "veracity": "mostly",
+                "context_types": ["outdated", "nope"],
+                "orientation": {"scope": True, "vibes": True},
+            },
+        )
+    problems = info.value.details["problems"]
+    assert isinstance(problems, list) and len(problems) == 3
+    assert any("missing_baseline" in p for p in problems)

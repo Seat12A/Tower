@@ -2,7 +2,7 @@
 
 Every write goes through its use case with the signed-in person as actor (permission
 check, audit, events). Whatever an agent sends is flagged as prepared with an AI and
-reviewed by the team; no tool ever writes a verdict.
+reviewed by the team. The verdict tools are in ``tools_verdict``.
 """
 
 from __future__ import annotations

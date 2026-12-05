@@ -16,7 +16,7 @@ de validation n'est pas répétée. Les descriptions viennent du code (en anglai
 - [accounts](#accounts) (12)
 - [auth](#auth) (24)
 - [badges](#badges) (38)
-- [cases](#cases) (28)
+- [cases](#cases) (29)
 - [discussions](#discussions) (7)
 - [drafts](#drafts) (4)
 - [errors](#errors) (4)
@@ -1088,6 +1088,20 @@ Permissions named: `cases:review`
 
 **Response `200`**: [VerdictOut](#schema-verdictout)
 
+### `POST /v1/cases/{case_id}/verdict/check`
+
+Dry run of the submission (`cases:review`): every blocking problem at once, and warnings. Checks the given fields, or the stored draft when none is given.
+
+Permissions named: `cases:review`
+
+| Parameter | In | Type | Required | Constraints | Description |
+|---|---|---|---|---|---|
+| `case_id` | path | string | yes | min. length 8, max. length 36 | Short id of the case (8 hex characters or more); the full public id is still accepted during the transition. |
+
+**Body** (`application/json`): [VerdictCheckIn](#schema-verdictcheckin) \| null
+
+**Response `200`**: [ReadinessOut](#schema-readinessout)
+
 ### `POST /v1/cases/{case_id}/verdict/submit`
 
 Submit the draft for review (investigator): six tests checked, evidence sufficient.
@@ -1282,6 +1296,10 @@ List Errors
 ### `GET /v1/errors/catalog`
 
 Public error code catalog (for clients: website, extension, bot).
+
+| Parameter | In | Type | Required | Constraints | Description |
+|---|---|---|---|---|---|
+| `prefix` | query | string \| null | no | max. length 40 | Only codes starting with this prefix, e.g. TWR-DOS or TWR-DOS-01. |
 
 **Response `200`**: list[[ErrorCodeOut](#schema-errorcodeout)]
 
@@ -2413,16 +2431,16 @@ Unknown fields are refused (`extra="forbid"`).
 
 | Field | Type | Required | Constraints | Description |
 |---|---|---|---|---|
-| `veracity` | string | yes |  | true, misleading, false or unverifiable. |
-| `context_need` | string | yes |  | none, useful or necessary. |
-| `context_types` | list[string] | no | max. items 12 |  |
-| `note` | string | yes | max. length 4000 |  |
+| `veracity` | `"true"` \| `"misleading"` \| `"false"` \| `"unverifiable"` | yes |  | Exact (true), Misleading, False or Unverifiable. |
+| `context_need` | `"none"` \| `"useful"` \| `"necessary"` | yes |  | Context level. Allowed by verdict: true → none or useful; misleading → necessary; false → any; unverifiable → useful or necessary. |
+| `context_types` | list[`"outdated"` \| `"recycled_media"` \| `"manipulated_media"` \| `"cherry_picking"` \| `"missing_baseline"` \| `"quote_integrity"` \| `"misrepresented_source"` \| `"causation"` \| `"definition"` \| `"scope"` \| `"procedure"` \| `"scientific_uncertainty"` \| `"satire"` \| `"missing_event_context"` \| `"developing"`] | no | max. items 12 | Mechanisms, required unless context_need is none: outdated: Old figure or information presented as current; recycled_media: Authentic media reused for another, later event; manipulated_media: Edited, cut or generated media; cherry_picking: Period, sample or comparison point chosen to fit; missing_baseline: Absolute number without its denominator or rate; quote_integrity: Truncated, misattributed or invented quote; misrepresented_source: The cited source does not say that; causation: Correlation presented as causation; definition: Ambiguous or shifting definition (unemployment, immigrant...); scope: Figure of another territory or population applied here; procedure: Procedure under way presented as completed; scientific_uncertainty: Isolated study or preprint shown as consensus; satire: Satirical origin taken literally; missing_event_context: Exact fact without its circumstances; developing: Situation under way, facts not established. |
+| `note` | string | yes | max. length 4000 | The public note, 280 characters at most. |
 | `note_lang` | string | yes | min. length 2, max. length 2 |  |
 | `links` | list[string] | no | max. items 10 |  |
 | `fact_sheet` | string \| null | no | max. length 20000 |  |
-| `would_change` | string | yes | max. length 4000 |  |
-| `certainty` | string | yes |  | established, very_likely, likely or uncertain. |
-| `orientation` | dict[string, boolean] | no |  |  |
+| `would_change` | string | yes | max. length 4000 | What would change this verdict (10 characters at least). |
+| `certainty` | `"established"` \| `"very_likely"` \| `"likely"` \| `"uncertain"` | yes |  | Fixed uncertainty vocabulary: established: Primary source or converging independent sources, no serious doubt; very_likely: Strong evidence, a minor gap remains (e.g. no primary source); likely: The evidence leans one way but is incomplete; uncertain: The evidence does not settle the question. |
+| `orientation` | dict[string, boolean] | no |  | The six orientation tests, all true before submission: scope: Scope: does the note answer the claim, and only the claim? Remove what goes beyond it: a true but off-topic fact is an editorial choice. reverse_half_truth: Reverse half-truth: does OUR note omit a fact that would change the meaning of what it says? Apply to the note the test applied to the post. sensitivity: Sensitivity: would another reasonable choice (period, indicator, comparison point, source) change the conclusion? Say so in the note, or be more cautious. framing: Framing: does the note define the problem, assign a cause, pass a moral judgement or recommend something beyond what the evidence establishes? mirror: Mirror: with the same facts and the actors swapped (other party, country, camp), would we write the same verdict, with the same tone and detail? best_objection: Best objection: what is the strongest objection an informed person disagreeing with the note could make? Is it based on an exact, relevant fact missing from the note? Integrate it, or write in the case why it changes nothing. |
 | `kind` | `"clarification"` \| `"substantive"` \| `"verdict_change"` | yes |  |  |
 | `reason` | string | yes | max. length 4000 |  |
 
@@ -3675,6 +3693,35 @@ Readable score, blind to the author: every part and the total.
 | `count` | integer | yes |  |  |
 | `mine` | boolean | yes |  | The caller reacted with this emoji. |
 
+<a id="schema-readinesschecklistout"></a>
+
+### ReadinessChecklistOut
+
+| Field | Type | Required | Constraints | Description |
+|---|---|---|---|---|
+| `framing` | boolean | yes |  | The framing (truth conditions) is written. |
+| `evidence_accepted` | integer | yes |  |  |
+| `evidence_proposed` | integer | yes |  |  |
+| `evidence_sufficient` | boolean \| null | yes |  | For Exact and False: one primary source or two independent sources; `None` for the other verdicts. |
+| `verdict_draft` | string \| null | yes |  | `draft`, `submitted` or `None` when no verdict is written. |
+| `orientation` | string | yes |  | Orientation tests checked, e.g. `4/6`. |
+
+<a id="schema-readinessout"></a>
+
+### ReadinessOut
+
+Dry run of the submission: nothing is written.
+
+| Field | Type | Required | Constraints | Description |
+|---|---|---|---|---|
+| `case` | string | yes |  |  |
+| `status` | string | yes |  |  |
+| `role` | string | yes |  | investigator, validator, reviewer, contributor or reader. |
+| `ready` | boolean | yes |  | True when nothing blocks the submission. |
+| `blocking` | list[object] | yes |  | Every blocking problem at once: `field`, `message` and, for a closed value, `allowed`. |
+| `warnings` | list[string] | yes |  | Advice: framing that repeats the claim, chronology gap before the post, accepted evidence pointing the other way. |
+| `checklist` | [ReadinessChecklistOut](#schema-readinesschecklistout) | yes |  |  |
+
 <a id="schema-recoveryout"></a>
 
 ### RecoveryOut
@@ -4103,24 +4150,44 @@ Values: `"true"` \| `"mostly_true"` \| `"misleading"` \| `"false"` \| `"unverifi
 | `bucket` | string | yes |  |  |
 | `hashes` | list[string] | yes |  | Full sha256 (hex) of the native ids of the bucket's posts with a visible verdict. |
 
-<a id="schema-verdictin"></a>
+<a id="schema-verdictcheckin"></a>
 
-### VerdictIn
+### VerdictCheckIn
+
+Verdict fields to check without saving; empty: the stored draft is checked.
 
 Unknown fields are refused (`extra="forbid"`).
 
 | Field | Type | Required | Constraints | Description |
 |---|---|---|---|---|
-| `veracity` | string | yes |  | true, misleading, false or unverifiable. |
-| `context_need` | string | yes |  | none, useful or necessary. |
-| `context_types` | list[string] | no | max. items 12 |  |
-| `note` | string | yes | max. length 4000 |  |
+| `veracity` | string \| null | no |  |  |
+| `context_need` | string \| null | no |  |  |
+| `context_types` | list[`"outdated"` \| `"recycled_media"` \| `"manipulated_media"` \| `"cherry_picking"` \| `"missing_baseline"` \| `"quote_integrity"` \| `"misrepresented_source"` \| `"causation"` \| `"definition"` \| `"scope"` \| `"procedure"` \| `"scientific_uncertainty"` \| `"satire"` \| `"missing_event_context"` \| `"developing"`] | no | max. items 12 |  |
+| `note` | string \| null | no | max. length 4000 |  |
+| `would_change` | string \| null | no | max. length 4000 |  |
+| `certainty` | string \| null | no |  |  |
+| `orientation` | dict[string, boolean] | no |  |  |
+
+<a id="schema-verdictin"></a>
+
+### VerdictIn
+
+A case verdict. Closed values are listed as `enum`; the methodology rules (coherence of verdict and context level, mechanism of a misleading verdict) are checked together and every problem is returned in `details.problems`.
+
+Unknown fields are refused (`extra="forbid"`).
+
+| Field | Type | Required | Constraints | Description |
+|---|---|---|---|---|
+| `veracity` | `"true"` \| `"misleading"` \| `"false"` \| `"unverifiable"` | yes |  | Exact (true), Misleading, False or Unverifiable. |
+| `context_need` | `"none"` \| `"useful"` \| `"necessary"` | yes |  | Context level. Allowed by verdict: true → none or useful; misleading → necessary; false → any; unverifiable → useful or necessary. |
+| `context_types` | list[`"outdated"` \| `"recycled_media"` \| `"manipulated_media"` \| `"cherry_picking"` \| `"missing_baseline"` \| `"quote_integrity"` \| `"misrepresented_source"` \| `"causation"` \| `"definition"` \| `"scope"` \| `"procedure"` \| `"scientific_uncertainty"` \| `"satire"` \| `"missing_event_context"` \| `"developing"`] | no | max. items 12 | Mechanisms, required unless context_need is none: outdated: Old figure or information presented as current; recycled_media: Authentic media reused for another, later event; manipulated_media: Edited, cut or generated media; cherry_picking: Period, sample or comparison point chosen to fit; missing_baseline: Absolute number without its denominator or rate; quote_integrity: Truncated, misattributed or invented quote; misrepresented_source: The cited source does not say that; causation: Correlation presented as causation; definition: Ambiguous or shifting definition (unemployment, immigrant...); scope: Figure of another territory or population applied here; procedure: Procedure under way presented as completed; scientific_uncertainty: Isolated study or preprint shown as consensus; satire: Satirical origin taken literally; missing_event_context: Exact fact without its circumstances; developing: Situation under way, facts not established. |
+| `note` | string | yes | max. length 4000 | The public note, 280 characters at most. |
 | `note_lang` | string | yes | min. length 2, max. length 2 |  |
 | `links` | list[string] | no | max. items 10 |  |
 | `fact_sheet` | string \| null | no | max. length 20000 |  |
-| `would_change` | string | yes | max. length 4000 |  |
-| `certainty` | string | yes |  | established, very_likely, likely or uncertain. |
-| `orientation` | dict[string, boolean] | no |  |  |
+| `would_change` | string | yes | max. length 4000 | What would change this verdict (10 characters at least). |
+| `certainty` | `"established"` \| `"very_likely"` \| `"likely"` \| `"uncertain"` | yes |  | Fixed uncertainty vocabulary: established: Primary source or converging independent sources, no serious doubt; very_likely: Strong evidence, a minor gap remains (e.g. no primary source); likely: The evidence leans one way but is incomplete; uncertain: The evidence does not settle the question. |
+| `orientation` | dict[string, boolean] | no |  | The six orientation tests, all true before submission: scope: Scope: does the note answer the claim, and only the claim? Remove what goes beyond it: a true but off-topic fact is an editorial choice. reverse_half_truth: Reverse half-truth: does OUR note omit a fact that would change the meaning of what it says? Apply to the note the test applied to the post. sensitivity: Sensitivity: would another reasonable choice (period, indicator, comparison point, source) change the conclusion? Say so in the note, or be more cautious. framing: Framing: does the note define the problem, assign a cause, pass a moral judgement or recommend something beyond what the evidence establishes? mirror: Mirror: with the same facts and the actors swapped (other party, country, camp), would we write the same verdict, with the same tone and detail? best_objection: Best objection: what is the strongest objection an informed person disagreeing with the note could make? Is it based on an exact, relevant fact missing from the note? Integrate it, or write in the case why it changes nothing. |
 
 <a id="schema-verdictout"></a>
 

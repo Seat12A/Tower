@@ -45,6 +45,7 @@ from tower.core.events.outbox import publish
 from tower.core.factcheck import names
 from tower.core.models.cases import (
     Case,
+    CaseEvent,
     CaseEvidence,
     CaseInstruction,
     CaseReview,
@@ -254,6 +255,7 @@ async def save_verdict(
             "A submitted verdict cannot be edited: the reviewer sends it back first",
             current=row.status,
         )
+    changed: list[str] = []
     if row is None:
         row = CaseVerdict(
             case_id=case.id,
@@ -265,14 +267,42 @@ async def save_verdict(
         _apply_fields(row, fields)
         session.add(row)
     else:
+        # Names of the changed fields only: history rows never carry a draft's values.
+        changed = [
+            name
+            for name in VerdictFields.__dataclass_fields__
+            if getattr(row, name) != getattr(fields, name)
+        ]
         _apply_fields(row, fields)
         row.drafted_by = actor.label
         row.drafter_account_id = actor.account_id
         row.updated_at = func.now()
     await session.flush()
     await session.refresh(row)
+    revision = 1 + int(
+        await session.scalar(
+            select(func.count())
+            .select_from(CaseEvent)
+            .where(
+                CaseEvent.case_id == case.id,
+                CaseEvent.kind == "verdict",
+                CaseEvent.data["step"].astext == "draft",
+                CaseEvent.data["version"].astext == str(row.version),
+            )
+        )
+        or 0
+    )
     await add_case_event(
-        session, case, actor, "verdict", data={"step": "draft", "version": row.version}
+        session,
+        case,
+        actor,
+        "verdict",
+        data={
+            "step": "draft",
+            "version": row.version,
+            "revision": revision,
+            "changed": changed,
+        },
     )
     await publish_case_event(session, "case.verdict_drafted", case, actor, version=row.version)
     return row

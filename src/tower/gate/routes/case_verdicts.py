@@ -15,10 +15,12 @@ from tower.gate.schemas_verdicts import (
     CorrectionIn,
     CorrectionOut,
     FactcheckStatusOut,
+    ReadinessOut,
     ReviewIn,
     ReviewOut,
     SubmitIn,
     ValidateIn,
+    VerdictCheckIn,
     VerdictIn,
     VerdictOut,
     VerdictViewOut,
@@ -52,6 +54,24 @@ async def save_verdict(
     """Write or replace the draft verdict (investigator, ``cases:review``)."""
     row = await uc.save_verdict(session, actor, case_id, **_fields(body))  # type: ignore[arg-type]
     return VerdictOut.of(row, team=True)
+
+
+@router.post("/{case_id}/verdict/check", response_model=ReadinessOut)
+async def check_verdict(
+    case_id: CaseId,
+    actor: ActorDep,
+    session: ReadSession,
+    body: VerdictCheckIn | None = None,
+) -> ReadinessOut:
+    """Dry run of the submission (``cases:review``): every blocking problem at once, and
+    warnings. Checks the given fields, or the stored draft when none is given."""
+    from tower.core.usecases import case_readiness
+
+    draft = None
+    if body is not None and body.veracity is not None:
+        draft = body.model_dump()
+    report = await case_readiness.verdict_readiness(session, actor, case_id, draft=draft)
+    return ReadinessOut.model_validate(report)
 
 
 @router.post("/{case_id}/verdict/submit", response_model=CaseOut)

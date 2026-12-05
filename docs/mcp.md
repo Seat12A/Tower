@@ -46,9 +46,9 @@ avec son code, une panne est capturée (`TWR-MCP-004`).
 | Outil | Permission | Rôle |
 |---|---|---|
 | `read_post` | `cases:read_public` | Post connu de Tower (base seulement, ni API X ni scraping) : texte exact, post cité, fil (5 messages au plus), `seat12a_verdict` ; inconnu → `TWR-MCP-005` |
-| `search_factchecks` | `cases:read_public` | Fact-checks publiés correspondant à une recherche |
-| `get_case` | `cases:read_public` | Case, verdict publié ; instruction si `cases:read` |
-| `get_method` | — | Méthode guidée (cadrage, éléments, sources, verdict, rédaction) |
+| `search_factchecks` | `cases:read_public` | Fact-checks publiés : mots-clés et/ou filtres `verdict` (liste), `context_need`, `country` (code ISO à deux lettres) ; au moins un des deux |
+| `get_case` | `cases:read_public` | Case, verdict publié ; si `cases:read` : instruction et `you` (rôle sur le case, prochaine étape, liste de contrôle cadrage / éléments / brouillon / orientation n/6, blocages, avertissements, `ai_suggestion` = étiquette de l'enquête automatique liée, jamais un verdict de Seat 12A) |
+| `get_method` | — | Méthode guidée (cadrage, éléments, sources, chronologie, verdict, orientation, rédaction) ; les étapes `verdict`, `orientation` et `writing` donnent aussi `values` : toutes les valeurs autorisées (verdicts, niveaux de contexte par verdict, types de contexte, mots d'incertitude, six tests d'orientation, limites) |
 | `atlas_lookup` | — | Atlas **local** : actualités (`news_index`), droit (miroir LEGI), statistiques (faits de référence validés) ; aucun appel payant |
 | `registry_lookup` | `registry:read` | Registre des sources : rang, nature |
 | `check_citation` | — | Contrôle d'une citation (ci-dessous) |
@@ -56,7 +56,10 @@ avec son code, une panne est capturée (`TWR-MCP-004`).
 | `post_discussion_message` | `discussions:post` | Message (Markdown) ou réponse dans le fil, marqué préparé avec une IA |
 | `request_factcheck` | `factcheck:ai_request` | Demande de fact-check d'un post : lecture et extraction des affirmations ; enquête IA seulement si `TOWER_FC_AI_INVESTIGATIONS` vaut `true` |
 | `submit_contribution` | `cases:contribute` | Élément (à charge / à décharge) ou proposition de note, toujours `ai_assisted`, jamais un verdict |
-| `list_actions` | — | Catalogue des actions de l'API (recherche par mots-clés ou tag ; avec `action` : paramètres et schéma du corps) |
+| `save_verdict_draft` | `cases:review` (enquêteur du case) | Écrit ou remplace le brouillon de verdict ; schéma avec `enum` ; répond aussi ce qui bloque encore la soumission |
+| `check_verdict_readiness` | `cases:review` | Vérification à blanc (rien n'est écrit) des champs donnés, sinon du brouillon enregistré : toutes les règles d'un coup, six tests, règle de preuve (1 source primaire ou 2 indépendantes), avertissements cadrage / chronologie / éléments contraires |
+| `submit_verdict` | `cases:review` (enquêteur du case) | Envoie le brouillon en relecture humaine ; ne publie rien |
+| `list_actions` | — | Catalogue des actions de l'API (recherche par mots-clés ou tag, dans les chemins, descriptions, noms de paramètres et de champs, valeurs autorisées ; « context types » trouve `context_types` ; meilleurs résultats d'abord ; avec `action` : paramètres et schéma du corps) |
 | `call_action` | celle de l'action | Exécute une action de l'API pour la personne connectée (ci-dessous) |
 
 Les écritures passent par les cas d'usage existants (permission, audit, événement,
@@ -98,7 +101,16 @@ DNS épinglé, robots.txt, 2 Mo, redirections vérifiées), texte de la page en 
 réelle consomme `citations.check`. Recherche après normalisation (casse, formes Unicode,
 apostrophes, tirets, guillemets, espaces) : `found`, `close_match`, `partial`,
 `not_found`, ou `unreachable` / `blocked` (raison donnée). Extrait renvoyé autour de la
-correspondance. Les PDF ne sont pas lus (`unsupported_type`).
+correspondance. Une citation courte (moins de 8 caractères, par exemple un chiffre seul
+comme « 163.355 », 2 caractères au moins) ne compte que si elle est trouvée exactement :
+pas de correspondance approchée. La réponse donne aussi `published_at` et `modified_at`,
+les dates que la page déclare (balises meta `article:published_time` /
+`article:modified_time`, JSON-LD `datePublished` / `dateModified`, premier `<time>`),
+telles qu'écrites par le site, `null` sinon (et pour les pages en cache d'avant ce
+changement). Les PDF ne sont pas lus (`unsupported_type`).
+
+Les erreurs d'arguments d'un outil sont toutes renvoyées d'un coup (`details.problems`),
+avec les valeurs acceptées pour un champ fermé.
 
 ## Garde-fous
 

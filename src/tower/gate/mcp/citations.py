@@ -53,6 +53,51 @@ _TRANSLATE = str.maketrans(
     }
 )
 _TOKEN = re.compile(r"\w+", re.UNICODE)
+SHORT_QUOTE = 8
+"""Below this length (a figure such as « 163.355 »), only an exact match counts."""
+_DATE_KEYS = {
+    "published_at": (
+        "article:published_time",
+        "datePublished",
+        "date",
+        "dc.date",
+        "dcterms.created",
+        "pubdate",
+        "publish-date",
+    ),
+    "modified_at": ("article:modified_time", "dateModified", "og:updated_time", "last-modified"),
+}
+_META = re.compile(r"<meta\b[^>]*>", re.IGNORECASE)
+_ATTR = re.compile(r'([a-zA-Z_:.-]+)\s*=\s*("[^"]*"|\'[^\']*\')')
+_JSON_DATE = re.compile(r'"(datePublished|dateModified)"\s*:\s*"([^"]{8,40})"')
+_TIME = re.compile(r'<time\b[^>]*datetime\s*=\s*["\']([^"\']{8,40})["\']', re.IGNORECASE)
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}")
+_HEAD_CHARS = 200_000
+
+
+def page_dates(html: str) -> dict[str, str | None]:
+    """Publication and update dates declared by the page (meta tags, JSON-LD, ``<time>``),
+    as written by the site (ISO 8601 prefix only). ``None`` when the page says nothing."""
+    head = html[:_HEAD_CHARS]
+    found: dict[str, str | None] = {"published_at": None, "modified_at": None}
+    for tag in _META.findall(head):
+        attrs = {k.lower(): v[1:-1] for k, v in _ATTR.findall(tag)}
+        key = (attrs.get("property") or attrs.get("name") or attrs.get("itemprop") or "").lower()
+        value = attrs.get("content", "").strip()
+        if not _ISO_DATE.match(value):
+            continue
+        for field, names in _DATE_KEYS.items():
+            if found[field] is None and key in {n.lower() for n in names}:
+                found[field] = value[:40]
+    for name, value in _JSON_DATE.findall(head):
+        field = "published_at" if name == "datePublished" else "modified_at"
+        if found[field] is None and _ISO_DATE.match(value):
+            found[field] = value[:40]
+    if found["published_at"] is None:
+        times = _TIME.findall(head)
+        if times and _ISO_DATE.match(times[0]):
+            found["published_at"] = times[0][:40]
+    return found
 
 
 def normalize(text: str) -> str:
@@ -77,7 +122,8 @@ class Match:
 
 def find_quote(page: str, quote: str) -> Match:
     """Locate ``quote`` in ``page``: exact normalised substring, else the best window of
-    page words around the quote's rarest words (bounded work)."""
+    page words around the quote's rarest words (bounded work). A short quote (a figure)
+    is only searched exactly: a fuzzy match on two words would mean nothing."""
     norm_quote = normalize(quote)
     tokens = list(_TOKEN.finditer(page[:MAX_TEXT]))[:MAX_TOKENS]
     words = [normalize(t.group()) for t in tokens]
@@ -87,6 +133,8 @@ def find_quote(page: str, quote: str) -> Match:
     exact = _exact(page, words, tokens, quote_words, norm_quote)
     if exact is not None:
         return exact
+    if len(quote.strip()) < SHORT_QUOTE:
+        return Match("not_found", 0.0, -1, -1)
     counts: dict[str, int] = {}
     for w in words:
         counts[w] = counts.get(w, 0) + 1
@@ -179,9 +227,11 @@ async def _page(ctx: ToolContext, url: str) -> dict[str, Any]:
         failure = {"ok": False, "reason": "unsupported_type", "message": page.content_type}
         await cache.put(ADAPTER, request, failure, ttl_s=FAILURE_TTL_S)
         return failure | {"cached": False}
+    dates: dict[str, str | None] = {"published_at": None, "modified_at": None}
     if "html" in page.content_type:
         extracted = extract_text(page.text)
         text, title = extracted.text, extracted.title
+        dates = page_dates(page.text)
     else:
         text, title = page.text, None
     entry = {
@@ -191,6 +241,7 @@ async def _page(ctx: ToolContext, url: str) -> dict[str, Any]:
         "text": text[:MAX_TEXT],
         "sha256": page.sha256,
         "fetched_at": page.fetched_at.isoformat(),
+        **dates,
     }
     await cache.put(ADAPTER, request, entry, ttl_s=ctx.settings.mcp_citation_cache_s)
     return entry | {"cached": False}
@@ -220,6 +271,8 @@ async def check_citation(ctx: ToolContext, args: dict[str, Any]) -> dict[str, An
         "title": untrusted(page.get("title"), source="web page"),
         "status": match.status,
         "score": match.score,
+        "published_at": page.get("published_at"),
+        "modified_at": page.get("modified_at"),
         "fetched_at": page["fetched_at"],
         "cached": page["cached"],
         "hint": (
@@ -241,8 +294,9 @@ register(
             "contains the quoted passage. Returns status 'found' (exact, ignoring case, "
             "typography and spacing), 'close_match' (same words with small differences), "
             "'partial', 'not_found', 'unreachable' or 'blocked', with the matching excerpt. "
-            "Use it for every quotation or figure you attribute to a source. PDF pages are "
-            "not read."
+            "Use it for every quotation or figure you attribute to a source; a short quote "
+            "(a figure alone) only counts when found exactly. Also returns the publication "
+            "and update dates the page declares (null if none). PDF pages are not read."
         ),
         input_schema=schema(
             {
@@ -254,7 +308,7 @@ register(
                 },
                 "quote": {
                     "type": "string",
-                    "minLength": 8,
+                    "minLength": 2,
                     "maxLength": 1000,
                     "description": "Exact passage attributed to the page",
                 },

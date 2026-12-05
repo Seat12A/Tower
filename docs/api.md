@@ -55,7 +55,8 @@ Les anciens chemins `/v1/dossiers…` répondent encore à l'identique (cachés 
 | POST | `/v1/cases/{case_id}/notes` | `cases:contribute` | Propose une note de contexte (201) |
 | POST | `/v1/cases/{case_id}/notes/{note_id}/decision` | enquêteur ou `cases:decide` | Accepte ou rejette une note proposée |
 | POST | `/v1/cases/{case_id}/ai-request` | `factcheck:ai_request` | Enfile l'enquête automatique (202, `{"job_id", "duplicate"}`) ; `409 TWR-FCK-051` si `TOWER_FC_AI_INVESTIGATIONS` vaut `false` |
-| PUT | `/v1/cases/{case_id}/verdict` | `cases:review` (enquêteur) | Écrit ou remplace le brouillon de verdict (cadrage requis, tests d'orientation partiels admis) |
+| PUT | `/v1/cases/{case_id}/verdict` | `cases:review` (enquêteur) | Écrit ou remplace le brouillon de verdict (cadrage requis, tests d'orientation partiels admis). Valeurs fermées en `enum` dans le schéma ; toutes les erreurs de méthode d'un coup dans `details.problems` (`field`, `message`, `allowed`). Chaque enregistrement ajoute à l'historique une révision (`revision`, noms des champs changés `changed`, jamais leurs valeurs) |
+| POST | `/v1/cases/{case_id}/verdict/check` | `cases:review` | Vérification à blanc de la soumission, rien n'est écrit : champs du corps (facultatif) ou brouillon enregistré ; répond `ready`, `blocking` (tous les blocages), `warnings` (cadrage qui répète l'affirmation, trou chronologique avant le post, éléments acceptés contraires) et `checklist` |
 | POST | `/v1/cases/{case_id}/verdict/submit` | `cases:review` (enquêteur) | Soumet le brouillon : six tests, preuve suffisante ; case → `reviewing` |
 | GET | `/v1/cases/{case_id}/verdict` | `cases:read_public` | Verdict publié ; brouillon, relectures et auteurs réservés à `cases:review` ; `under_investigation`, `premortem_suggested` |
 | POST | `/v1/cases/{case_id}/reviews` (201) | `cases:review` (pas l'auteur) | Relecture `approve` ou `request_changes` avec la meilleure objection écrite |
@@ -222,7 +223,7 @@ reserved_usd_micros, cap_usd_micros}]}`. Même source que `tower llm usage`
 
 | Méthode | Chemin | Permission |
 |---|---|---|
-| GET | `/v1/errors/catalog` | public |
+| GET | `/v1/errors/catalog` (`?prefix=TWR-DOS` : codes commençant par ce préfixe) | public |
 | GET | `/v1/errors?include_resolved=&code=&limit=` | `errors:read` |
 | GET | `/v1/errors/{empreinte}` | `errors:read` (avec trace, `hint` et `retryable` du catalogue) |
 | POST | `/v1/errors/{empreinte}/resolve` `{note?}` | `errors:manage` |

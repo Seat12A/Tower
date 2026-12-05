@@ -790,3 +790,18 @@ avis et objection (`gpt-5.6-sol`), puis brouillons ouverts en cases par `drain_q
 | Un job d'enquête encore en file termine l'enquête en `failed` sans appel de modèle | Vider le stock sans dépense, sans purge manuelle de la file |
 | `drain_quota` n'ouvre plus de case pour les brouillons en attente quand l'interrupteur est coupé | Les anciens brouillons IA n'encombrent plus la file de relecture |
 | Demande IA sur un case refusée avec `TWR-FCK-051` (409) | Réponse claire au lieu d'une demande acceptée qui ne produirait rien |
+
+## Retour d'expérience du MCP sur une enquête (Jules, 2026-12-05)
+
+Suggestions venues d'une enquête réelle par le MCP. Faits : 1 à 9, 11, 12 (citations
+courtes et dates), 16 à 18. Reportés : voir le résumé de session.
+
+| Décision | Raison |
+|---|---|
+| Valeurs fermées du verdict publiées en `enum` (schéma de `PUT /verdict`, outils MCP) et décrites dans `get_method` (`values`) | Une IA (ou un humain) ne devine plus les types de contexte |
+| Toutes les erreurs d'un coup : `verdict_problems` pour la méthode, toutes les erreurs d'arguments pour les outils MCP (`details.problems`) | Un seul aller-retour au lieu de cinq |
+| Outils dédiés `save_verdict_draft`, `check_verdict_readiness`, `submit_verdict` ; jamais de validation (`cases:decide`) par le MCP | Distinguer clairement verdict et proposition de note ; la publication reste humaine |
+| Vérification à blanc aussi dans l'API (`POST /verdict/check`) | Même contrôle pour le site |
+| Avertissements non bloquants : cadrage qui répète l'affirmation, trou chronologique (J-15 à J+3), éléments acceptés contraires | Conseils de méthode ; bloquer créerait des faux positifs |
+| Historique des brouillons par révision et noms de champs, sans valeurs | La règle « l'historique ne porte jamais la véracité d'un brouillon » reste vraie |
+| Citation courte (moins de 8 caractères) : correspondance exacte seulement | Une correspondance approchée sur un chiffre ne prouve rien |

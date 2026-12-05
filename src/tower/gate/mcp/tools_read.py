@@ -16,7 +16,15 @@ from tower.core.domain import error_codes as ec
 from tower.core.domain.discussions import PAGE_MAX
 from tower.core.domain.errors import InvalidInput, NotFound
 from tower.core.domain.factcheck.urls import content_url, parse_content_url
-from tower.core.domain.methodology import VERDICTS, Certainty
+from tower.core.domain.methodology import (
+    CHRONOLOGY_AFTER_DAYS,
+    CHRONOLOGY_BEFORE_DAYS,
+    ORIENTATION_HELP,
+    VERDICTS,
+    Certainty,
+    OrientationTest,
+    allowed_values,
+)
 from tower.core.domain.platforms import Platform, validate_external_id
 from tower.core.domain.security import Permission
 from tower.core.models.ingestion import ContentItem
@@ -161,8 +169,19 @@ async def _search_factchecks(ctx: ToolContext, args: dict[str, Any]) -> dict[str
     from tower.core.domain.cases import CaseStatus
     from tower.core.usecases import case_views
 
+    filters = ("query", "verdict", "context_need", "country")
+    if not any(args.get(name) for name in filters):
+        raise InvalidInput(
+            "Give a query or at least one filter (verdict, context_need, country)",
+            code=ec.MCP_UNKNOWN_TOOL,
+        )
     search = case_views.CaseSearch(
-        q=args["query"], lang=args.get("lang"), status=CaseStatus.PUBLISHED
+        q=args.get("query"),
+        lang=args.get("lang"),
+        status=CaseStatus.PUBLISHED,
+        veracity=tuple(args.get("verdict") or ()),
+        context_need=args.get("context_need"),
+        jurisdiction=(args.get("country") or "").upper() or None,
     )
     async with ctx.db.session() as s:
         page = await case_views.search_cases(
@@ -204,17 +223,28 @@ register(
         name="search_factchecks",
         title="Search published fact-checks",
         description=(
-            "Search the fact-checks Seat 12A already published, by claim keywords. Use it "
-            "before investigating: the claim may already have a verdict. Returns case ids "
-            "(for get_case), the claim and the Seat 12A verdict."
+            "Search the fact-checks Seat 12A already published, by claim keywords and/or "
+            "filters (verdict, context level, country). Use it before investigating: the "
+            "claim may already have a verdict, and published verdicts are models to follow. "
+            "Returns case ids (for get_case), the claim and the Seat 12A verdict."
         ),
         input_schema=schema(
             {
                 "query": {"type": "string", "minLength": 2, "maxLength": 200},
+                "verdict": {
+                    "type": "array",
+                    "maxItems": 4,
+                    "items": {"type": "string", "enum": [v.value for v in VERDICTS]},
+                },
+                "context_need": {"type": "string", "enum": ["none", "useful", "necessary"]},
+                "country": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z]{2}$",
+                    "description": "ISO 3166-1 alpha-2 code of the jurisdiction, e.g. ES.",
+                },
                 "lang": {"type": "string", "pattern": "^[A-Za-z]{2,3}$"},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 10},
             },
-            ["query"],
         ),
         handler=_search_factchecks,
         permission=Permission.CASE_READ_PUBLIC,
@@ -254,7 +284,7 @@ def _instruction_view(view: Any) -> dict[str, Any]:
 
 
 async def _get_case(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
-    from tower.core.usecases import case_instruction, case_verdicts, case_views
+    from tower.core.usecases import case_instruction, case_readiness, case_verdicts, case_views
 
     ctx.actor.require(Permission.CASE_READ_PUBLIC)
     ref = args["case_id"]
@@ -262,10 +292,12 @@ async def _get_case(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
         details = await case_views.get_case_details(s, ctx.actor, ref)
         view = await case_verdicts.get_verdict_view(s, ctx.actor, ref)
         instruction = None
+        progress = None
         if ctx.actor.can(Permission.CASE_READ):
             instruction = _instruction_view(
                 await case_instruction.get_instruction(s, ctx.actor, ref)
             )
+            progress = await case_readiness.case_progress(s, ctx.actor, ref)
     summary = details.summary
     claim = details.claim
     published = view.published
@@ -310,6 +342,7 @@ async def _get_case(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
             }
         ),
         "instruction": instruction,
+        "you": progress,
     }
 
 
@@ -320,7 +353,10 @@ register(
         description=(
             "Details of one Seat 12A case by its id (from search_factchecks): claim, post "
             "link, status timeline and the published Seat 12A verdict. Team members also "
-            "get the instruction: framing and the evidence gathered so far."
+            "get the instruction (framing, evidence) and 'you': their role on the case, "
+            "the next step, the checklist (framing, evidence, verdict draft, orientation "
+            "n/6), what blocks submission, warnings and the label suggested by the "
+            "automatic investigation, if any (never a Seat 12A verdict)."
         ),
         input_schema=schema({"case_id": CASE_REF}, ["case_id"]),
         handler=_get_case,
@@ -375,7 +411,25 @@ METHOD_STEPS: dict[str, str] = {
         "quote, recycled media, procedure shown as completed...) and needs a necessary "
         "context. 'Unverifiable' is only for after a complete search, never for lack of "
         "time, and never on an established fact. State what would change this verdict. "
-        f"Uncertainty vocabulary, fixed: {_CERTAINTY_LINE}."
+        f"Uncertainty vocabulary, fixed: {_CERTAINTY_LINE}. The verdict is written with "
+        "save_verdict_draft (not a note proposal), checked with check_verdict_readiness "
+        "and sent to review with submit_verdict. Every allowed value is in 'values'."
+    ),
+    "chronology": (
+        "Chronology. Judge the claim at the date of the post. List the evidence by source "
+        f"date and search the events from {CHRONOLOGY_BEFORE_DAYS} days before the post to "
+        f"{CHRONOLOGY_AFTER_DAYS} days after it: a new figure, decision or event between "
+        "the latest evidence and the post can change the verdict. Give every evidence its "
+        "source date (submit_contribution, source_date); check_verdict_readiness warns on "
+        "a gap before the post."
+    ),
+    "orientation": (
+        "Orientation check. Before review, the note passes six tests; check each one only "
+        "after answering its question, and write the answer to the best objection in the "
+        "fact sheet. "
+        + " ".join(
+            f"{i}. {ORIENTATION_HELP[t]} [{t.value}]" for i, t in enumerate(OrientationTest, 1)
+        )
     ),
     "writing": (
         "Writing. A verdict always comes with a short note (280 characters at most) that "
@@ -387,6 +441,17 @@ METHOD_STEPS: dict[str, str] = {
         "as prepared with an AI. Never present your own conclusion as a Seat 12A verdict."
     ),
 }
+
+_STEP_ORDER = (
+    "framing",
+    "evidence",
+    "sources",
+    "chronology",
+    "verdict",
+    "orientation",
+    "writing",
+)
+METHOD_STEPS = {name: METHOD_STEPS[name] for name in _STEP_ORDER}
 
 METHOD_OVERVIEW = (
     "Seat 12A verifies a claim in seven moves, the same for everyone: fix the claim, write "
@@ -401,7 +466,10 @@ async def _get_method(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     step = args.get("step")
     if step is None:
         return {"overview": METHOD_OVERVIEW, "steps": list(METHOD_STEPS)}
-    return {"step": step, "guide": METHOD_STEPS[step], "steps": list(METHOD_STEPS)}
+    out: dict[str, Any] = {"step": step, "guide": METHOD_STEPS[step], "steps": list(METHOD_STEPS)}
+    if step in ("verdict", "orientation", "writing"):
+        out["values"] = allowed_values()
+    return out
 
 
 register(
@@ -410,8 +478,9 @@ register(
         title="Seat 12A verification method",
         description=(
             "The Seat 12A method for verifying a claim: framing, evidence, sources, "
-            "verdict, writing. Call it without arguments for the overview, or with a step "
-            "for its rules. Read the relevant step before you investigate or write."
+            "chronology, verdict, orientation, writing. Call it without arguments for the "
+            "overview, or with a step for its rules; 'verdict' and 'orientation' also list "
+            "every allowed value. Read the relevant step before you investigate or write."
         ),
         input_schema=schema({"step": {"type": "string", "enum": list(METHOD_STEPS)}}),
         handler=_get_method,

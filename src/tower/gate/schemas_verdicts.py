@@ -4,27 +4,129 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import ConfigDict, Field
+from pydantic import ConfigDict, Field, JsonValue
 
+from tower.core.domain.factcheck.checks import NOTE_MAX_CHARS
+from tower.core.domain.factcheck.values import ContextNeed, ContextType
+from tower.core.domain.methodology import (
+    CERTAINTY_HELP,
+    CONTEXT_TYPE_HELP,
+    ORIENTATION_HELP,
+    VERDICTS,
+    WOULD_CHANGE_MIN,
+    Certainty,
+    OrientationTest,
+)
 from tower.core.models.cases import CaseReview, CaseVerdict
 from tower.gate.api_model import ApiModel
 
+_VERACITY: list[JsonValue] = [v.value for v in VERDICTS]
+_CONTEXT_NEED: list[JsonValue] = [n.value for n in ContextNeed]
+_CONTEXT_TYPES: list[JsonValue] = [t.value for t in ContextType]
+_CERTAINTY: list[JsonValue] = [c.value for c in Certainty]
+_ORIENTATION: list[JsonValue] = [t.value for t in OrientationTest]
+
 
 class VerdictIn(ApiModel):
+    """A case verdict. Closed values are listed as ``enum``; the methodology rules
+    (coherence of verdict and context level, mechanism of a misleading verdict) are
+    checked together and every problem is returned in ``details.problems``."""
+
     model_config = ConfigDict(extra="forbid")
 
-    veracity: str = Field(description="true, misleading, false or unverifiable.")
-    context_need: str = Field(description="none, useful or necessary.")
-    context_types: list[str] = Field(default_factory=list, max_length=12)
-    note: str = Field(max_length=4000)
+    veracity: str = Field(
+        description="Exact (true), Misleading, False or Unverifiable.",
+        json_schema_extra={"enum": _VERACITY},
+    )
+    context_need: str = Field(
+        description="Context level. Allowed by verdict: true → none or useful; misleading → "
+        "necessary; false → any; unverifiable → useful or necessary.",
+        json_schema_extra={"enum": _CONTEXT_NEED},
+    )
+    context_types: list[str] = Field(
+        default_factory=list,
+        max_length=12,
+        description="Mechanisms, required unless context_need is none: "
+        + "; ".join(f"{t.value}: {h}" for t, h in CONTEXT_TYPE_HELP.items())
+        + ".",
+        json_schema_extra={"items": {"type": "string", "enum": _CONTEXT_TYPES}},
+    )
+    note: str = Field(
+        max_length=4000, description=f"The public note, {NOTE_MAX_CHARS} characters at most."
+    )
     note_lang: str = Field(min_length=2, max_length=2)
     links: list[str] = Field(default_factory=list, max_length=10)
     fact_sheet: str | None = Field(default=None, max_length=20000)
-    would_change: str = Field(max_length=4000)
-    certainty: str = Field(description="established, very_likely, likely or uncertain.")
-    orientation: dict[str, bool] = Field(default_factory=dict)
+    would_change: str = Field(
+        max_length=4000,
+        description=f"What would change this verdict ({WOULD_CHANGE_MIN} characters at least).",
+    )
+    certainty: str = Field(
+        description="Fixed uncertainty vocabulary: "
+        + "; ".join(f"{c.value}: {h}" for c, h in CERTAINTY_HELP.items())
+        + ".",
+        json_schema_extra={"enum": _CERTAINTY},
+    )
+    orientation: dict[str, bool] = Field(
+        default_factory=dict,
+        description="The six orientation tests, all true before submission: "
+        + " ".join(f"{t.value}: {h}" for t, h in ORIENTATION_HELP.items()),
+        json_schema_extra={"propertyNames": {"enum": _ORIENTATION}},
+    )
+
+
+class VerdictCheckIn(ApiModel):
+    """Verdict fields to check without saving; empty: the stored draft is checked."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    veracity: str | None = Field(default=None, json_schema_extra={"enum": _VERACITY})
+    context_need: str | None = Field(default=None, json_schema_extra={"enum": _CONTEXT_NEED})
+    context_types: list[str] = Field(
+        default_factory=list,
+        max_length=12,
+        json_schema_extra={"items": {"type": "string", "enum": _CONTEXT_TYPES}},
+    )
+    note: str | None = Field(default=None, max_length=4000)
+    would_change: str | None = Field(default=None, max_length=4000)
+    certainty: str | None = Field(default=None, json_schema_extra={"enum": _CERTAINTY})
+    orientation: dict[str, bool] = Field(
+        default_factory=dict, json_schema_extra={"propertyNames": {"enum": _ORIENTATION}}
+    )
+
+
+class ReadinessChecklistOut(ApiModel):
+    framing: bool
+    """The framing (truth conditions) is written."""
+    evidence_accepted: int
+    evidence_proposed: int
+    evidence_sufficient: bool | None
+    """For Exact and False: one primary source or two independent sources; ``None`` for
+    the other verdicts."""
+    verdict_draft: str | None
+    """``draft``, ``submitted`` or ``None`` when no verdict is written."""
+    orientation: str
+    """Orientation tests checked, e.g. ``4/6``."""
+
+
+class ReadinessOut(ApiModel):
+    """Dry run of the submission: nothing is written."""
+
+    case: str
+    status: str
+    role: str
+    """investigator, validator, reviewer, contributor or reader."""
+    ready: bool
+    """True when nothing blocks the submission."""
+    blocking: list[dict[str, Any]]
+    """Every blocking problem at once: ``field``, ``message`` and, for a closed value,
+    ``allowed``."""
+    warnings: list[str]
+    """Advice: framing that repeats the claim, chronology gap before the post, accepted
+    evidence pointing the other way."""
+    checklist: ReadinessChecklistOut
 
 
 class SubmitIn(ApiModel):

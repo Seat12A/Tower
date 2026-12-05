@@ -134,9 +134,18 @@ async def test_read_post_errors(mcp_client: httpx.AsyncClient, db: Database) -> 
 async def test_get_method(mcp_client: httpx.AsyncClient, db: Database) -> None:
     token = await mcp_token(db, MEMBER)
     overview = await call(mcp_client, token, "get_method", {})
-    assert overview["steps"] == ["framing", "evidence", "sources", "verdict", "writing"]
+    assert overview["steps"] == [
+        "framing",
+        "evidence",
+        "sources",
+        "chronology",
+        "verdict",
+        "orientation",
+        "writing",
+    ]
     step = await call(mcp_client, token, "get_method", {"step": "verdict"})
     assert "Misleading" in step["guide"] and "established" in step["guide"]
+    assert "missing_baseline" in step["values"]["context_types"]
     bad = await call(mcp_client, token, "get_method", {"step": "nope"})
     assert bad["_is_error"]
 

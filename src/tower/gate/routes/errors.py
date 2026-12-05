@@ -59,8 +59,17 @@ class ErrorCodeOut(ApiModel):
 
 
 @router.get("/catalog", response_model=list[ErrorCodeOut])
-async def catalog() -> list[ErrorCodeOut]:
+async def catalog(
+    prefix: Annotated[
+        str | None,
+        Query(
+            max_length=40,
+            description="Only codes starting with this prefix, e.g. TWR-DOS or TWR-DOS-01.",
+        ),
+    ] = None,
+) -> list[ErrorCodeOut]:
     """Public error code catalog (for clients: website, extension, bot)."""
+    wanted = (prefix or "").strip().upper().rstrip("*")
     return [
         ErrorCodeOut(
             code=c.code,
@@ -72,7 +81,7 @@ async def catalog() -> list[ErrorCodeOut]:
             hint=c.hint,
         )
         for c in CATALOG.values()
-        if not c.deprecated
+        if not c.deprecated and c.code.startswith(wanted)
     ]
 
 
