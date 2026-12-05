@@ -11,11 +11,12 @@ from sqlalchemy import select
 
 from tower.core.db.database import Database
 from tower.core.domain import error_codes as ec
+from tower.core.domain.cases import CaseStatus
 from tower.core.domain.errors import DomainError, InvalidInput, InvalidTransition, PermissionDenied
 from tower.core.domain.methodology import OrientationTest
 from tower.core.domain.security import Actor, Permission
 from tower.core.models.auth import Account, AccountLink
-from tower.core.models.cases import Case, CaseEvidence, CaseInstruction, CaseVerdict
+from tower.core.models.cases import Case, CaseEvent, CaseEvidence, CaseInstruction, CaseVerdict
 from tower.core.models.events import Event
 from tower.core.models.factcheck import (
     CaseClaimGroup,
@@ -27,6 +28,7 @@ from tower.core.models.factcheck import (
 )
 from tower.core.models.ingestion import ContentItem
 from tower.core.usecases import case_verdicts as uc
+from tower.core.usecases import cases as case_uc
 
 from .actors import person
 from .test_gate_factcheck import EDITOR, REVIEWER, bot, h
@@ -428,6 +430,28 @@ async def test_request_changes_returns_to_investigating(db: Database) -> None:
         with pytest.raises(InvalidInput) as info:
             await uc.validate(s, env.editor, env.case)
     assert info.value.code == ec.DOS_REVIEW_REQUIRED.code
+
+
+async def test_send_back_by_transition_reverts_the_verdict_to_draft(db: Database) -> None:
+    env = await build(db)
+    await draft(db, env)
+    await submit(db, env)
+    async with db.transaction() as s:
+        await case_uc.transition(
+            s, env.inv, env.case, CaseStatus.INVESTIGATING, reason="Fix a figure."
+        )
+    assert await case_status(db, env) == "investigating"
+    assert [r.status for r in await rows(db, env)] == ["draft"]
+    async with db.transaction() as s:
+        event = await s.scalar(
+            select(CaseEvent)
+            .where(CaseEvent.case_id == env.case_id, CaseEvent.to_status == "investigating")
+            .order_by(CaseEvent.id.desc())
+        )
+    assert event is not None and event.data["verdict_reverted_to_draft"] == 1
+    await draft(db, env, note="Corrected note.")  # editable again
+    await submit(db, env)
+    assert await case_status(db, env) == "reviewing"
 
 
 # --- validation, bridge ----------------------------------------------------------------------

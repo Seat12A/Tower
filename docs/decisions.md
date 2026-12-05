@@ -823,3 +823,11 @@ Points restants de la même liste (7, 10, 12, 13, 14, 15, 16, 19, 20, 21).
 | Filtre `context_type` (un des types suffit) sur la recherche publique et le MCP | Retrouver des exemples publiés d'un même mécanisme |
 | `add_evidence_batch` : 10 éléments, une transaction par élément | Une erreur sur un élément n'annule pas les autres |
 | `lint_note` : erreurs seulement pour la longueur et les liens ; le reste en avertissements, en fr et en | Les listes de mots ne savent pas lire le contexte : elles conseillent, la relecture décide |
+
+## Renvoi de relecture par `POST /transitions` (2026-12-05, accord de Jules)
+
+| Décision | Raison |
+|---|---|
+| Quitter `reviewing` sans validation (vers `investigating` ou `closed`) remet le verdict `submitted` en `draft`, quel que soit le chemin (relecture ou `POST /transitions`) | Sinon le case restait bloqué : verdict ni modifiable, ni resoumis, ni relu (cas réel `36c64b55`) |
+| Le renvoi par l'enquêteur lui-même via `POST /transitions` reste permis (retrait de sa soumission avant relecture) ; il ne vaut pas relecture | La règle « jamais son auteur » vise la relecture et la validation, pas le retrait ; le motif est obligatoire et tracé |
+| Réparation des données existantes par une migration de données (0027), irréversible | Débloquer les cases déjà coincés sans intervention manuelle en base |
